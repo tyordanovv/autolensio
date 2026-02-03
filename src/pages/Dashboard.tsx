@@ -1,132 +1,103 @@
-import { useAuth } from '@/contexts/AuthContext';
-import { Button } from '@/components/ui/button';
-import { Link } from 'react-router-dom';
-import { 
-  Car, 
-  LogOut, 
-  TrendingUp, 
-  Activity, 
-  Gauge, 
-  Fuel,
-  ChevronRight
-} from 'lucide-react';
+import { useDashboard } from '@/hooks/useDashboard';
+import DashboardLayout from '@/components/layout/DashboardLayout';
+import SoldPerformanceTable from '@/components/dashboard/SoldPerformanceTable';
+import ActivityCards from '@/components/dashboard/ActivityCards';
+import PriceDistribution from '@/components/dashboard/PriceDistribution';
+import { Skeleton } from '@/components/ui/skeleton';
+import { Car, TrendingUp, Activity, DollarSign } from 'lucide-react';
 
 const Dashboard = () => {
-  const { user, logout } = useAuth();
+  const { data, isLoading, error } = useDashboard();
+
+  // Summary stats calculated from data
+  const totalSoldUnits = data?.soldPerformanceViews.reduce((sum, v) => sum + v.soldUnits, 0) ?? 0;
+  const avgDaysToSell = data?.soldPerformanceViews.length
+    ? Math.round(
+        data.soldPerformanceViews.reduce((sum, v) => sum + v.avgDaysToSell, 0) /
+          data.soldPerformanceViews.length
+      )
+    : 0;
+  const totalActive = data?.activity90dViews.reduce((sum, v) => sum + v.active, 0) ?? 0;
+  const totalSold90d = data?.activity90dViews.reduce((sum, v) => sum + v.soldLast90d, 0) ?? 0;
 
   const stats = [
-    { label: 'Total Vehicles', value: '24', icon: Car, trend: '+2 this month' },
-    { label: 'Active Trips', value: '8', icon: Activity, trend: '3 in progress' },
-    { label: 'Avg. Efficiency', value: '32 mpg', icon: Gauge, trend: '+5% vs last month' },
-    { label: 'Fuel Consumed', value: '1,240 L', icon: Fuel, trend: 'This month' },
+    { label: 'Total Sold Units', value: totalSoldUnits.toLocaleString(), icon: Car, color: 'text-primary' },
+    { label: 'Avg Days to Sell', value: `${avgDaysToSell} days`, icon: TrendingUp, color: 'text-green-500' },
+    { label: 'Active Listings', value: totalActive.toLocaleString(), icon: Activity, color: 'text-blue-500' },
+    { label: 'Sold (90 days)', value: totalSold90d.toLocaleString(), icon: DollarSign, color: 'text-yellow-500' },
   ];
 
-  return (
-    <div className="min-h-screen bg-background">
-      {/* Header */}
-      <header className="border-b border-border bg-card/50 backdrop-blur-sm sticky top-0 z-10">
-        <div className="container mx-auto px-4 h-16 flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-primary/10 border border-primary/20 flex items-center justify-center">
-              <Car className="w-5 h-5 text-primary" />
-            </div>
-            <span className="font-semibold text-foreground">Car Analytics</span>
-          </div>
-          
-          <div className="flex items-center gap-4">
-            <span className="text-sm text-muted-foreground hidden sm:block">
-              {user?.email}
-            </span>
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={logout}
-              className="text-muted-foreground hover:text-foreground"
-            >
-              <LogOut className="w-4 h-4 mr-2" />
-              Logout
-            </Button>
+  if (error) {
+    return (
+      <DashboardLayout>
+        <div className="flex items-center justify-center h-[50vh]">
+          <div className="text-center">
+            <p className="text-destructive text-lg">Failed to load dashboard data</p>
+            <p className="text-muted-foreground mt-2">{error.message}</p>
           </div>
         </div>
-      </header>
+      </DashboardLayout>
+    );
+  }
 
-      {/* Main Content */}
-      <main className="container mx-auto px-4 py-8">
+  return (
+    <DashboardLayout>
+      <div className="space-y-8 max-w-7xl mx-auto">
         {/* Welcome Section */}
-        <div className="mb-8 animate-fade-in">
-          <h1 className="text-3xl font-bold text-foreground">
-            Welcome back
-          </h1>
+        <div className="animate-fade-in">
+          <h1 className="text-3xl font-bold text-foreground">Dashboard Overview</h1>
           <p className="text-muted-foreground mt-1">
-            Here's an overview of your fleet performance
+            Monitor your fleet performance and sales analytics
           </p>
         </div>
 
         {/* Stats Grid */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           {stats.map((stat, index) => (
             <div
               key={stat.label}
               className="card-glass p-6 animate-fade-in"
               style={{ animationDelay: `${index * 100}ms` }}
             >
-              <div className="flex items-start justify-between">
-                <div>
-                  <p className="text-sm text-muted-foreground">{stat.label}</p>
-                  <p className="text-2xl font-bold text-foreground mt-1">{stat.value}</p>
-                  <p className="text-xs text-primary mt-2 flex items-center gap-1">
-                    <TrendingUp className="w-3 h-3" />
-                    {stat.trend}
-                  </p>
+              {isLoading ? (
+                <div className="space-y-3">
+                  <Skeleton className="h-4 w-24" />
+                  <Skeleton className="h-8 w-32" />
                 </div>
-                <div className="w-10 h-10 rounded-lg bg-primary/10 flex items-center justify-center">
-                  <stat.icon className="w-5 h-5 text-primary" />
+              ) : (
+                <div className="flex items-start justify-between">
+                  <div>
+                    <p className="text-sm text-muted-foreground">{stat.label}</p>
+                    <p className="text-2xl font-bold text-foreground mt-1">{stat.value}</p>
+                  </div>
+                  <div className="w-10 h-10 rounded-lg bg-primary/10 flex items-center justify-center">
+                    <stat.icon className={`w-5 h-5 ${stat.color}`} />
+                  </div>
                 </div>
-              </div>
+              )}
             </div>
           ))}
         </div>
 
-        {/* Quick Actions */}
-        <div className="card-glass p-6 animate-fade-in" style={{ animationDelay: '400ms' }}>
-          <h2 className="text-lg font-semibold text-foreground mb-4">Quick Actions</h2>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-            <Link
-              to="/details/1"
-              className="flex items-center justify-between p-4 rounded-lg bg-secondary/50 hover:bg-secondary transition-colors group"
-            >
-              <div className="flex items-center gap-3">
-                <Car className="w-5 h-5 text-primary" />
-                <span className="text-foreground">View Vehicle Details</span>
-              </div>
-              <ChevronRight className="w-5 h-5 text-muted-foreground group-hover:text-primary transition-colors" />
-            </Link>
-            
-            <Link
-              to="/details/2"
-              className="flex items-center justify-between p-4 rounded-lg bg-secondary/50 hover:bg-secondary transition-colors group"
-            >
-              <div className="flex items-center gap-3">
-                <Activity className="w-5 h-5 text-primary" />
-                <span className="text-foreground">Trip Analytics</span>
-              </div>
-              <ChevronRight className="w-5 h-5 text-muted-foreground group-hover:text-primary transition-colors" />
-            </Link>
-            
-            <Link
-              to="/details/3"
-              className="flex items-center justify-between p-4 rounded-lg bg-secondary/50 hover:bg-secondary transition-colors group"
-            >
-              <div className="flex items-center gap-3">
-                <Gauge className="w-5 h-5 text-primary" />
-                <span className="text-foreground">Performance Reports</span>
-              </div>
-              <ChevronRight className="w-5 h-5 text-muted-foreground group-hover:text-primary transition-colors" />
-            </Link>
-          </div>
-        </div>
-      </main>
-    </div>
+        {/* Sold Performance Table */}
+        <SoldPerformanceTable
+          data={data?.soldPerformanceViews ?? []}
+          isLoading={isLoading}
+        />
+
+        {/* Activity Cards */}
+        <ActivityCards
+          data={data?.activity90dViews ?? []}
+          isLoading={isLoading}
+        />
+
+        {/* Price Distribution */}
+        <PriceDistribution
+          data={data?.priceDistributionViews ?? []}
+          isLoading={isLoading}
+        />
+      </div>
+    </DashboardLayout>
   );
 };
 
