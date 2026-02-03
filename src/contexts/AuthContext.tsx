@@ -33,6 +33,30 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, []);
 
   const login = useCallback(async (credentials: AuthenticateUserRequest) => {
+    // Mock authentication for development (admin/admin)
+    if (credentials.email === 'admin' && credentials.password === 'admin') {
+      const mockResponse: AuthResponse = {
+        access_token: 'mock-jwt-token-' + Date.now(),
+        expires_in: 3600,
+        token_type: 'Bearer',
+        user_id: 'mock-user-001',
+        email: 'admin@caranalytics.com',
+        created_at: new Date().toISOString(),
+      };
+
+      localStorage.setItem(TOKEN_KEY, mockResponse.access_token);
+      const userData: User = {
+        user_id: mockResponse.user_id,
+        email: mockResponse.email,
+        created_at: mockResponse.created_at,
+      };
+      localStorage.setItem(USER_KEY, JSON.stringify(userData));
+      setToken(mockResponse.access_token);
+      setUser(userData);
+      return;
+    }
+
+    // Real API authentication
     const response = await fetch('/api/auth/login', {
       method: 'POST',
       headers: {
