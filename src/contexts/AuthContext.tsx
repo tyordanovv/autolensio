@@ -33,8 +33,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, []);
 
   const login = useCallback(async (credentials: AuthenticateUserRequest) => {
-    // Mock authentication for development (admin/admin)
-    if (credentials.email === 'admin' && credentials.password === 'admin') {
+    // Mock authentication for development (admin@admin.com/admin)
+    if (credentials.email === 'admin@admin.com' && credentials.password === 'admin') {
       const mockResponse: AuthResponse = {
         access_token: 'mock-jwt-token-' + Date.now(),
         expires_in: 3600,
