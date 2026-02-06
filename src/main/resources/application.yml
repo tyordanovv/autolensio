@@ -24,7 +24,7 @@ spring:
           batch_size: 20
 
   datasource:
-    url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5441}/${DB_NAME:car_scraper}
+    url: jdbc:postgresql://${DB_HOST:db}:${DB_PORT:5441}/${DB_NAME:car_scraper}
     username: ${DB_USERNAME:postgres}
     password: ${DB_PASSWORD:postgres}
     hikari:
