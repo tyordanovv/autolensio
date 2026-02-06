@@ -1,0 +1,36 @@
+package com.autolendio.autolendio_analytics.adapter.in.web.mapper;
+
+import com.autolendio.autolendio_analytics.adapter.out.persistence.entity.UserEntity;
+import com.autolendio.autolendio_analytics.domain.model.User;
+import org.springframework.stereotype.Component;
+
+@Component
+public class UserMapper {
+
+    public User toDomain(UserEntity entity) {
+        if (entity == null) return null;
+
+        return User.builder()
+                .id(User.UserId.fromString(entity.getId()))
+                .email(new User.Email(entity.getEmail()))
+                .passwordHash(new User.PasswordHash(entity.getPasswordHash()))
+                .createdAt(entity.getCreatedAt())
+                .updatedAt(entity.getUpdatedAt())
+                .build();
+    }
+
+    public UserEntity toEntity(User domain) {
+        if (domain == null) return null;
+
+        UserEntity entity = new UserEntity();
+        entity.setId(domain.getId().value());
+        entity.setEmail(domain.getEmail().value());
+        entity.setFirstName(domain.getFirstName());
+        entity.setLastName(domain.getLastName());
+        entity.setPasswordHash(domain.getPasswordHash().value());
+        entity.setCreatedAt(domain.getCreatedAt());
+        entity.setUpdatedAt(domain.getUpdatedAt());
+
+        return entity;
+    }
+}

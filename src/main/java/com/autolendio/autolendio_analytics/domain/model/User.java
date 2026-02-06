@@ -1,0 +1,64 @@
+package com.autolendio.autolendio_analytics.domain.model;
+
+import lombok.Builder;
+import lombok.Getter;
+import org.springframework.security.crypto.password.PasswordEncoder;
+
+import java.time.Instant;
+import java.util.UUID;
+
+@Getter
+@Builder
+public class User {
+    private final UserId id;
+    private final Email email;
+    private final String firstName;
+    private final String lastName;
+    private final PasswordHash passwordHash;
+    private final Instant createdAt;
+    private final Instant updatedAt;
+
+    public static User create(String email, String passwordHash, String firstName, String lastName) {
+        return User.builder()
+                .id(UserId.generate())
+                .email(new Email(email))
+                .firstName(firstName)
+                .lastName(lastName)
+                .passwordHash(new PasswordHash(passwordHash))
+                .createdAt(Instant.now())
+                .updatedAt(Instant.now())
+                .build();
+    }
+
+    // Business methods
+    public boolean isPasswordValid(String rawPassword, PasswordEncoder passwordEncoder) {
+        return passwordEncoder.matches(rawPassword, passwordHash.value);
+    }
+
+    // Value objects for type safety
+    public record UserId(String value) {
+        public static UserId generate() {
+            return new UserId(UUID.randomUUID().toString());
+        }
+
+        public static UserId fromString(String value) {
+            return new UserId(value);
+        }
+    }
+
+    public record Email(String value) {
+        public Email {
+            if (value == null || !value.matches("^[A-Za-z0-9+_.-]+@(.+)$")) {
+                throw new IllegalArgumentException("Invalid email address");
+            }
+        }
+    }
+
+    public record PasswordHash(String value) {
+        public PasswordHash {
+            if (value == null || value.length() < 60) {
+                throw new IllegalArgumentException("Invalid password hash");
+            }
+        }
+    }
+}

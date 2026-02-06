@@ -1,0 +1,11 @@
+package com.autolendio.autolendio_analytics.domain.port.out;
+
+import com.autolendio.autolendio_analytics.domain.model.CarGeneration;
+
+import java.util.List;
+import java.util.Optional;
+
+public interface CarGenerationQueryPort {
+    List<CarGeneration> findAllGenerations();
+    Optional<CarGeneration> findGeneration(String make, String model, String generationName);
+}

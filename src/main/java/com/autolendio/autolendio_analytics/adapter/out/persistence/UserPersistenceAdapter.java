@@ -1,0 +1,40 @@
+package com.autolendio.autolendio_analytics.adapter.out.persistence;
+
+import com.autolendio.autolendio_analytics.adapter.in.web.mapper.UserMapper;
+import com.autolendio.autolendio_analytics.adapter.out.persistence.entity.UserEntity;
+import com.autolendio.autolendio_analytics.adapter.out.persistence.repository.UserJpaRepository;
+import com.autolendio.autolendio_analytics.domain.model.User;
+import com.autolendio.autolendio_analytics.domain.port.out.UserQueryPort;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.stereotype.Component;
+
+import java.util.Optional;
+
+@Component
+@RequiredArgsConstructor
+@Slf4j
+public class UserPersistenceAdapter
+        implements UserQueryPort {
+
+    private final UserJpaRepository repository;
+    private final UserMapper mapper;
+
+    @Override
+    public Optional<User> findByEmail(String email) {
+        return repository.findByEmail(email)
+                .map(mapper::toDomain);
+    }
+
+    @Override
+    public User save(User user) {
+        UserEntity entity = mapper.toEntity(user);
+        UserEntity saved = repository.save(entity);
+        return mapper.toDomain(saved);
+    }
+
+    @Override
+    public boolean existsByEmail(String email) {
+        return repository.existsByEmail(email);
+    }
+}
