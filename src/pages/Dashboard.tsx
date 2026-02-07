@@ -1,4 +1,4 @@
-import { useDashboard } from '@/hooks/useDashboard';
+import { useSoldPerformance, useActivity90d, usePriceDistribution } from '@/hooks/useDashboard';
 import DashboardLayout from '@/components/layout/DashboardLayout';
 import SoldPerformanceTable from '@/components/dashboard/SoldPerformanceTable';
 import ActivityCards from '@/components/dashboard/ActivityCards';
@@ -7,18 +7,19 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Car, TrendingUp, Activity, DollarSign } from 'lucide-react';
 
 const Dashboard = () => {
-  const { data, isLoading, error } = useDashboard();
+  const { data: soldData, isLoading: soldLoading, error: soldError } = useSoldPerformance();
+  const { data: activityData, isLoading: activityLoading, error: activityError } = useActivity90d();
+  const { data: priceData, isLoading: priceLoading, error: priceError } = usePriceDistribution();
 
-  // Summary stats calculated from data
-  const totalSoldUnits = data?.soldPerformanceViews.reduce((sum, v) => sum + v.soldUnits, 0) ?? 0;
-  const avgDaysToSell = data?.soldPerformanceViews.length
-    ? Math.round(
-        data.soldPerformanceViews.reduce((sum, v) => sum + v.avgDaysToSell, 0) /
-          data.soldPerformanceViews.length
-      )
+  const error = soldError || activityError || priceError;
+  const isLoading = soldLoading || activityLoading || priceLoading;
+
+  const totalSoldUnits = soldData?.reduce((sum, v) => sum + v.soldUnits, 0) ?? 0;
+  const avgDaysToSell = soldData?.length
+    ? Math.round(soldData.reduce((sum, v) => sum + v.avgDaysToSell, 0) / soldData.length)
     : 0;
-  const totalActive = data?.activity90dViews.reduce((sum, v) => sum + v.active, 0) ?? 0;
-  const totalSold90d = data?.activity90dViews.reduce((sum, v) => sum + v.soldLast90d, 0) ?? 0;
+  const totalActive = activityData?.reduce((sum, v) => sum + v.active, 0) ?? 0;
+  const totalSold90d = activityData?.reduce((sum, v) => sum + v.soldLast90d, 0) ?? 0;
 
   const stats = [
     { label: 'Total Sold Units', value: totalSoldUnits.toLocaleString(), icon: Car, color: 'text-primary' },
@@ -43,7 +44,6 @@ const Dashboard = () => {
   return (
     <DashboardLayout>
       <div className="space-y-8 max-w-7xl mx-auto">
-        {/* Welcome Section */}
         <div className="animate-fade-in">
           <h1 className="text-3xl font-bold text-foreground">Dashboard Overview</h1>
           <p className="text-muted-foreground mt-1">
@@ -51,7 +51,6 @@ const Dashboard = () => {
           </p>
         </div>
 
-        {/* Stats Grid */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           {stats.map((stat, index) => (
             <div
@@ -79,22 +78,19 @@ const Dashboard = () => {
           ))}
         </div>
 
-        {/* Sold Performance Table */}
         <SoldPerformanceTable
-          data={data?.soldPerformanceViews ?? []}
-          isLoading={isLoading}
+          data={soldData ?? []}
+          isLoading={soldLoading}
         />
 
-        {/* Activity Cards */}
         <ActivityCards
-          data={data?.activity90dViews ?? []}
-          isLoading={isLoading}
+          data={activityData ?? []}
+          isLoading={activityLoading}
         />
 
-        {/* Price Distribution */}
         <PriceDistribution
-          data={data?.priceDistributionViews ?? []}
-          isLoading={isLoading}
+          data={priceData ?? []}
+          isLoading={priceLoading}
         />
       </div>
     </DashboardLayout>

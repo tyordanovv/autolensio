@@ -1,18 +1,26 @@
 import { useQuery } from '@tanstack/react-query';
-import { fetchDashboard, fetchCarGenerations } from '@/services/dashboardApi';
+import { fetchSoldPerformance, fetchActivity90d, fetchPriceDistribution } from '@/services/dashboardApi';
 
-export const useDashboard = () => {
+export const useSoldPerformance = () => {
   return useQuery({
-    queryKey: ['dashboard'],
-    queryFn: fetchDashboard,
-    staleTime: 5 * 60 * 1000, // 5 minutes
+    queryKey: ['soldPerformance'],
+    queryFn: fetchSoldPerformance,
+    staleTime: 5 * 60 * 1000,
   });
 };
 
-export const useCarGenerations = () => {
+export const useActivity90d = () => {
   return useQuery({
-    queryKey: ['carGenerations'],
-    queryFn: fetchCarGenerations,
-    staleTime: 30 * 60 * 1000, // 30 minutes
+    queryKey: ['activity90d'],
+    queryFn: fetchActivity90d,
+    staleTime: 5 * 60 * 1000,
+  });
+};
+
+export const usePriceDistribution = () => {
+  return useQuery({
+    queryKey: ['priceDistribution'],
+    queryFn: fetchPriceDistribution,
+    staleTime: 5 * 60 * 1000,
   });
 };
