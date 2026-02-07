@@ -12,6 +12,13 @@ export interface AuthenticateUserRequest {
   password: string;
 }
 
+export interface RegisterUserRequest {
+  email: string;
+  password: string;
+  firstName: string;
+  lastName: string;
+}
+
 export interface ErrorResponse {
   error: string;
   message: string;

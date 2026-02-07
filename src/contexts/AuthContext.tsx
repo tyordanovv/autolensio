@@ -1,5 +1,8 @@
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
-import { AuthResponse, User, AuthenticateUserRequest, ErrorResponse } from '@/types/auth';
+import { AuthResponse, User, AuthenticateUserRequest, RegisterUserRequest, ErrorResponse } from '@/types/auth';
+
+const API_LOGIN_URL = 'https://91.99.234.60/analytics/api/auth/login';
+const API_REGISTER_URL = 'http://91.99.234.60/server/api/auth/register';
 
 interface AuthContextType {
   user: User | null;
@@ -7,6 +10,7 @@ interface AuthContextType {
   isAuthenticated: boolean;
   isLoading: boolean;
   login: (credentials: AuthenticateUserRequest) => Promise<void>;
+  register: (credentials: RegisterUserRequest) => Promise<void>;
   logout: () => void;
 }
 
@@ -15,16 +19,37 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined);
 const TOKEN_KEY = 'car_analytics_token';
 const USER_KEY = 'car_analytics_user';
 
+const handleAuthResponse = async (response: Response): Promise<AuthResponse> => {
+  if (!response.ok) {
+    let message = 'Authentication failed';
+    try {
+      const errorData: ErrorResponse = await response.json();
+      message = errorData.message || errorData.error || message;
+    } catch {}
+    throw new Error(message);
+  }
+  return response.json();
+};
+
+const persistAuth = (authResponse: AuthResponse): { token: string; user: User } => {
+  localStorage.setItem(TOKEN_KEY, authResponse.access_token);
+  const userData: User = {
+    user_id: authResponse.user_id,
+    email: authResponse.email,
+    created_at: authResponse.created_at,
+  };
+  localStorage.setItem(USER_KEY, JSON.stringify(userData));
+  return { token: authResponse.access_token, user: userData };
+};
+
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [user, setUser] = useState<User | null>(null);
   const [token, setToken] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
 
-  // Initialize auth state from localStorage
   useEffect(() => {
     const storedToken = localStorage.getItem(TOKEN_KEY);
     const storedUser = localStorage.getItem(USER_KEY);
-
     if (storedToken && storedUser) {
       setToken(storedToken);
       setUser(JSON.parse(storedUser));
@@ -33,56 +58,27 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, []);
 
   const login = useCallback(async (credentials: AuthenticateUserRequest) => {
-    // Mock authentication for development (admin@admin.com/admin)
-    if (credentials.email === 'admin@admin.com' && credentials.password === 'admin') {
-      const mockResponse: AuthResponse = {
-        access_token: 'mock-jwt-token-' + Date.now(),
-        expires_in: 3600,
-        token_type: 'Bearer',
-        user_id: 'mock-user-001',
-        email: 'admin@caranalytics.com',
-        created_at: new Date().toISOString(),
-      };
-
-      localStorage.setItem(TOKEN_KEY, mockResponse.access_token);
-      const userData: User = {
-        user_id: mockResponse.user_id,
-        email: mockResponse.email,
-        created_at: mockResponse.created_at,
-      };
-      localStorage.setItem(USER_KEY, JSON.stringify(userData));
-      setToken(mockResponse.access_token);
-      setUser(userData);
-      return;
-    }
-
-    // Real API authentication
-    const response = await fetch('/api/auth/login', {
+    const response = await fetch(API_LOGIN_URL, {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-      },
+      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(credentials),
     });
+    const authResponse = await handleAuthResponse(response);
+    const { token, user } = persistAuth(authResponse);
+    setToken(token);
+    setUser(user);
+  }, []);
 
-    if (!response.ok) {
-      const errorData: ErrorResponse = await response.json();
-      throw new Error(errorData.message || 'Login failed');
-    }
-
-    const authResponse: AuthResponse = await response.json();
-
-    // Store token and user info
-    localStorage.setItem(TOKEN_KEY, authResponse.access_token);
-    const userData: User = {
-      user_id: authResponse.user_id,
-      email: authResponse.email,
-      created_at: authResponse.created_at,
-    };
-    localStorage.setItem(USER_KEY, JSON.stringify(userData));
-
-    setToken(authResponse.access_token);
-    setUser(userData);
+  const register = useCallback(async (credentials: RegisterUserRequest) => {
+    const response = await fetch(API_REGISTER_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(credentials),
+    });
+    const authResponse = await handleAuthResponse(response);
+    const { token, user } = persistAuth(authResponse);
+    setToken(token);
+    setUser(user);
   }, []);
 
   const logout = useCallback(() => {
@@ -92,16 +88,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setUser(null);
   }, []);
 
-  const value: AuthContextType = {
-    user,
-    token,
-    isAuthenticated: !!token,
-    isLoading,
-    login,
-    logout,
-  };
-
-  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+  return (
+    <AuthContext.Provider value={{ user, token, isAuthenticated: !!token, isLoading, login, register, logout }}>
+      {children}
+    </AuthContext.Provider>
+  );
 };
 
 export const useAuth = () => {
@@ -112,7 +103,6 @@ export const useAuth = () => {
   return context;
 };
 
-// Helper function for authenticated API calls
 export const getAuthHeaders = (): HeadersInit => {
   const token = localStorage.getItem(TOKEN_KEY);
   return {
