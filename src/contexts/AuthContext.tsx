@@ -1,8 +1,8 @@
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import { AuthResponse, User, AuthenticateUserRequest, RegisterUserRequest, ErrorResponse } from '@/types/auth';
 
-const API_LOGIN_URL = 'http://91.99.234.60/analytics/api/auth/login';
-const API_REGISTER_URL = 'http://91.99.234.60/server/api/auth/register';
+const API_LOGIN_URL = 'https://91.99.234.60/analytics/api/auth/login';
+const API_REGISTER_URL = 'https://91.99.234.60/server/api/auth/register';
 
 interface AuthContextType {
   user: User | null;
