@@ -1,13 +1,19 @@
+import { useState } from 'react';
 import { Activity90dView } from '@/types/dashboard';
 import { Skeleton } from '@/components/ui/skeleton';
-import { Activity, ShoppingCart, TrendingUp } from 'lucide-react';
+import { Activity, TrendingUp } from 'lucide-react';
+import { Button } from '@/components/ui/button';
 
 interface ActivityCardsProps {
   data: Activity90dView[];
   isLoading: boolean;
 }
 
+const ITEMS_PER_PAGE = 9;
+
 const ActivityCards = ({ data, isLoading }: ActivityCardsProps) => {
+  const [visibleCount, setVisibleCount] = useState(ITEMS_PER_PAGE);
+
   if (isLoading) {
     return (
       <div className="space-y-4">
@@ -21,6 +27,9 @@ const ActivityCards = ({ data, isLoading }: ActivityCardsProps) => {
     );
   }
 
+  const visibleData = data.slice(0, visibleCount);
+  const hasMore = visibleCount < data.length;
+
   return (
     <div className="space-y-4">
       <div>
@@ -29,7 +38,7 @@ const ActivityCards = ({ data, isLoading }: ActivityCardsProps) => {
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-        {data.map((item) => {
+        {visibleData.map((item) => {
           const totalActivity = item.active + item.soldLast90d;
           const soldPercentage = totalActivity > 0 ? (item.soldLast90d / totalActivity) * 100 : 0;
 
@@ -67,7 +76,6 @@ const ActivityCards = ({ data, isLoading }: ActivityCardsProps) => {
                   <span className="font-semibold text-green-500">{item.soldLast90d}</span>
                 </div>
 
-                {/* Progress bar */}
                 <div className="h-2 bg-secondary rounded-full overflow-hidden">
                   <div
                     className="h-full bg-gradient-to-r from-primary to-primary/60 transition-all duration-500"
@@ -87,6 +95,17 @@ const ActivityCards = ({ data, isLoading }: ActivityCardsProps) => {
           );
         })}
       </div>
+
+      {hasMore && (
+        <div className="flex justify-center">
+          <Button
+            variant="outline"
+            onClick={() => setVisibleCount((c) => c + ITEMS_PER_PAGE)}
+          >
+            Show more ({data.length - visibleCount} remaining)
+          </Button>
+        </div>
+      )}
     </div>
   );
 };

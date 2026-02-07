@@ -1,11 +1,15 @@
+import { useState } from 'react';
 import { PriceDistributionView } from '@/types/dashboard';
 import { Skeleton } from '@/components/ui/skeleton';
 import { DollarSign } from 'lucide-react';
+import { Button } from '@/components/ui/button';
 
 interface PriceDistributionProps {
   data: PriceDistributionView[];
   isLoading: boolean;
 }
+
+const ITEMS_PER_PAGE = 10;
 
 const formatPrice = (price: number) => {
   return new Intl.NumberFormat('en-US', {
@@ -16,6 +20,8 @@ const formatPrice = (price: number) => {
 };
 
 const PriceDistribution = ({ data, isLoading }: PriceDistributionProps) => {
+  const [visibleCount, setVisibleCount] = useState(ITEMS_PER_PAGE);
+
   if (isLoading) {
     return (
       <div className="space-y-4">
@@ -29,7 +35,8 @@ const PriceDistribution = ({ data, isLoading }: PriceDistributionProps) => {
     );
   }
 
-  // Find max P75 for relative bar scaling
+  const visibleData = data.slice(0, visibleCount);
+  const hasMore = visibleCount < data.length;
   const maxPrice = Math.max(...data.map((d) => d.p75));
 
   return (
@@ -40,7 +47,7 @@ const PriceDistribution = ({ data, isLoading }: PriceDistributionProps) => {
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        {data.map((item) => {
+        {visibleData.map((item) => {
           const p25Width = (item.p25 / maxPrice) * 100;
           const medianWidth = (item.median / maxPrice) * 100;
           const p75Width = (item.p75 / maxPrice) * 100;
@@ -62,9 +69,7 @@ const PriceDistribution = ({ data, isLoading }: PriceDistributionProps) => {
                 </div>
               </div>
 
-              {/* Price bars */}
               <div className="space-y-3">
-                {/* P25 */}
                 <div className="space-y-1">
                   <div className="flex items-center justify-between text-sm">
                     <span className="text-muted-foreground">P25</span>
@@ -78,7 +83,6 @@ const PriceDistribution = ({ data, isLoading }: PriceDistributionProps) => {
                   </div>
                 </div>
 
-                {/* Median */}
                 <div className="space-y-1">
                   <div className="flex items-center justify-between text-sm">
                     <span className="text-muted-foreground">Median</span>
@@ -92,7 +96,6 @@ const PriceDistribution = ({ data, isLoading }: PriceDistributionProps) => {
                   </div>
                 </div>
 
-                {/* P75 */}
                 <div className="space-y-1">
                   <div className="flex items-center justify-between text-sm">
                     <span className="text-muted-foreground">P75</span>
@@ -107,7 +110,6 @@ const PriceDistribution = ({ data, isLoading }: PriceDistributionProps) => {
                 </div>
               </div>
 
-              {/* Range indicator */}
               <div className="mt-4 pt-3 border-t border-border">
                 <div className="flex items-center justify-between text-xs text-muted-foreground">
                   <span>Price Range</span>
@@ -120,6 +122,17 @@ const PriceDistribution = ({ data, isLoading }: PriceDistributionProps) => {
           );
         })}
       </div>
+
+      {hasMore && (
+        <div className="flex justify-center">
+          <Button
+            variant="outline"
+            onClick={() => setVisibleCount((c) => c + ITEMS_PER_PAGE)}
+          >
+            Show more ({data.length - visibleCount} remaining)
+          </Button>
+        </div>
+      )}
     </div>
   );
 };

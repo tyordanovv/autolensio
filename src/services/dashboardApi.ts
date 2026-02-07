@@ -1,39 +1,39 @@
-import { DashboardResponse, CarGenerationsResponse } from '@/types/dashboard';
+import { SoldPerformanceView, Activity90dView, PriceDistributionView } from '@/types/dashboard';
 import { getAuthHeaders } from '@/contexts/AuthContext';
-import { mockDashboardData, mockCarGenerations } from './mockData';
 
-const USE_MOCK = true; // Toggle for development
+const API_BASE = 'https://api.autolensio.com/analytics/api/dashboard';
 
-export const fetchDashboard = async (): Promise<DashboardResponse> => {
-  if (USE_MOCK) {
-    // Simulate network delay
-    await new Promise((resolve) => setTimeout(resolve, 800));
-    return mockDashboardData;
-  }
-
-  const response = await fetch('/api/dashboard', {
+export const fetchSoldPerformance = async (): Promise<SoldPerformanceView[]> => {
+  const response = await fetch(`${API_BASE}/sold-performance`, {
     headers: getAuthHeaders(),
   });
 
   if (!response.ok) {
-    throw new Error('Failed to fetch dashboard data');
+    throw new Error('Failed to fetch sold performance data');
   }
 
   return response.json();
 };
 
-export const fetchCarGenerations = async (): Promise<CarGenerationsResponse> => {
-  if (USE_MOCK) {
-    await new Promise((resolve) => setTimeout(resolve, 500));
-    return mockCarGenerations;
-  }
-
-  const response = await fetch('/api/v1/car-generations', {
+export const fetchActivity90d = async (): Promise<Activity90dView[]> => {
+  const response = await fetch(`${API_BASE}/activity-90d`, {
     headers: getAuthHeaders(),
   });
 
   if (!response.ok) {
-    throw new Error('Failed to fetch car generations');
+    throw new Error('Failed to fetch activity data');
+  }
+
+  return response.json();
+};
+
+export const fetchPriceDistribution = async (): Promise<PriceDistributionView[]> => {
+  const response = await fetch(`${API_BASE}/price-distribution`, {
+    headers: getAuthHeaders(),
+  });
+
+  if (!response.ok) {
+    throw new Error('Failed to fetch price distribution data');
   }
 
   return response.json();

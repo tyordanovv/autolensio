@@ -14,10 +14,13 @@ interface SoldPerformanceTableProps {
 type SortField = 'make' | 'model' | 'soldUnits' | 'avgDaysToSell';
 type SortDirection = 'asc' | 'desc';
 
+const ITEMS_PER_PAGE = 10;
+
 const SoldPerformanceTable = ({ data, isLoading }: SoldPerformanceTableProps) => {
   const [search, setSearch] = useState('');
   const [sortField, setSortField] = useState<SortField>('soldUnits');
   const [sortDirection, setSortDirection] = useState<SortDirection>('desc');
+  const [visibleCount, setVisibleCount] = useState(ITEMS_PER_PAGE);
 
   const filteredAndSortedData = useMemo(() => {
     let result = data.filter(
@@ -40,6 +43,9 @@ const SoldPerformanceTable = ({ data, isLoading }: SoldPerformanceTableProps) =>
 
     return result;
   }, [data, search, sortField, sortDirection]);
+
+  const visibleData = filteredAndSortedData.slice(0, visibleCount);
+  const hasMore = visibleCount < filteredAndSortedData.length;
 
   const handleSort = (field: SortField) => {
     if (sortField === field) {
@@ -136,7 +142,7 @@ const SoldPerformanceTable = ({ data, isLoading }: SoldPerformanceTableProps) =>
             </TableRow>
           </TableHeader>
           <TableBody>
-            {filteredAndSortedData.map((item, index) => (
+            {visibleData.map((item, index) => (
               <TableRow key={`${item.make}-${item.model}-${item.computedGeneration}`}>
                 <TableCell className="font-medium text-foreground">{item.make}</TableCell>
                 <TableCell className="text-foreground">{item.model}</TableCell>
@@ -148,8 +154,6 @@ const SoldPerformanceTable = ({ data, isLoading }: SoldPerformanceTableProps) =>
                 <TableCell>
                   <div className="flex items-center gap-2">
                     <span className="font-semibold text-foreground">{item.soldUnits}</span>
-                    {index < 3 && <TrendingUp className="w-4 h-4 text-green-500" />}
-                    {index >= data.length - 2 && <TrendingDown className="w-4 h-4 text-red-500" />}
                   </div>
                 </TableCell>
                 <TableCell>
@@ -170,6 +174,17 @@ const SoldPerformanceTable = ({ data, isLoading }: SoldPerformanceTableProps) =>
           </TableBody>
         </Table>
       </div>
+
+      {hasMore && (
+        <div className="flex justify-center mt-4">
+          <Button
+            variant="outline"
+            onClick={() => setVisibleCount((c) => c + ITEMS_PER_PAGE)}
+          >
+            Show more ({filteredAndSortedData.length - visibleCount} remaining)
+          </Button>
+        </div>
+      )}
 
       {filteredAndSortedData.length === 0 && (
         <div className="text-center py-8 text-muted-foreground">
