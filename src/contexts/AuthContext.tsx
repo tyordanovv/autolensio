@@ -60,7 +60,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const login = useCallback(async (credentials: AuthenticateUserRequest) => {
     const response = await fetch(API_LOGIN_URL, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', 'ngrok-skip-browser-warning': 'true' },
       body: JSON.stringify(credentials),
     });
     const authResponse = await handleAuthResponse(response);
@@ -72,7 +72,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const register = useCallback(async (credentials: RegisterUserRequest) => {
     const response = await fetch(API_REGISTER_URL, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', 'ngrok-skip-browser-warning': 'true' },
       body: JSON.stringify(credentials),
     });
     const authResponse = await handleAuthResponse(response);
@@ -107,6 +107,7 @@ export const getAuthHeaders = (): HeadersInit => {
   const token = localStorage.getItem(TOKEN_KEY);
   return {
     'Content-Type': 'application/json',
+    'ngrok-skip-browser-warning': 'true',
     ...(token && { Authorization: `Bearer ${token}` }),
   };
 };

@@ -5,7 +5,7 @@ const API_BASE = 'https://bf0a-84-54-153-27.ngrok-free.app/api/dashboard';
 
 export const fetchSoldPerformance = async (): Promise<SoldPerformanceView[]> => {
   const response = await fetch(`${API_BASE}/sold-performance`, {
-    headers: getAuthHeaders(),
+    headers: { ...getAuthHeaders(), 'ngrok-skip-browser-warning': 'true' },
   });
 
   if (!response.ok) {
@@ -17,7 +17,7 @@ export const fetchSoldPerformance = async (): Promise<SoldPerformanceView[]> => 
 
 export const fetchActivity90d = async (): Promise<Activity90dView[]> => {
   const response = await fetch(`${API_BASE}/activity-90d`, {
-    headers: getAuthHeaders(),
+    headers: { ...getAuthHeaders(), 'ngrok-skip-browser-warning': 'true' },
   });
 
   if (!response.ok) {
@@ -29,7 +29,7 @@ export const fetchActivity90d = async (): Promise<Activity90dView[]> => {
 
 export const fetchPriceDistribution = async (): Promise<PriceDistributionView[]> => {
   const response = await fetch(`${API_BASE}/price-distribution`, {
-    headers: getAuthHeaders(),
+    headers: { ...getAuthHeaders(), 'ngrok-skip-browser-warning': 'true' },
   });
 
   if (!response.ok) {
