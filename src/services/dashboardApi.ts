@@ -1,7 +1,7 @@
 import { SoldPerformanceView, Activity90dView, PriceDistributionView } from '@/types/dashboard';
 import { getAuthHeaders } from '@/contexts/AuthContext';
 
-const API_BASE = 'https://api.autolensio.com/analytics/api/dashboard';
+const API_BASE = 'https://bf0a-84-54-153-27.ngrok-free.app/analytics/api/dashboard';
 
 export const fetchSoldPerformance = async (): Promise<SoldPerformanceView[]> => {
   const response = await fetch(`${API_BASE}/sold-performance`, {
