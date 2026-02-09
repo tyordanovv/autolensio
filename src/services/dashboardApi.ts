@@ -1,7 +1,8 @@
-import { SoldPerformanceView, Activity90dView, PriceDistributionView } from '@/types/dashboard';
+import { SoldPerformanceView, Activity90dView, PriceDistributionView, CarGenerationsResponse, CarDetailResponse } from '@/types/dashboard';
 import { getAuthHeaders } from '@/contexts/AuthContext';
 
-const API_BASE = 'https://bf0a-84-54-153-27.ngrok-free.app/api/dashboard';
+const API_ROOT = 'https://bf0a-84-54-153-27.ngrok-free.app/api';
+const API_BASE = `${API_ROOT}/dashboard`;
 
 export const fetchSoldPerformance = async (): Promise<SoldPerformanceView[]> => {
   const response = await fetch(`${API_BASE}/sold-performance`, {
@@ -36,5 +37,25 @@ export const fetchPriceDistribution = async (): Promise<PriceDistributionView[]>
     throw new Error('Failed to fetch price distribution data');
   }
 
+  return response.json();
+};
+
+export const fetchCarGenerations = async (): Promise<CarGenerationsResponse> => {
+  const response = await fetch(`${API_ROOT}/v1/car-generations`, {
+    headers: { ...getAuthHeaders(), 'ngrok-skip-browser-warning': 'true' },
+  });
+  if (!response.ok) {
+    throw new Error('Failed to fetch car generations');
+  }
+  return response.json();
+};
+
+export const fetchCarDetail = async (make: string, model: string, generation: string): Promise<CarDetailResponse> => {
+  const response = await fetch(`${API_ROOT}/cars/${encodeURIComponent(make)}/${encodeURIComponent(model)}/${encodeURIComponent(generation)}`, {
+    headers: { ...getAuthHeaders(), 'ngrok-skip-browser-warning': 'true' },
+  });
+  if (!response.ok) {
+    throw new Error('Failed to fetch car details');
+  }
   return response.json();
 };

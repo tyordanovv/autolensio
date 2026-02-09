@@ -7,6 +7,7 @@ import { AuthProvider } from "@/contexts/AuthContext";
 import ProtectedRoute from "@/components/ProtectedRoute";
 import Dashboard from "./pages/Dashboard";
 import Analytics from "./pages/Analytics";
+import AnalyticsDetail from "./pages/AnalyticsDetail";
 import Login from "./pages/Login";
 import Details from "./pages/Details";
 import NotFound from "./pages/NotFound";
@@ -39,6 +40,14 @@ const App = () => (
               }
             />
             <Route
+              path="/analytics/:make/:model/:generation"
+              element={
+                <ProtectedRoute>
+                  <AnalyticsDetail />
+                </ProtectedRoute>
+              }
+            />
+            <Route
               path="/details/:id"
               element={
                 <ProtectedRoute>
@@ -46,7 +55,6 @@ const App = () => (
                 </ProtectedRoute>
               }
             />
-            {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
             <Route path="*" element={<NotFound />} />
           </Routes>
         </BrowserRouter>

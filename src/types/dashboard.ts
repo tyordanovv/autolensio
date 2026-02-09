@@ -32,7 +32,44 @@ export interface DashboardResponse {
 export interface CarGenerationDto {
   generation: string;
   startYear: number;
-  endYear: number;
+  endYear: number | null;
 }
 
 export type CarGenerationsResponse = Record<string, Record<string, CarGenerationDto[]>>;
+
+export interface FuelGearboxStat {
+  fuelType: string;
+  gearbox: string;
+  listingsCount: number;
+  avgPrice: number;
+  avgDaysOnMarket: number;
+}
+
+export interface VelocityByPrice {
+  priceBucket: string;
+  soldUnits: number;
+  avgDaysToSell: number;
+}
+
+export interface VelocityByMileage {
+  mileageRange: string;
+  soldUnits: number;
+  avgDaysToSell: number;
+}
+
+export interface SoldUnitsTrend {
+  date: string;
+  soldUnits: number;
+}
+
+export interface CarDetailResponse {
+  make: string;
+  model: string;
+  computedGeneration: string;
+  startYear: number;
+  endYear: number | null;
+  fuelGearboxStats: FuelGearboxStat[];
+  velocityByPrice: VelocityByPrice[];
+  velocityByMileage: VelocityByMileage[];
+  soldUnitsTrend: SoldUnitsTrend[];
+}

@@ -3,6 +3,7 @@ import DashboardLayout from '@/components/layout/DashboardLayout';
 import SoldPerformanceTable from '@/components/dashboard/SoldPerformanceTable';
 import ActivityCards from '@/components/dashboard/ActivityCards';
 import PriceDistribution from '@/components/dashboard/PriceDistribution';
+import CarSearch from '@/components/dashboard/CarSearch';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Car, TrendingUp, Activity, DollarSign } from 'lucide-react';
 
@@ -44,11 +45,14 @@ const Dashboard = () => {
   return (
     <DashboardLayout>
       <div className="space-y-8 max-w-7xl mx-auto">
-        <div className="animate-fade-in">
-          <h1 className="text-3xl font-bold text-foreground">Dashboard Overview</h1>
-          <p className="text-muted-foreground mt-1">
-            Monitor your fleet performance and sales analytics
-          </p>
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 animate-fade-in">
+          <div>
+            <h1 className="text-3xl font-bold text-foreground">Dashboard Overview</h1>
+            <p className="text-muted-foreground mt-1">
+              Monitor your fleet performance and sales analytics
+            </p>
+          </div>
+          <CarSearch />
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
