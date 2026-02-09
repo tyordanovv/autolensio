@@ -36,7 +36,7 @@ public class AuthController {
                     request.lastName()
             );
             log.info("Register user command: {}", command);
-            var user = registerUserUseCase.register(command);
+            registerUserUseCase.register(command);
 
             // Generate token for immediate login after registration
             var authCommand = new AuthenticateUserCommand(request.email(), request.password());

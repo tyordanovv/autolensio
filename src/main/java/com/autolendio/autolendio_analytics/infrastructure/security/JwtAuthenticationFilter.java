@@ -1,5 +1,7 @@
 package com.autolendio.autolendio_analytics.infrastructure.security;
 
+import com.autolendio.autolendio_analytics.adapter.in.web.dto.response.ErrorResponse;
+import com.autolendio.autolendio_analytics.infrastructure.exception.JwtAuthenticationException;
 import io.jsonwebtoken.Claims;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
@@ -31,7 +33,6 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             @NonNull HttpServletResponse response,
             @NonNull FilterChain filterChain
     ) throws ServletException, IOException {
-
         String authHeader = request.getHeader("Authorization");
 
         if (authHeader == null || !authHeader.startsWith("Bearer ")) {
@@ -41,29 +42,36 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
         String token = authHeader.substring(7);
 
-        if (!jwtTokenProvider.isTokenValid(token)) {
+        try {
+            Claims claims = jwtTokenProvider.validateAndGetClaims(token);
+
+            SecurityContextHolder.getContext().setAuthentication(
+                    new UsernamePasswordAuthenticationToken(
+                            claims.getSubject(),
+                            null,
+                            List.of(new SimpleGrantedAuthority("ROLE_" + claims.get("role", String.class)))
+                    )
+            );
+
             filterChain.doFilter(request, response);
-            return;
+
+        } catch (JwtAuthenticationException ex) {
+            log.warn("JWT authentication failed: {}", ex.getMessage());
+            response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
+            response.setContentType("application/json");
+
+            var errorResponse = ErrorResponse.of(
+                    ex.getMessage(),
+                    switch (ex.getMessage()) {
+                        case "JWT_EXPIRED" -> "Token has expired";
+                        case "JWT_INVALID" -> "Token is invalid";
+                        default -> "Authentication token error";
+                    }
+            );
+
+            response.getWriter().write(new com.fasterxml.jackson.databind.ObjectMapper()
+                    .writeValueAsString(errorResponse)
+            );
         }
-
-        Claims claims = jwtTokenProvider.parseClaims(token);
-
-        String email = claims.getSubject();
-        String role = claims.get("role", String.class);
-
-        var authorities = List.of(
-                new SimpleGrantedAuthority("ROLE_" + role)
-        );
-
-        Authentication authentication =
-                new UsernamePasswordAuthenticationToken(
-                        email, // principal
-                        null,
-                        authorities
-                );
-
-        SecurityContextHolder.getContext().setAuthentication(authentication);
-
-        filterChain.doFilter(request, response);
     }
 }

@@ -1,9 +1,8 @@
 package com.autolendio.autolendio_analytics.infrastructure.security;
 
 import com.autolendio.autolendio_analytics.domain.model.User;
-import io.jsonwebtoken.Claims;
-import io.jsonwebtoken.Jwts;
-import io.jsonwebtoken.SignatureAlgorithm;
+import com.autolendio.autolendio_analytics.infrastructure.exception.JwtAuthenticationException;
+import io.jsonwebtoken.*;
 import io.jsonwebtoken.security.Keys;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
@@ -12,8 +11,6 @@ import org.springframework.stereotype.Component;
 import javax.crypto.SecretKey;
 import java.nio.charset.StandardCharsets;
 import java.util.Date;
-import java.util.HashMap;
-import java.util.Map;
 
 @Slf4j
 @Component
@@ -61,13 +58,15 @@ public class JwtTokenProvider {
                 .getPayload();
     }
 
-    public boolean isTokenValid(String token) {
+    public Claims validateAndGetClaims(String token) {
         try {
-            parseClaims(token);
-            return true;
+            return parseClaims(token);
+        } catch (ExpiredJwtException e) {
+            throw new JwtAuthenticationException("JWT_EXPIRED", e);
+        } catch (JwtException e) {
+            throw new JwtAuthenticationException("JWT_INVALID", e);
         } catch (Exception e) {
-            log.warn("Invalid JWT token", e);
-            return false;
+            throw new JwtAuthenticationException("JWT_ERROR", e);
         }
     }
 

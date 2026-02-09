@@ -17,5 +17,6 @@ ENV DB_HOST=db \
     DB_USERNAME=postgres \
     DB_PASSWORD=postgres
 
-# Run the application
-ENTRYPOINT ["java","-jar","app.jar"]
+# Run the application with memory limits
+# These are FALLBACKS if JAVA_TOOL_OPTIONS is not set in docker-compose
+ENTRYPOINT ["java", "-XX:MaxRAMPercentage=75.0", "-XX:InitialRAMPercentage=50.0", "-XX:+UseG1GC", "-XX:+UseStringDeduplication", "-jar", "app.jar"]

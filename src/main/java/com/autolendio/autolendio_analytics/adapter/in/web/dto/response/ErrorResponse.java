@@ -1,24 +1,26 @@
 package com.autolendio.autolendio_analytics.adapter.in.web.dto.response;
 
-import com.fasterxml.jackson.annotation.JsonFormat;
 import lombok.Builder;
 
-import java.time.Instant;
 import java.util.Map;
 
 @Builder
 public record ErrorResponse(
         String error,
         String message,
-        @JsonFormat(pattern = "yyyy-MM-dd'T'HH:mm:ss'Z'", timezone = "UTC")
-        Instant timestamp,
+        String timestamp,
         Map<String, Object> details
 ) {
+
+    private static String now() {
+        return java.time.Instant.now().toString();
+    }
+
     public static ErrorResponse of(String error, String message) {
         return ErrorResponse.builder()
                 .error(error)
                 .message(message)
-                .timestamp(Instant.now())
+                .timestamp(now())
                 .build();
     }
 
@@ -26,7 +28,7 @@ public record ErrorResponse(
         return ErrorResponse.builder()
                 .error(error)
                 .message(message)
-                .timestamp(Instant.now())
+                .timestamp(now())
                 .details(details)
                 .build();
     }

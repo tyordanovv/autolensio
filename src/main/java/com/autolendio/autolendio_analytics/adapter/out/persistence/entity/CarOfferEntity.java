@@ -79,7 +79,7 @@ public class CarOfferEntity {
 
     @Builder.Default
     @Convert(converter = JsonMapConverter.class)
-    @Column(name = "car_extras", columnDefinition = "jsonb not null")
+    @Column(name = "car_extras", columnDefinition = "jsonb")
     @ColumnTransformer(write = "?::jsonb")
     private Map<String, Object> carExtras = new HashMap<>();
 
