@@ -1,8 +1,8 @@
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import { AuthResponse, User, AuthenticateUserRequest, RegisterUserRequest, ErrorResponse } from '@/types/auth';
 
-const API_LOGIN_URL = 'https://api.autolensio.com/analytics/api/auth/login';
-const API_REGISTER_URL = 'https://api.autolensio.com/analytics/api/auth/register';
+const API_LOGIN_URL = 'https://bf0a-84-54-153-27.ngrok-free.app/analytics/api/auth/login';
+const API_REGISTER_URL = 'https://bf0a-84-54-153-27.ngrok-free.app/analytics/api/auth/register';
 
 interface AuthContextType {
   user: User | null;
