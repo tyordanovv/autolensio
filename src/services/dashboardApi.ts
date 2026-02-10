@@ -1,11 +1,11 @@
 import { SoldPerformanceView, Activity90dView, PriceDistributionView, CarGenerationsResponse, CarDetailResponse } from '@/types/dashboard';
-import { getAuthHeaders } from '@/contexts/AuthContext';
+import { getAuthHeaders, authFetch } from '@/contexts/AuthContext';
 
 const API_ROOT = 'https://bf0a-84-54-153-27.ngrok-free.app/api';
 const API_BASE = `${API_ROOT}/dashboard`;
 
 export const fetchSoldPerformance = async (): Promise<SoldPerformanceView[]> => {
-  const response = await fetch(`${API_BASE}/sold-performance`, {
+  const response = await authFetch(`${API_BASE}/sold-performance`, {
     headers: { ...getAuthHeaders(), 'ngrok-skip-browser-warning': 'true' },
   });
 
@@ -17,7 +17,7 @@ export const fetchSoldPerformance = async (): Promise<SoldPerformanceView[]> => 
 };
 
 export const fetchActivity90d = async (): Promise<Activity90dView[]> => {
-  const response = await fetch(`${API_BASE}/activity-90d`, {
+  const response = await authFetch(`${API_BASE}/activity-90d`, {
     headers: { ...getAuthHeaders(), 'ngrok-skip-browser-warning': 'true' },
   });
 
@@ -29,7 +29,7 @@ export const fetchActivity90d = async (): Promise<Activity90dView[]> => {
 };
 
 export const fetchPriceDistribution = async (): Promise<PriceDistributionView[]> => {
-  const response = await fetch(`${API_BASE}/price-distribution`, {
+  const response = await authFetch(`${API_BASE}/price-distribution`, {
     headers: { ...getAuthHeaders(), 'ngrok-skip-browser-warning': 'true' },
   });
 
@@ -41,7 +41,7 @@ export const fetchPriceDistribution = async (): Promise<PriceDistributionView[]>
 };
 
 export const fetchCarGenerations = async (): Promise<CarGenerationsResponse> => {
-  const response = await fetch(`${API_ROOT}/v1/car-generations`, {
+  const response = await authFetch(`${API_ROOT}/v1/car-generations`, {
     headers: { ...getAuthHeaders(), 'ngrok-skip-browser-warning': 'true' },
   });
   if (!response.ok) {
@@ -51,7 +51,7 @@ export const fetchCarGenerations = async (): Promise<CarGenerationsResponse> => 
 };
 
 export const fetchCarDetail = async (make: string, model: string, generation: string): Promise<CarDetailResponse> => {
-  const response = await fetch(`${API_ROOT}/cars/${encodeURIComponent(make)}/${encodeURIComponent(model)}/${encodeURIComponent(generation)}`, {
+  const response = await authFetch(`${API_ROOT}/cars/${encodeURIComponent(make)}/${encodeURIComponent(model)}/${encodeURIComponent(generation)}`, {
     headers: { ...getAuthHeaders(), 'ngrok-skip-browser-warning': 'true' },
   });
   if (!response.ok) {

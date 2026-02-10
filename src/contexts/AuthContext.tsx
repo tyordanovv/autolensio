@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import { AuthResponse, User, AuthenticateUserRequest, RegisterUserRequest, ErrorResponse } from '@/types/auth';
+import { toast } from 'sonner';
 
 const API_LOGIN_URL = 'https://bf0a-84-54-153-27.ngrok-free.app/api/auth/login';
 const API_REGISTER_URL = 'https://bf0a-84-54-153-27.ngrok-free.app/api/auth/register';
@@ -18,6 +19,14 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 const TOKEN_KEY = 'car_analytics_token';
 const USER_KEY = 'car_analytics_user';
+
+const clearStoredAuth = () => {
+  localStorage.removeItem(TOKEN_KEY);
+  localStorage.removeItem(USER_KEY);
+};
+
+// Global logout handler – set by AuthProvider so authFetch can trigger it
+let globalLogout: (() => void) | null = null;
 
 const handleAuthResponse = async (response: Response): Promise<AuthResponse> => {
   if (!response.ok) {
@@ -46,6 +55,18 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [user, setUser] = useState<User | null>(null);
   const [token, setToken] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+
+  const logout = useCallback(() => {
+    clearStoredAuth();
+    setToken(null);
+    setUser(null);
+  }, []);
+
+  // Register the global logout so authFetch can use it
+  useEffect(() => {
+    globalLogout = logout;
+    return () => { globalLogout = null; };
+  }, [logout]);
 
   useEffect(() => {
     const storedToken = localStorage.getItem(TOKEN_KEY);
@@ -81,13 +102,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setUser(user);
   }, []);
 
-  const logout = useCallback(() => {
-    localStorage.removeItem(TOKEN_KEY);
-    localStorage.removeItem(USER_KEY);
-    setToken(null);
-    setUser(null);
-  }, []);
-
   return (
     <AuthContext.Provider value={{ user, token, isAuthenticated: !!token, isLoading, login, register, logout }}>
       {children}
@@ -110,4 +124,33 @@ export const getAuthHeaders = (): HeadersInit => {
     'ngrok-skip-browser-warning': 'true',
     ...(token && { Authorization: `Bearer ${token}` }),
   };
+};
+
+/**
+ * Wrapper around fetch that auto-detects JWT_EXPIRED responses,
+ * triggers logout, and shows a toast. Use this for all authenticated API calls.
+ */
+export const authFetch = async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+  const response = await fetch(input, init);
+
+  if (response.status === 401 || response.status === 403) {
+    try {
+      const cloned = response.clone();
+      const body = await cloned.json();
+      if (body?.error === 'JWT_EXPIRED') {
+        clearStoredAuth();
+        globalLogout?.();
+        toast.error('Session expired', {
+          description: 'Your session has expired. Please log in again.',
+          position: 'bottom-center',
+        });
+        throw new Error('Session expired');
+      }
+    } catch (e) {
+      if ((e as Error).message === 'Session expired') throw e;
+      // couldn't parse – not a JWT error, let caller handle
+    }
+  }
+
+  return response;
 };
