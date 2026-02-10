@@ -9,6 +9,7 @@ import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { ArrowLeft, Fuel, Gauge, TrendingUp, Calendar, SlidersHorizontal, X } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
   LineChart, Line, Legend,
@@ -17,6 +18,7 @@ import {
 const FUEL_OPTIONS = ['petrol', 'diesel', 'lpg', 'electric', 'hybrid'];
 
 const AnalyticsDetail = () => {
+  const { t } = useTranslation();
   const { make = '', model = '', generation = '' } = useParams();
   const [filters, setFilters] = useState<CarDetailFilters>({});
   const [draft, setDraft] = useState<CarDetailFilters>({});
@@ -39,16 +41,16 @@ const AnalyticsDetail = () => {
 
   return (
     <DashboardLayout>
-      <div className="max-w-7xl mx-auto space-y-8">
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 animate-fade-in">
+      <div className="max-w-7xl mx-auto space-y-6 sm:space-y-8">
+        <div className="flex flex-col gap-4 animate-fade-in">
           <div>
             <Link to="/" className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground mb-2 transition-colors">
-              <ArrowLeft className="w-4 h-4" /> Back to Dashboard
+              <ArrowLeft className="w-4 h-4" /> {t('analytics.backToDashboard')}
             </Link>
-            <h1 className="text-3xl font-bold text-foreground">{title}</h1>
+            <h1 className="text-2xl sm:text-3xl font-bold text-foreground">{title}</h1>
             {data && (
               <p className="text-muted-foreground mt-1">
-                {data.startYear}–{data.endYear ?? 'present'}
+                {data.startYear}–{data.endYear ?? t('common.present')}
               </p>
             )}
           </div>
@@ -56,90 +58,61 @@ const AnalyticsDetail = () => {
         </div>
 
         {/* Filters */}
-        <div className="card-glass p-4 animate-fade-in">
-          <div className="flex items-center justify-between mb-3">
+        <div className="card-glass p-3 sm:p-4 animate-fade-in">
+          <div className="flex items-center justify-between mb-2 sm:mb-3">
             <button
               onClick={() => setShowFilters(!showFilters)}
               className="inline-flex items-center gap-2 text-sm font-medium text-foreground hover:text-primary transition-colors"
             >
               <SlidersHorizontal className="w-4 h-4" />
-              Filters
+              {t('analyticsDetail.filters')}
               {hasActiveFilters && (
                 <span className="ml-1 px-1.5 py-0.5 text-xs rounded-full bg-primary text-primary-foreground">
-                  Active
+                  {t('analyticsDetail.active')}
                 </span>
               )}
             </button>
             {hasActiveFilters && (
               <button onClick={clearFilters} className="text-xs text-muted-foreground hover:text-foreground flex items-center gap-1 transition-colors">
-                <X className="w-3 h-3" /> Clear all
+                <X className="w-3 h-3" /> {t('analyticsDetail.clearAll')}
               </button>
             )}
           </div>
 
           {showFilters && (
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 pt-3 border-t border-border">
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2 sm:gap-3 pt-3 border-t border-border">
               <div className="space-y-1">
-                <label className="text-xs text-muted-foreground">Min PS</label>
-                <Input
-                  type="number"
-                  placeholder="e.g. 100"
-                  value={draft.minPs ?? ''}
-                  onChange={e => setDraft(d => ({ ...d, minPs: e.target.value ? Number(e.target.value) : undefined }))}
-                  className="h-9 text-sm"
-                />
+                <label className="text-xs text-muted-foreground">{t('analyticsDetail.minPs')}</label>
+                <Input type="number" placeholder="100" value={draft.minPs ?? ''} onChange={e => setDraft(d => ({ ...d, minPs: e.target.value ? Number(e.target.value) : undefined }))} className="h-9 text-sm" />
               </div>
               <div className="space-y-1">
-                <label className="text-xs text-muted-foreground">Max PS</label>
-                <Input
-                  type="number"
-                  placeholder="e.g. 300"
-                  value={draft.maxPs ?? ''}
-                  onChange={e => setDraft(d => ({ ...d, maxPs: e.target.value ? Number(e.target.value) : undefined }))}
-                  className="h-9 text-sm"
-                />
+                <label className="text-xs text-muted-foreground">{t('analyticsDetail.maxPs')}</label>
+                <Input type="number" placeholder="300" value={draft.maxPs ?? ''} onChange={e => setDraft(d => ({ ...d, maxPs: e.target.value ? Number(e.target.value) : undefined }))} className="h-9 text-sm" />
               </div>
               <div className="space-y-1">
-                <label className="text-xs text-muted-foreground">Min Year</label>
-                <Input
-                  type="number"
-                  placeholder="e.g. 2015"
-                  value={draft.minYear ?? ''}
-                  onChange={e => setDraft(d => ({ ...d, minYear: e.target.value ? Number(e.target.value) : undefined }))}
-                  className="h-9 text-sm"
-                />
+                <label className="text-xs text-muted-foreground">{t('analyticsDetail.minYear')}</label>
+                <Input type="number" placeholder="2015" value={draft.minYear ?? ''} onChange={e => setDraft(d => ({ ...d, minYear: e.target.value ? Number(e.target.value) : undefined }))} className="h-9 text-sm" />
               </div>
               <div className="space-y-1">
-                <label className="text-xs text-muted-foreground">Max Year</label>
-                <Input
-                  type="number"
-                  placeholder="e.g. 2023"
-                  value={draft.maxYear ?? ''}
-                  onChange={e => setDraft(d => ({ ...d, maxYear: e.target.value ? Number(e.target.value) : undefined }))}
-                  className="h-9 text-sm"
-                />
+                <label className="text-xs text-muted-foreground">{t('analyticsDetail.maxYear')}</label>
+                <Input type="number" placeholder="2023" value={draft.maxYear ?? ''} onChange={e => setDraft(d => ({ ...d, maxYear: e.target.value ? Number(e.target.value) : undefined }))} className="h-9 text-sm" />
               </div>
               <div className="space-y-1">
-                <label className="text-xs text-muted-foreground">Fuel Type</label>
-                <Select
-                  value={draft.fuel ?? 'all'}
-                  onValueChange={v => setDraft(d => ({ ...d, fuel: v === 'all' ? undefined : v }))}
-                >
+                <label className="text-xs text-muted-foreground">{t('analyticsDetail.fuelType')}</label>
+                <Select value={draft.fuel ?? 'all'} onValueChange={v => setDraft(d => ({ ...d, fuel: v === 'all' ? undefined : v }))}>
                   <SelectTrigger className="h-9 text-sm">
-                    <SelectValue placeholder="All" />
+                    <SelectValue placeholder={t('analyticsDetail.all')} />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="all">All</SelectItem>
+                    <SelectItem value="all">{t('analyticsDetail.all')}</SelectItem>
                     {FUEL_OPTIONS.map(f => (
                       <SelectItem key={f} value={f} className="capitalize">{f}</SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
               </div>
-              <div className="flex items-end">
-                <Button onClick={applyFilters} size="sm" className="w-full h-9">
-                  Apply
-                </Button>
+              <div className="flex items-end col-span-2 sm:col-span-1">
+                <Button onClick={applyFilters} size="sm" className="w-full h-9">{t('analyticsDetail.apply')}</Button>
               </div>
             </div>
           )}
@@ -147,17 +120,17 @@ const AnalyticsDetail = () => {
 
         {error && (
           <div className="text-center py-12">
-            <p className="text-destructive text-lg">Failed to load data</p>
+            <p className="text-destructive text-lg">{t('analyticsDetail.failedToLoad')}</p>
             <p className="text-muted-foreground mt-2">{error.message}</p>
           </div>
         )}
 
         {isLoading && (
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6">
             {[...Array(4)].map((_, i) => (
-              <div key={i} className="card-glass p-6">
+              <div key={i} className="card-glass p-4 sm:p-6">
                 <Skeleton className="h-6 w-40 mb-4" />
-                <Skeleton className="h-64 w-full" />
+                <Skeleton className="h-48 sm:h-64 w-full" />
               </div>
             ))}
           </div>
@@ -166,30 +139,30 @@ const AnalyticsDetail = () => {
         {data && (
           <>
             {/* Fuel & Gearbox Stats */}
-            <div className="card-glass p-6 animate-fade-in">
-              <div className="flex items-center gap-2 mb-6">
+            <div className="card-glass p-4 sm:p-6 animate-fade-in">
+              <div className="flex items-center gap-2 mb-4 sm:mb-6">
                 <Fuel className="w-5 h-5 text-primary" />
-                <h2 className="text-lg font-semibold text-foreground">Fuel & Gearbox Stats</h2>
+                <h2 className="text-base sm:text-lg font-semibold text-foreground">{t('analyticsDetail.fuelGearboxStats')}</h2>
               </div>
-              <div className="overflow-x-auto">
-                <table className="w-full text-sm">
+              <div className="overflow-x-auto -mx-4 sm:mx-0">
+                <table className="w-full text-sm min-w-[500px]">
                   <thead>
                     <tr className="border-b border-border">
-                      <th className="text-left py-3 px-4 text-muted-foreground font-medium">Fuel</th>
-                      <th className="text-left py-3 px-4 text-muted-foreground font-medium">Gearbox</th>
-                      <th className="text-right py-3 px-4 text-muted-foreground font-medium">Listings</th>
-                      <th className="text-right py-3 px-4 text-muted-foreground font-medium">Avg Price</th>
-                      <th className="text-right py-3 px-4 text-muted-foreground font-medium">Avg Days on Market</th>
+                      <th className="text-left py-2 sm:py-3 px-3 sm:px-4 text-muted-foreground font-medium">{t('analyticsDetail.fuel')}</th>
+                      <th className="text-left py-2 sm:py-3 px-3 sm:px-4 text-muted-foreground font-medium">{t('analyticsDetail.gearbox')}</th>
+                      <th className="text-right py-2 sm:py-3 px-3 sm:px-4 text-muted-foreground font-medium">{t('analyticsDetail.listings')}</th>
+                      <th className="text-right py-2 sm:py-3 px-3 sm:px-4 text-muted-foreground font-medium">{t('analyticsDetail.avgPrice')}</th>
+                      <th className="text-right py-2 sm:py-3 px-3 sm:px-4 text-muted-foreground font-medium">{t('analyticsDetail.avgDaysOnMarket')}</th>
                     </tr>
                   </thead>
                   <tbody>
                     {data.fuelGearboxStats.map((s, i) => (
                       <tr key={i} className="border-b border-border/50 hover:bg-accent/5 transition-colors">
-                        <td className="py-3 px-4 text-foreground capitalize">{s.fuelType}</td>
-                        <td className="py-3 px-4 text-foreground capitalize">{s.gearbox}</td>
-                        <td className="py-3 px-4 text-right text-foreground">{s.listingsCount}</td>
-                        <td className="py-3 px-4 text-right text-foreground">€{s.avgPrice.toLocaleString()}</td>
-                        <td className="py-3 px-4 text-right text-foreground">{s.avgDaysOnMarket}</td>
+                        <td className="py-2 sm:py-3 px-3 sm:px-4 text-foreground capitalize">{s.fuelType}</td>
+                        <td className="py-2 sm:py-3 px-3 sm:px-4 text-foreground capitalize">{s.gearbox}</td>
+                        <td className="py-2 sm:py-3 px-3 sm:px-4 text-right text-foreground">{s.listingsCount}</td>
+                        <td className="py-2 sm:py-3 px-3 sm:px-4 text-right text-foreground">€{s.avgPrice.toLocaleString()}</td>
+                        <td className="py-2 sm:py-3 px-3 sm:px-4 text-right text-foreground">{s.avgDaysOnMarket}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -197,61 +170,61 @@ const AnalyticsDetail = () => {
               </div>
             </div>
 
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6">
               {/* Velocity by Price */}
-              <div className="card-glass p-6 animate-fade-in" style={{ animationDelay: '100ms' }}>
-                <div className="flex items-center gap-2 mb-6">
+              <div className="card-glass p-4 sm:p-6 animate-fade-in" style={{ animationDelay: '100ms' }}>
+                <div className="flex items-center gap-2 mb-4 sm:mb-6">
                   <TrendingUp className="w-5 h-5 text-primary" />
-                  <h2 className="text-lg font-semibold text-foreground">Velocity by Price</h2>
+                  <h2 className="text-base sm:text-lg font-semibold text-foreground">{t('analyticsDetail.velocityByPrice')}</h2>
                 </div>
-                <ResponsiveContainer width="100%" height={300}>
+                <ResponsiveContainer width="100%" height={250}>
                   <BarChart data={data.velocityByPrice}>
                     <CartesianGrid strokeDasharray="3 3" stroke="hsl(217 33% 17%)" />
-                    <XAxis dataKey="priceBucket" tick={{ fill: 'hsl(215 20% 55%)', fontSize: 11 }} angle={-45} textAnchor="end" height={60} />
-                    <YAxis yAxisId="left" tick={{ fill: 'hsl(215 20% 55%)', fontSize: 11 }} />
-                    <YAxis yAxisId="right" orientation="right" tick={{ fill: 'hsl(215 20% 55%)', fontSize: 11 }} />
+                    <XAxis dataKey="priceBucket" tick={{ fill: 'hsl(215 20% 55%)', fontSize: 10 }} angle={-45} textAnchor="end" height={60} />
+                    <YAxis yAxisId="left" tick={{ fill: 'hsl(215 20% 55%)', fontSize: 10 }} width={35} />
+                    <YAxis yAxisId="right" orientation="right" tick={{ fill: 'hsl(215 20% 55%)', fontSize: 10 }} width={35} />
                     <Tooltip contentStyle={{ backgroundColor: 'hsl(222 47% 8%)', border: '1px solid hsl(217 33% 17%)', borderRadius: '8px', color: 'hsl(210 40% 98%)' }} />
-                    <Legend />
-                    <Bar yAxisId="left" dataKey="soldUnits" name="Sold Units" fill="hsl(199 89% 48%)" radius={[4, 4, 0, 0]} />
-                    <Bar yAxisId="right" dataKey="avgDaysToSell" name="Avg Days" fill="hsl(199 89% 38% / 0.5)" radius={[4, 4, 0, 0]} />
+                    <Legend wrapperStyle={{ fontSize: 11 }} />
+                    <Bar yAxisId="left" dataKey="soldUnits" name={t('analyticsDetail.soldUnits')} fill="hsl(199 89% 48%)" radius={[4, 4, 0, 0]} />
+                    <Bar yAxisId="right" dataKey="avgDaysToSell" name={t('analyticsDetail.avgDays')} fill="hsl(199 89% 38% / 0.5)" radius={[4, 4, 0, 0]} />
                   </BarChart>
                 </ResponsiveContainer>
               </div>
 
               {/* Velocity by Mileage */}
-              <div className="card-glass p-6 animate-fade-in" style={{ animationDelay: '200ms' }}>
-                <div className="flex items-center gap-2 mb-6">
+              <div className="card-glass p-4 sm:p-6 animate-fade-in" style={{ animationDelay: '200ms' }}>
+                <div className="flex items-center gap-2 mb-4 sm:mb-6">
                   <Gauge className="w-5 h-5 text-primary" />
-                  <h2 className="text-lg font-semibold text-foreground">Velocity by Mileage</h2>
+                  <h2 className="text-base sm:text-lg font-semibold text-foreground">{t('analyticsDetail.velocityByMileage')}</h2>
                 </div>
-                <ResponsiveContainer width="100%" height={300}>
+                <ResponsiveContainer width="100%" height={250}>
                   <BarChart data={data.velocityByMileage}>
                     <CartesianGrid strokeDasharray="3 3" stroke="hsl(217 33% 17%)" />
-                    <XAxis dataKey="mileageRange" tick={{ fill: 'hsl(215 20% 55%)', fontSize: 11 }} angle={-45} textAnchor="end" height={60} />
-                    <YAxis yAxisId="left" tick={{ fill: 'hsl(215 20% 55%)', fontSize: 11 }} />
-                    <YAxis yAxisId="right" orientation="right" tick={{ fill: 'hsl(215 20% 55%)', fontSize: 11 }} />
+                    <XAxis dataKey="mileageRange" tick={{ fill: 'hsl(215 20% 55%)', fontSize: 10 }} angle={-45} textAnchor="end" height={60} />
+                    <YAxis yAxisId="left" tick={{ fill: 'hsl(215 20% 55%)', fontSize: 10 }} width={35} />
+                    <YAxis yAxisId="right" orientation="right" tick={{ fill: 'hsl(215 20% 55%)', fontSize: 10 }} width={35} />
                     <Tooltip contentStyle={{ backgroundColor: 'hsl(222 47% 8%)', border: '1px solid hsl(217 33% 17%)', borderRadius: '8px', color: 'hsl(210 40% 98%)' }} />
-                    <Legend />
-                    <Bar yAxisId="left" dataKey="soldUnits" name="Sold Units" fill="hsl(199 89% 48%)" radius={[4, 4, 0, 0]} />
-                    <Bar yAxisId="right" dataKey="avgDaysToSell" name="Avg Days" fill="hsl(199 89% 38% / 0.5)" radius={[4, 4, 0, 0]} />
+                    <Legend wrapperStyle={{ fontSize: 11 }} />
+                    <Bar yAxisId="left" dataKey="soldUnits" name={t('analyticsDetail.soldUnits')} fill="hsl(199 89% 48%)" radius={[4, 4, 0, 0]} />
+                    <Bar yAxisId="right" dataKey="avgDaysToSell" name={t('analyticsDetail.avgDays')} fill="hsl(199 89% 38% / 0.5)" radius={[4, 4, 0, 0]} />
                   </BarChart>
                 </ResponsiveContainer>
               </div>
             </div>
 
             {/* Sold Units Trend */}
-            <div className="card-glass p-6 animate-fade-in" style={{ animationDelay: '300ms' }}>
-              <div className="flex items-center gap-2 mb-6">
+            <div className="card-glass p-4 sm:p-6 animate-fade-in" style={{ animationDelay: '300ms' }}>
+              <div className="flex items-center gap-2 mb-4 sm:mb-6">
                 <Calendar className="w-5 h-5 text-primary" />
-                <h2 className="text-lg font-semibold text-foreground">Sold Units Trend</h2>
+                <h2 className="text-base sm:text-lg font-semibold text-foreground">{t('analyticsDetail.soldUnitsTrend')}</h2>
               </div>
-              <ResponsiveContainer width="100%" height={300}>
+              <ResponsiveContainer width="100%" height={250}>
                 <LineChart data={data.soldUnitsTrend}>
                   <CartesianGrid strokeDasharray="3 3" stroke="hsl(217 33% 17%)" />
-                  <XAxis dataKey="date" tick={{ fill: 'hsl(215 20% 55%)', fontSize: 11 }} angle={-45} textAnchor="end" height={60} />
-                  <YAxis tick={{ fill: 'hsl(215 20% 55%)', fontSize: 11 }} />
+                  <XAxis dataKey="date" tick={{ fill: 'hsl(215 20% 55%)', fontSize: 10 }} angle={-45} textAnchor="end" height={60} />
+                  <YAxis tick={{ fill: 'hsl(215 20% 55%)', fontSize: 10 }} width={35} />
                   <Tooltip contentStyle={{ backgroundColor: 'hsl(222 47% 8%)', border: '1px solid hsl(217 33% 17%)', borderRadius: '8px', color: 'hsl(210 40% 98%)' }} />
-                  <Line type="monotone" dataKey="soldUnits" name="Sold Units" stroke="hsl(199 89% 48%)" strokeWidth={2} dot={false} />
+                  <Line type="monotone" dataKey="soldUnits" name={t('analyticsDetail.soldUnits')} stroke="hsl(199 89% 48%)" strokeWidth={2} dot={false} />
                 </LineChart>
               </ResponsiveContainer>
             </div>

@@ -1,6 +1,7 @@
-import { Car, LayoutDashboard, BarChart3, LogOut } from 'lucide-react';
+import { Car, LayoutDashboard, BarChart3, LogOut, Globe } from 'lucide-react';
 import { NavLink } from '@/components/NavLink';
 import { useAuth } from '@/contexts/AuthContext';
+import { useTranslation } from 'react-i18next';
 import {
   Sidebar,
   SidebarContent,
@@ -15,15 +16,22 @@ import {
 } from '@/components/ui/sidebar';
 import { Button } from '@/components/ui/button';
 
-const menuItems = [
-  { title: 'Overview', url: '/', icon: LayoutDashboard },
-  { title: 'Advanced Analytics', url: '/analytics', icon: BarChart3 },
-];
-
 export function AppSidebar() {
   const { state } = useSidebar();
   const collapsed = state === 'collapsed';
   const { user, logout } = useAuth();
+  const { t, i18n } = useTranslation();
+
+  const menuItems = [
+    { title: t('nav.overview'), url: '/', icon: LayoutDashboard },
+    { title: t('nav.advancedAnalytics'), url: '/analytics', icon: BarChart3 },
+  ];
+
+  const toggleLang = () => {
+    const next = i18n.language === 'bg' ? 'en' : 'bg';
+    i18n.changeLanguage(next);
+    localStorage.setItem('app-language', next);
+  };
 
   return (
     <Sidebar collapsible="icon">
@@ -35,17 +43,17 @@ export function AppSidebar() {
               <Car className="w-5 h-5 text-primary" />
             </div>
             {!collapsed && (
-              <span className="font-semibold text-sidebar-foreground">Car Analytics</span>
+              <span className="font-semibold text-sidebar-foreground">{t('nav.appName')}</span>
             )}
           </div>
         </div>
 
         <SidebarGroup>
-          <SidebarGroupLabel>Navigation</SidebarGroupLabel>
+          <SidebarGroupLabel>{t('nav.navigation')}</SidebarGroupLabel>
           <SidebarGroupContent>
             <SidebarMenu>
               {menuItems.map((item) => (
-                <SidebarMenuItem key={item.title}>
+                <SidebarMenuItem key={item.url}>
                   <SidebarMenuButton asChild tooltip={item.title}>
                     <NavLink
                       to={item.url}
@@ -65,9 +73,20 @@ export function AppSidebar() {
       </SidebarContent>
 
       <SidebarFooter>
-        <div className="p-4 border-t border-sidebar-border">
+        <div className="p-4 border-t border-sidebar-border space-y-2">
+          {/* Language toggle */}
+          <Button
+            variant="ghost"
+            size={collapsed ? 'icon' : 'sm'}
+            onClick={toggleLang}
+            className="w-full justify-start text-sidebar-foreground/70 hover:text-sidebar-foreground hover:bg-sidebar-accent"
+          >
+            <Globe className="h-4 w-4" />
+            {!collapsed && <span className="ml-2">{i18n.language === 'bg' ? 'English' : 'Български'}</span>}
+          </Button>
+
           {!collapsed && (
-            <div className="mb-3 text-sm text-sidebar-foreground/70 truncate">
+            <div className="text-sm text-sidebar-foreground/70 truncate">
               {user?.email}
             </div>
           )}
@@ -78,7 +97,7 @@ export function AppSidebar() {
             className="w-full justify-start text-sidebar-foreground/70 hover:text-sidebar-foreground hover:bg-sidebar-accent"
           >
             <LogOut className="h-4 w-4" />
-            {!collapsed && <span className="ml-2">Logout</span>}
+            {!collapsed && <span className="ml-2">{t('nav.logout')}</span>}
           </Button>
         </div>
       </SidebarFooter>

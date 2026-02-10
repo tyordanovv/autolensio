@@ -4,6 +4,7 @@ import { Search, ChevronRight, Car, Loader2 } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { useCarGenerations } from '@/hooks/useDashboard';
 import { CarGenerationDto } from '@/types/dashboard';
+import { useTranslation } from 'react-i18next';
 
 interface SearchResult {
   make: string;
@@ -12,6 +13,7 @@ interface SearchResult {
 }
 
 const CarSearch = () => {
+  const { t } = useTranslation();
   const [query, setQuery] = useState('');
   const [isFocused, setIsFocused] = useState(false);
   const { data: generations, isLoading } = useCarGenerations();
@@ -44,15 +46,15 @@ const CarSearch = () => {
   };
 
   const yearLabel = (gen: CarGenerationDto) => {
-    return `${gen.startYear}–${gen.endYear ?? 'present'}`;
+    return `${gen.startYear}–${gen.endYear ?? t('common.present')}`;
   };
 
   return (
-    <div className="relative w-full max-w-md">
+    <div className="relative w-full sm:max-w-md">
       <div className="relative">
         <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
         <Input
-          placeholder="Search make, model or generation…"
+          placeholder={t('carSearch.placeholder')}
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           onFocus={() => setIsFocused(true)}
@@ -68,7 +70,7 @@ const CarSearch = () => {
         <div className="absolute z-50 mt-2 w-full rounded-lg border border-border bg-popover shadow-lg overflow-hidden">
           {results.length === 0 ? (
             <div className="p-4 text-sm text-muted-foreground text-center">
-              No results found
+              {t('carSearch.noResults')}
             </div>
           ) : (
             <div className="max-h-72 overflow-y-auto">
