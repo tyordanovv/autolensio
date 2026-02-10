@@ -6,8 +6,10 @@ import PriceDistribution from '@/components/dashboard/PriceDistribution';
 import CarSearch from '@/components/dashboard/CarSearch';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Car, TrendingUp, Activity, DollarSign } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 
 const Dashboard = () => {
+  const { t } = useTranslation();
   const { data: soldData, isLoading: soldLoading, error: soldError } = useSoldPerformance();
   const { data: activityData, isLoading: activityLoading, error: activityError } = useActivity90d();
   const { data: priceData, isLoading: priceLoading, error: priceError } = usePriceDistribution();
@@ -23,10 +25,10 @@ const Dashboard = () => {
   const totalSold90d = activityData?.reduce((sum, v) => sum + v.soldLast90d, 0) ?? 0;
 
   const stats = [
-    { label: 'Total Sold Units', value: totalSoldUnits.toLocaleString(), icon: Car, color: 'text-primary' },
-    { label: 'Avg Days to Sell', value: `${avgDaysToSell} days`, icon: TrendingUp, color: 'text-green-500' },
-    { label: 'Active Listings', value: totalActive.toLocaleString(), icon: Activity, color: 'text-blue-500' },
-    { label: 'Sold (90 days)', value: totalSold90d.toLocaleString(), icon: DollarSign, color: 'text-yellow-500' },
+    { label: t('dashboard.totalSoldUnits'), value: totalSoldUnits.toLocaleString(), icon: Car, color: 'text-primary' },
+    { label: t('dashboard.avgDaysToSell'), value: `${avgDaysToSell} ${t('dashboard.days')}`, icon: TrendingUp, color: 'text-green-500' },
+    { label: t('dashboard.activeListings'), value: totalActive.toLocaleString(), icon: Activity, color: 'text-blue-500' },
+    { label: t('dashboard.sold90d'), value: totalSold90d.toLocaleString(), icon: DollarSign, color: 'text-yellow-500' },
   ];
 
   if (error) {
@@ -34,7 +36,7 @@ const Dashboard = () => {
       <DashboardLayout>
         <div className="flex items-center justify-center h-[50vh]">
           <div className="text-center">
-            <p className="text-destructive text-lg">Failed to load dashboard data</p>
+            <p className="text-destructive text-lg">{t('dashboard.failedToLoad')}</p>
             <p className="text-muted-foreground mt-2">{error.message}</p>
           </div>
         </div>
@@ -44,37 +46,35 @@ const Dashboard = () => {
 
   return (
     <DashboardLayout>
-      <div className="space-y-8 max-w-7xl mx-auto">
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 animate-fade-in">
+      <div className="space-y-6 sm:space-y-8 max-w-7xl mx-auto">
+        <div className="flex flex-col gap-4 animate-fade-in">
           <div>
-            <h1 className="text-3xl font-bold text-foreground">Dashboard Overview</h1>
-            <p className="text-muted-foreground mt-1">
-              Monitor your fleet performance and sales analytics
-            </p>
+            <h1 className="text-2xl sm:text-3xl font-bold text-foreground">{t('dashboard.title')}</h1>
+            <p className="text-muted-foreground mt-1 text-sm sm:text-base">{t('dashboard.subtitle')}</p>
           </div>
           <CarSearch />
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
           {stats.map((stat, index) => (
             <div
               key={stat.label}
-              className="card-glass p-6 animate-fade-in"
+              className="card-glass p-4 sm:p-6 animate-fade-in"
               style={{ animationDelay: `${index * 100}ms` }}
             >
               {isLoading ? (
                 <div className="space-y-3">
-                  <Skeleton className="h-4 w-24" />
-                  <Skeleton className="h-8 w-32" />
+                  <Skeleton className="h-4 w-20 sm:w-24" />
+                  <Skeleton className="h-6 sm:h-8 w-24 sm:w-32" />
                 </div>
               ) : (
                 <div className="flex items-start justify-between">
-                  <div>
-                    <p className="text-sm text-muted-foreground">{stat.label}</p>
-                    <p className="text-2xl font-bold text-foreground mt-1">{stat.value}</p>
+                  <div className="min-w-0">
+                    <p className="text-xs sm:text-sm text-muted-foreground truncate">{stat.label}</p>
+                    <p className="text-lg sm:text-2xl font-bold text-foreground mt-1">{stat.value}</p>
                   </div>
-                  <div className="w-10 h-10 rounded-lg bg-primary/10 flex items-center justify-center">
-                    <stat.icon className={`w-5 h-5 ${stat.color}`} />
+                  <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-lg bg-primary/10 flex items-center justify-center flex-shrink-0">
+                    <stat.icon className={`w-4 h-4 sm:w-5 sm:h-5 ${stat.color}`} />
                   </div>
                 </div>
               )}
@@ -82,20 +82,9 @@ const Dashboard = () => {
           ))}
         </div>
 
-        <SoldPerformanceTable
-          data={soldData ?? []}
-          isLoading={soldLoading}
-        />
-
-        <ActivityCards
-          data={activityData ?? []}
-          isLoading={activityLoading}
-        />
-
-        <PriceDistribution
-          data={priceData ?? []}
-          isLoading={priceLoading}
-        />
+        <SoldPerformanceTable data={soldData ?? []} isLoading={soldLoading} />
+        <ActivityCards data={activityData ?? []} isLoading={activityLoading} />
+        <PriceDistribution data={priceData ?? []} isLoading={priceLoading} />
       </div>
     </DashboardLayout>
   );
