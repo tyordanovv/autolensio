@@ -1,19 +1,41 @@
+import { useState, useCallback } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import DashboardLayout from '@/components/layout/DashboardLayout';
 import CarSearch from '@/components/dashboard/CarSearch';
 import { useCarDetail } from '@/hooks/useDashboard';
+import { CarDetailFilters } from '@/services/dashboardApi';
 import { Skeleton } from '@/components/ui/skeleton';
-import { ArrowLeft, Fuel, Gauge, TrendingUp, Calendar } from 'lucide-react';
+import { Input } from '@/components/ui/input';
+import { Button } from '@/components/ui/button';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { ArrowLeft, Fuel, Gauge, TrendingUp, Calendar, SlidersHorizontal, X } from 'lucide-react';
 import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
   LineChart, Line, Legend,
 } from 'recharts';
 
+const FUEL_OPTIONS = ['petrol', 'diesel', 'lpg', 'electric', 'hybrid'];
+
 const AnalyticsDetail = () => {
   const { make = '', model = '', generation = '' } = useParams();
-  const { data, isLoading, error } = useCarDetail(make, model, generation);
+  const [filters, setFilters] = useState<CarDetailFilters>({});
+  const [draft, setDraft] = useState<CarDetailFilters>({});
+  const [showFilters, setShowFilters] = useState(false);
+
+  const { data, isLoading, error } = useCarDetail(make, model, generation, filters);
 
   const title = `${decodeURIComponent(make)} ${decodeURIComponent(model)} – ${decodeURIComponent(generation)}`;
+
+  const applyFilters = useCallback(() => {
+    setFilters({ ...draft });
+  }, [draft]);
+
+  const clearFilters = useCallback(() => {
+    setDraft({});
+    setFilters({});
+  }, []);
+
+  const hasActiveFilters = Object.values(filters).some(v => v != null && v !== '');
 
   return (
     <DashboardLayout>
@@ -31,6 +53,96 @@ const AnalyticsDetail = () => {
             )}
           </div>
           <CarSearch />
+        </div>
+
+        {/* Filters */}
+        <div className="card-glass p-4 animate-fade-in">
+          <div className="flex items-center justify-between mb-3">
+            <button
+              onClick={() => setShowFilters(!showFilters)}
+              className="inline-flex items-center gap-2 text-sm font-medium text-foreground hover:text-primary transition-colors"
+            >
+              <SlidersHorizontal className="w-4 h-4" />
+              Filters
+              {hasActiveFilters && (
+                <span className="ml-1 px-1.5 py-0.5 text-xs rounded-full bg-primary text-primary-foreground">
+                  Active
+                </span>
+              )}
+            </button>
+            {hasActiveFilters && (
+              <button onClick={clearFilters} className="text-xs text-muted-foreground hover:text-foreground flex items-center gap-1 transition-colors">
+                <X className="w-3 h-3" /> Clear all
+              </button>
+            )}
+          </div>
+
+          {showFilters && (
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 pt-3 border-t border-border">
+              <div className="space-y-1">
+                <label className="text-xs text-muted-foreground">Min PS</label>
+                <Input
+                  type="number"
+                  placeholder="e.g. 100"
+                  value={draft.minPs ?? ''}
+                  onChange={e => setDraft(d => ({ ...d, minPs: e.target.value ? Number(e.target.value) : undefined }))}
+                  className="h-9 text-sm"
+                />
+              </div>
+              <div className="space-y-1">
+                <label className="text-xs text-muted-foreground">Max PS</label>
+                <Input
+                  type="number"
+                  placeholder="e.g. 300"
+                  value={draft.maxPs ?? ''}
+                  onChange={e => setDraft(d => ({ ...d, maxPs: e.target.value ? Number(e.target.value) : undefined }))}
+                  className="h-9 text-sm"
+                />
+              </div>
+              <div className="space-y-1">
+                <label className="text-xs text-muted-foreground">Min Year</label>
+                <Input
+                  type="number"
+                  placeholder="e.g. 2015"
+                  value={draft.minYear ?? ''}
+                  onChange={e => setDraft(d => ({ ...d, minYear: e.target.value ? Number(e.target.value) : undefined }))}
+                  className="h-9 text-sm"
+                />
+              </div>
+              <div className="space-y-1">
+                <label className="text-xs text-muted-foreground">Max Year</label>
+                <Input
+                  type="number"
+                  placeholder="e.g. 2023"
+                  value={draft.maxYear ?? ''}
+                  onChange={e => setDraft(d => ({ ...d, maxYear: e.target.value ? Number(e.target.value) : undefined }))}
+                  className="h-9 text-sm"
+                />
+              </div>
+              <div className="space-y-1">
+                <label className="text-xs text-muted-foreground">Fuel Type</label>
+                <Select
+                  value={draft.fuel ?? 'all'}
+                  onValueChange={v => setDraft(d => ({ ...d, fuel: v === 'all' ? undefined : v }))}
+                >
+                  <SelectTrigger className="h-9 text-sm">
+                    <SelectValue placeholder="All" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">All</SelectItem>
+                    {FUEL_OPTIONS.map(f => (
+                      <SelectItem key={f} value={f} className="capitalize">{f}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="flex items-end">
+                <Button onClick={applyFilters} size="sm" className="w-full h-9">
+                  Apply
+                </Button>
+              </div>
+            </div>
+          )}
         </div>
 
         {error && (

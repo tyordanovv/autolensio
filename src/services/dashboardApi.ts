@@ -50,8 +50,24 @@ export const fetchCarGenerations = async (): Promise<CarGenerationsResponse> => 
   return response.json();
 };
 
-export const fetchCarDetail = async (make: string, model: string, generation: string): Promise<CarDetailResponse> => {
-  const response = await authFetch(`${API_ROOT}/cars/${encodeURIComponent(make)}/${encodeURIComponent(model)}/${encodeURIComponent(generation)}`, {
+export interface CarDetailFilters {
+  minPs?: number;
+  maxPs?: number;
+  minYear?: number;
+  maxYear?: number;
+  fuel?: string;
+}
+
+export const fetchCarDetail = async (make: string, model: string, generation: string, filters?: CarDetailFilters): Promise<CarDetailResponse> => {
+  const params = new URLSearchParams();
+  if (filters?.minPs != null) params.set('minPs', String(filters.minPs));
+  if (filters?.maxPs != null) params.set('maxPs', String(filters.maxPs));
+  if (filters?.minYear != null) params.set('minYear', String(filters.minYear));
+  if (filters?.maxYear != null) params.set('maxYear', String(filters.maxYear));
+  if (filters?.fuel) params.set('fuel', filters.fuel);
+  const qs = params.toString();
+  const url = `${API_ROOT}/cars/${encodeURIComponent(make)}/${encodeURIComponent(model)}/${encodeURIComponent(generation)}${qs ? `?${qs}` : ''}`;
+  const response = await authFetch(url, {
     headers: { ...getAuthHeaders(), 'ngrok-skip-browser-warning': 'true' },
   });
   if (!response.ok) {
