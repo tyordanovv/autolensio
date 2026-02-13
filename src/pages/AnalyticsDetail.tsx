@@ -17,6 +17,11 @@ import {
 
 const FUEL_OPTIONS = ['petrol', 'diesel', 'lpg', 'electric', 'hybrid'];
 
+const extractLeadingNumber = (s: string): number => {
+  const m = s.match(/[\d,.]+/);
+  return m ? parseFloat(m[0].replace(/,/g, '')) : 0;
+};
+
 const AnalyticsDetail = () => {
   const { t } = useTranslation();
   const { make = '', model = '', generation = '' } = useParams();
@@ -178,7 +183,7 @@ const AnalyticsDetail = () => {
                   <h2 className="text-base sm:text-lg font-semibold text-foreground">{t('analyticsDetail.velocityByPrice')}</h2>
                 </div>
                 <ResponsiveContainer width="100%" height={250}>
-                  <BarChart data={data.velocityByPrice}>
+                  <BarChart data={[...data.velocityByPrice].sort((a, b) => extractLeadingNumber(a.priceBucket) - extractLeadingNumber(b.priceBucket))}>
                     <CartesianGrid strokeDasharray="3 3" stroke="hsl(217 33% 17%)" />
                     <XAxis dataKey="priceBucket" tick={{ fill: 'hsl(215 20% 55%)', fontSize: 10 }} angle={-45} textAnchor="end" height={60} />
                     <YAxis yAxisId="left" tick={{ fill: 'hsl(215 20% 55%)', fontSize: 10 }} width={35} />
@@ -198,7 +203,7 @@ const AnalyticsDetail = () => {
                   <h2 className="text-base sm:text-lg font-semibold text-foreground">{t('analyticsDetail.velocityByMileage')}</h2>
                 </div>
                 <ResponsiveContainer width="100%" height={250}>
-                  <BarChart data={data.velocityByMileage}>
+                  <BarChart data={[...data.velocityByMileage].sort((a, b) => extractLeadingNumber(a.mileageRange) - extractLeadingNumber(b.mileageRange))}>
                     <CartesianGrid strokeDasharray="3 3" stroke="hsl(217 33% 17%)" />
                     <XAxis dataKey="mileageRange" tick={{ fill: 'hsl(215 20% 55%)', fontSize: 10 }} angle={-45} textAnchor="end" height={60} />
                     <YAxis yAxisId="left" tick={{ fill: 'hsl(215 20% 55%)', fontSize: 10 }} width={35} />
