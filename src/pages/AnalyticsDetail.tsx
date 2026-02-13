@@ -27,7 +27,6 @@ const AnalyticsDetail = () => {
   const { make = '', model = '', generation = '' } = useParams();
   const [filters, setFilters] = useState<CarDetailFilters>({});
   const [draft, setDraft] = useState<CarDetailFilters>({});
-  const [showFilters, setShowFilters] = useState(false);
 
   const { data, isLoading, error } = useCarDetail(make, model, generation, filters);
 
@@ -62,21 +61,20 @@ const AnalyticsDetail = () => {
           <CarSearch />
         </div>
 
-        {/* Filters */}
-        <div className="card-glass p-3 sm:p-4 animate-fade-in">
-          <div className="flex items-center justify-between mb-2 sm:mb-3">
-            <button
-              onClick={() => setShowFilters(!showFilters)}
-              className="inline-flex items-center gap-2 text-sm font-medium text-foreground hover:text-primary transition-colors"
-            >
-              <SlidersHorizontal className="w-4 h-4" />
-              {t('analyticsDetail.filters')}
+        {/* Filters — always visible */}
+        <div className="card-glass p-4 sm:p-6 animate-fade-in">
+          <div className="flex items-center justify-between mb-4">
+            <div className="flex items-center gap-2">
+              <SlidersHorizontal className="w-5 h-5 text-primary" />
+              <h2 className="text-base sm:text-lg font-semibold text-foreground">
+                {t('analyticsDetail.filters')}
+              </h2>
               {hasActiveFilters && (
-                <span className="ml-1 px-1.5 py-0.5 text-xs rounded-full bg-primary text-primary-foreground">
+                <span className="px-2 py-0.5 text-xs rounded-full bg-primary/15 text-primary border border-primary/25 font-medium">
                   {t('analyticsDetail.active')}
                 </span>
               )}
-            </button>
+            </div>
             {hasActiveFilters && (
               <button onClick={clearFilters} className="text-xs text-muted-foreground hover:text-foreground flex items-center gap-1 transition-colors">
                 <X className="w-3 h-3" /> {t('analyticsDetail.clearAll')}
@@ -84,43 +82,42 @@ const AnalyticsDetail = () => {
             )}
           </div>
 
-          {showFilters && (
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2 sm:gap-3 pt-3 border-t border-border">
-              <div className="space-y-1">
-                <label className="text-xs text-muted-foreground">{t('analyticsDetail.minPs')}</label>
-                <Input type="number" placeholder="100" value={draft.minPs ?? ''} onChange={e => setDraft(d => ({ ...d, minPs: e.target.value ? Number(e.target.value) : undefined }))} className="h-9 text-sm" />
-              </div>
-              <div className="space-y-1">
-                <label className="text-xs text-muted-foreground">{t('analyticsDetail.maxPs')}</label>
-                <Input type="number" placeholder="300" value={draft.maxPs ?? ''} onChange={e => setDraft(d => ({ ...d, maxPs: e.target.value ? Number(e.target.value) : undefined }))} className="h-9 text-sm" />
-              </div>
-              <div className="space-y-1">
-                <label className="text-xs text-muted-foreground">{t('analyticsDetail.minYear')}</label>
-                <Input type="number" placeholder="2015" value={draft.minYear ?? ''} onChange={e => setDraft(d => ({ ...d, minYear: e.target.value ? Number(e.target.value) : undefined }))} className="h-9 text-sm" />
-              </div>
-              <div className="space-y-1">
-                <label className="text-xs text-muted-foreground">{t('analyticsDetail.maxYear')}</label>
-                <Input type="number" placeholder="2023" value={draft.maxYear ?? ''} onChange={e => setDraft(d => ({ ...d, maxYear: e.target.value ? Number(e.target.value) : undefined }))} className="h-9 text-sm" />
-              </div>
-              <div className="space-y-1">
-                <label className="text-xs text-muted-foreground">{t('analyticsDetail.fuelType')}</label>
-                <Select value={draft.fuel ?? 'all'} onValueChange={v => setDraft(d => ({ ...d, fuel: v === 'all' ? undefined : v }))}>
-                  <SelectTrigger className="h-9 text-sm">
-                    <SelectValue placeholder={t('analyticsDetail.all')} />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="all">{t('analyticsDetail.all')}</SelectItem>
-                    {FUEL_OPTIONS.map(f => (
-                      <SelectItem key={f} value={f} className="capitalize">{f}</SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-              <div className="flex items-end col-span-2 sm:col-span-1">
-                <Button onClick={applyFilters} size="sm" className="w-full h-9">{t('analyticsDetail.apply')}</Button>
-              </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 sm:gap-4">
+            <div className="space-y-1.5">
+              <label className="text-xs font-medium text-muted-foreground uppercase tracking-wide">{t('analyticsDetail.minPs')}</label>
+              <Input type="number" placeholder="100" value={draft.minPs ?? ''} onChange={e => setDraft(d => ({ ...d, minPs: e.target.value ? Number(e.target.value) : undefined }))} className="h-10 text-sm bg-background/50 border-border/60 focus:border-primary" />
             </div>
-          )}
+            <div className="space-y-1.5">
+              <label className="text-xs font-medium text-muted-foreground uppercase tracking-wide">{t('analyticsDetail.maxPs')}</label>
+              <Input type="number" placeholder="300" value={draft.maxPs ?? ''} onChange={e => setDraft(d => ({ ...d, maxPs: e.target.value ? Number(e.target.value) : undefined }))} className="h-10 text-sm bg-background/50 border-border/60 focus:border-primary" />
+            </div>
+            <div className="space-y-1.5">
+              <label className="text-xs font-medium text-muted-foreground uppercase tracking-wide">{t('analyticsDetail.minYear')}</label>
+              <Input type="number" placeholder="2015" value={draft.minYear ?? ''} onChange={e => setDraft(d => ({ ...d, minYear: e.target.value ? Number(e.target.value) : undefined }))} className="h-10 text-sm bg-background/50 border-border/60 focus:border-primary" />
+            </div>
+            <div className="space-y-1.5">
+              <label className="text-xs font-medium text-muted-foreground uppercase tracking-wide">{t('analyticsDetail.maxYear')}</label>
+              <Input type="number" placeholder="2023" value={draft.maxYear ?? ''} onChange={e => setDraft(d => ({ ...d, maxYear: e.target.value ? Number(e.target.value) : undefined }))} className="h-10 text-sm bg-background/50 border-border/60 focus:border-primary" />
+            </div>
+            <div className="space-y-1.5">
+              <label className="text-xs font-medium text-muted-foreground uppercase tracking-wide">{t('analyticsDetail.fuelType')}</label>
+              <Select value={draft.fuel ?? 'all'} onValueChange={v => setDraft(d => ({ ...d, fuel: v === 'all' ? undefined : v }))}>
+                <SelectTrigger className="h-10 text-sm bg-background/50 border-border/60 focus:border-primary">
+                  <SelectValue placeholder={t('analyticsDetail.all')} />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">{t('analyticsDetail.all')}</SelectItem>
+                  {FUEL_OPTIONS.map(f => (
+                    <SelectItem key={f} value={f} className="capitalize">{f}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+
+          <div className="flex justify-end mt-4 pt-3 border-t border-border/40">
+            <Button onClick={applyFilters} size="sm" className="px-6 h-9">{t('analyticsDetail.apply')}</Button>
+          </div>
         </div>
 
         {error && (

@@ -32,8 +32,8 @@ export function AppSidebar() {
 
   const comingSoonItems = [
     { title: t('nav.savedConfigs'), icon: Bookmark },
-    { title: t('nav.profile'), icon: UserCircle },
     { title: t('nav.myListings'), icon: ClipboardList },
+    { title: t('nav.profile'), icon: UserCircle },
   ];
 
   const handleComingSoon = () => {
