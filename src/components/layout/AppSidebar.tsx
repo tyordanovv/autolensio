@@ -1,5 +1,6 @@
-import { LayoutDashboard, BarChart3, LogOut, Globe } from 'lucide-react';
+import { LayoutDashboard, BarChart3, LogOut, Globe, Bookmark, UserCircle, ClipboardList } from 'lucide-react';
 import logo from '@/assets/logo.jpg';
+import { useToast } from '@/hooks/use-toast';
 import { NavLink } from '@/components/NavLink';
 import { useAuth } from '@/contexts/AuthContext';
 import { useTranslation } from 'react-i18next';
@@ -22,11 +23,22 @@ export function AppSidebar() {
   const collapsed = state === 'collapsed';
   const { user, logout } = useAuth();
   const { t, i18n } = useTranslation();
+  const { toast } = useToast();
 
   const menuItems = [
     { title: t('nav.overview'), url: '/', icon: LayoutDashboard },
     { title: t('nav.advancedAnalytics'), url: '/analytics', icon: BarChart3 },
   ];
+
+  const comingSoonItems = [
+    { title: t('nav.savedConfigs'), icon: Bookmark },
+    { title: t('nav.profile'), icon: UserCircle },
+    { title: t('nav.myListings'), icon: ClipboardList },
+  ];
+
+  const handleComingSoon = () => {
+    toast({ title: t('nav.comingSoon'), duration: 2000 });
+  };
 
   const toggleLang = () => {
     const next = i18n.language === 'bg' ? 'en' : 'bg';
@@ -63,6 +75,14 @@ export function AppSidebar() {
                       <item.icon className="h-4 w-4" />
                       <span>{item.title}</span>
                     </NavLink>
+                  </SidebarMenuButton>
+                </SidebarMenuItem>
+              ))}
+              {comingSoonItems.map((item) => (
+                <SidebarMenuItem key={item.title}>
+                  <SidebarMenuButton tooltip={item.title} onClick={handleComingSoon} className="flex items-center gap-3 opacity-60 hover:opacity-100 cursor-pointer hover:bg-sidebar-accent">
+                    <item.icon className="h-4 w-4" />
+                    <span>{item.title}</span>
                   </SidebarMenuButton>
                 </SidebarMenuItem>
               ))}
