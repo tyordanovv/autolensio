@@ -1,4 +1,5 @@
-import { Car, LayoutDashboard, BarChart3, LogOut, Globe } from 'lucide-react';
+import { LayoutDashboard, BarChart3, LogOut, Globe } from 'lucide-react';
+import logo from '@/assets/logo.jpg';
 import { NavLink } from '@/components/NavLink';
 import { useAuth } from '@/contexts/AuthContext';
 import { useTranslation } from 'react-i18next';
@@ -39,9 +40,7 @@ export function AppSidebar() {
         {/* Logo */}
         <div className="p-4 border-b border-sidebar-border">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-primary/10 border border-primary/20 flex items-center justify-center flex-shrink-0">
-              <Car className="w-5 h-5 text-primary" />
-            </div>
+            <img src={logo} alt="Autolensio" className="w-10 h-10 rounded-xl flex-shrink-0" />
             {!collapsed && (
               <span className="font-semibold text-sidebar-foreground">{t('nav.appName')}</span>
             )}
