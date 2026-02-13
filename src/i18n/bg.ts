@@ -4,7 +4,7 @@ export const bg = {
     advancedAnalytics: 'Разширен анализ',
     navigation: 'Навигация',
     logout: 'Изход',
-    appName: 'Авто Анализ',
+    appName: 'Autolensio',
   },
   dashboard: {
     title: 'Преглед на таблото',
@@ -81,7 +81,7 @@ export const bg = {
     failedToLoad: 'Грешка при зареждане',
   },
   login: {
-    title: 'Авто Анализ',
+    title: 'Autolensio',
     signIn: 'Вход',
     createAccount: 'Създаване на акаунт',
     signInSubtitle: 'Влезте в таблото',

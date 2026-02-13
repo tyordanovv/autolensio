@@ -4,7 +4,7 @@ export const en = {
     advancedAnalytics: 'Advanced Analytics',
     navigation: 'Navigation',
     logout: 'Logout',
-    appName: 'Car Analytics',
+    appName: 'Autolensio',
   },
   dashboard: {
     title: 'Dashboard Overview',
@@ -81,7 +81,7 @@ export const en = {
     failedToLoad: 'Failed to load data',
   },
   login: {
-    title: 'Car Analytics',
+    title: 'Autolensio',
     signIn: 'Sign In',
     createAccount: 'Create Account',
     signInSubtitle: 'Sign in to your dashboard',
