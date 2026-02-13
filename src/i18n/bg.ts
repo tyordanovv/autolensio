@@ -5,6 +5,10 @@ export const bg = {
     navigation: 'Навигация',
     logout: 'Изход',
     appName: 'Autolensio',
+    savedConfigs: 'Запазени конфигурации',
+    profile: 'Профил',
+    myListings: 'Моите обяви',
+    comingSoon: 'Тази секция все още не е активна',
   },
   dashboard: {
     title: 'Преглед на таблото',

@@ -5,6 +5,10 @@ export const en = {
     navigation: 'Navigation',
     logout: 'Logout',
     appName: 'Autolensio',
+    savedConfigs: 'Saved Configurations',
+    profile: 'Profile',
+    myListings: 'My Listings',
+    comingSoon: 'This section is not yet active',
   },
   dashboard: {
     title: 'Dashboard Overview',
