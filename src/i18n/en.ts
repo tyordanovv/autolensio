@@ -80,6 +80,8 @@ export const en = {
     minYear: 'Min Year',
     maxYear: 'Max Year',
     fuelType: 'Fuel Type',
+    minKm: 'Min KM',
+    maxKm: 'Max KM',
     all: 'All',
     apply: 'Apply',
     failedToLoad: 'Failed to load data',
