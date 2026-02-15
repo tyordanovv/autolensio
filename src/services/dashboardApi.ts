@@ -55,6 +55,8 @@ export interface CarDetailFilters {
   maxPs?: number;
   minYear?: number;
   maxYear?: number;
+  minKm?: number;
+  maxKm?: number;
   fuel?: string;
 }
 
@@ -64,6 +66,8 @@ export const fetchCarDetail = async (make: string, model: string, generation: st
   if (filters?.maxPs != null) params.set('maxPs', String(filters.maxPs));
   if (filters?.minYear != null) params.set('minYear', String(filters.minYear));
   if (filters?.maxYear != null) params.set('maxYear', String(filters.maxYear));
+  if (filters?.minKm != null) params.set('minKm', String(filters.minKm));
+  if (filters?.maxKm != null) params.set('maxKm', String(filters.maxKm));
   if (filters?.fuel) params.set('fuel', filters.fuel);
   const qs = params.toString();
   const url = `${API_ROOT}/cars/${encodeURIComponent(make)}/${encodeURIComponent(model)}/${encodeURIComponent(generation)}${qs ? `?${qs}` : ''}`;

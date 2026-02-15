@@ -80,6 +80,8 @@ export const bg = {
     minYear: 'Мин. година',
     maxYear: 'Макс. година',
     fuelType: 'Тип гориво',
+    minKm: 'Мин. км',
+    maxKm: 'Макс. км',
     all: 'Всички',
     apply: 'Приложи',
     failedToLoad: 'Грешка при зареждане',
