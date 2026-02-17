@@ -16,7 +16,7 @@ spring:
   jpa:
     hibernate:
       ddl-auto: validate  # TEMPORARY: Change from 'validate' to 'update'
-    show-sql: true
+    show-sql: false
     properties:
       hibernate:
         format_sql: true
@@ -39,7 +39,7 @@ spring:
 # ADD THIS FOR DEBUGGING:
 logging:
   level:
+    org.hibernate.SQL: OFF
+    org.hibernate.type.descriptor.sql.BasicBinder: OFF
     org.flywaydb: DEBUG
     org.springframework.boot.autoconfigure.flyway: DEBUG
-    org.hibernate.SQL: DEBUG
-    org.hibernate.type.descriptor.sql.BasicBinder: TRACE

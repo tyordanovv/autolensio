@@ -100,6 +100,8 @@ public interface CarOfferAnalyticsRepository extends JpaRepository<CarOfferEntit
               AND (CAST(:#{#filter.maxPs} AS INTEGER) IS NULL OR co.ps <= :#{#filter.maxPs})
               AND (CAST(:#{#filter.minYear} AS INTEGER) IS NULL OR co.computed_year >= :#{#filter.minYear})
               AND (CAST(:#{#filter.maxYear} AS INTEGER) IS NULL OR co.computed_year <= :#{#filter.maxYear})
+              AND (CAST(:#{#filter.minKm} AS INTEGER) IS NULL OR co.km >= :#{#filter.minKm})
+              AND (CAST(:#{#filter.maxKm} AS INTEGER) IS NULL OR co.km <= :#{#filter.maxKm})
               AND (CAST(:#{#filter.engine} AS TEXT) IS NULL OR co.engine = :#{#filter.engine})
               AND co.is_for_sale = false
         )
@@ -129,6 +131,8 @@ public interface CarOfferAnalyticsRepository extends JpaRepository<CarOfferEntit
               AND (CAST(:#{#filter.maxPs} AS INTEGER) IS NULL OR co.ps <= :#{#filter.maxPs})
               AND (CAST(:#{#filter.minYear} AS INTEGER) IS NULL OR co.computed_year >= :#{#filter.minYear})
               AND (CAST(:#{#filter.maxYear} AS INTEGER) IS NULL OR co.computed_year <= :#{#filter.maxYear})
+              AND (CAST(:#{#filter.minKm} AS INTEGER) IS NULL OR co.km >= :#{#filter.minKm})
+              AND (CAST(:#{#filter.maxKm} AS INTEGER) IS NULL OR co.km <= :#{#filter.maxKm})
               AND (CAST(:#{#filter.engine} AS TEXT) IS NULL OR co.engine = :#{#filter.engine})
               AND co.is_for_sale = false
         )
@@ -177,6 +181,8 @@ public interface CarOfferAnalyticsRepository extends JpaRepository<CarOfferEntit
           AND (CAST(:#{#filter.maxPs} AS INTEGER) IS NULL OR co.ps <= :#{#filter.maxPs})
           AND (CAST(:#{#filter.minYear} AS INTEGER) IS NULL OR co.computed_year >= :#{#filter.minYear})
           AND (CAST(:#{#filter.maxYear} AS INTEGER) IS NULL OR co.computed_year <= :#{#filter.maxYear})
+          AND (CAST(:#{#filter.minKm} AS INTEGER) IS NULL OR co.km >= :#{#filter.minKm})
+          AND (CAST(:#{#filter.maxKm} AS INTEGER) IS NULL OR co.km <= :#{#filter.maxKm})
           AND (CAST(:#{#filter.engine} AS TEXT) IS NULL OR co.engine = :#{#filter.engine})
           AND co.is_for_sale = false
           AND co.km IS NOT NULL
@@ -220,6 +226,8 @@ public interface CarOfferAnalyticsRepository extends JpaRepository<CarOfferEntit
           AND (CAST(:#{#filter.maxPs} AS INTEGER) IS NULL OR co.ps <= :#{#filter.maxPs})
           AND (CAST(:#{#filter.minYear} AS INTEGER) IS NULL OR co.computed_year >= :#{#filter.minYear})
           AND (CAST(:#{#filter.maxYear} AS INTEGER) IS NULL OR co.computed_year <= :#{#filter.maxYear})
+          AND (CAST(:#{#filter.minKm} AS INTEGER) IS NULL OR co.km >= :#{#filter.minKm})
+          AND (CAST(:#{#filter.maxKm} AS INTEGER) IS NULL OR co.km <= :#{#filter.maxKm})
           AND (CAST(:#{#filter.engine} AS TEXT) IS NULL OR co.engine = :#{#filter.engine})
           AND co.is_for_sale = false
     )

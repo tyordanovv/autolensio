@@ -19,7 +19,7 @@ public class RegisterUserService implements RegisterUserUseCase {
     private final PasswordEncoder passwordEncoder;
 
     @Override
-    public User register(RegisterUserCommand command) {
+    public void register(RegisterUserCommand command) {
         if (userQueryPort.existsByEmail(command.email())) {
             throw new EmailAlreadyExistsException(command.email());
         }
@@ -31,7 +31,7 @@ public class RegisterUserService implements RegisterUserUseCase {
                 command.lastName()
         );
 
-        return userQueryPort.save(user);
+        userQueryPort.save(user);
     }
 }
 

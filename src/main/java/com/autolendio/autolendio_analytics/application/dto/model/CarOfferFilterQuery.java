@@ -13,5 +13,7 @@ public class CarOfferFilterQuery {
     Integer maxPs;
     Integer minYear;
     Integer maxYear;
+    Integer minKm;
+    Integer maxKm;
     String engine;
 }

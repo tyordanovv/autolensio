@@ -1,0 +1,12 @@
+package com.autolendio.autolendio_analytics.domain.port.out;
+
+import com.autolendio.autolendio_analytics.domain.model.AnalyticsConfiguration;
+
+import java.util.List;
+import java.util.Optional;
+
+public interface AnalyticsConfigurationQueryPort {
+    Optional<AnalyticsConfiguration> findById(Long id);
+    List<AnalyticsConfiguration> findByUserId(String userId);
+    boolean existsByUserIdAndConfigurationName(String userId, String configurationName);
+}

@@ -10,6 +10,8 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
+import java.time.Year;
+
 @RestController
 @RequestMapping("/api/cars")
 @RequiredArgsConstructor
@@ -28,12 +30,15 @@ public class CarModelAnalyticsController {
             @RequestParam(required = false) Integer maxPs,
             @RequestParam(required = false) Integer minYear,
             @RequestParam(required = false) Integer maxYear,
+            @RequestParam(required = false) Integer minKm,
+            @RequestParam(required = false) Integer maxKm,
             @RequestParam(required = false) String fuel
     ) {
+        log.info("Fetching details for {} {} - {}", make, model, generation);
         CarGenerationDto generationDto = carGenerationService.validateCombination(make, model, generation);
 
         int effectiveMinYear = minYear != null ? minYear : generationDto.startYear();
-        int effectiveMaxYear = maxYear != null ? maxYear : generationDto.endYear();
+        int effectiveMaxYear = maxYear != null ? maxYear : (generationDto.endYear() != null ? generationDto.endYear() : Year.now().getValue());
 
         ModelAnalyticsQuery query = new ModelAnalyticsQuery(
                 make,
@@ -43,6 +48,8 @@ public class CarModelAnalyticsController {
                 maxPs,
                 effectiveMinYear,
                 effectiveMaxYear,
+                minKm,
+                maxKm,
                 fuel
         );
 
