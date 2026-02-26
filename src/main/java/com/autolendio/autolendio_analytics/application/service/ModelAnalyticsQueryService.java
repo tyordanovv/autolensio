@@ -1,38 +1,54 @@
 package com.autolendio.autolendio_analytics.application.service;
 import com.autolendio.autolendio_analytics.adapter.in.web.dto.response.CarModelAnalyticsResponse;
 import com.autolendio.autolendio_analytics.application.dto.model.ModelAnalyticsQuery;
-import com.autolendio.autolendio_analytics.application.port.out.CarOfferModelAnalyticsQueryPort;
+import com.autolendio.autolendio_analytics.domain.exception.UsageLimitExceededException;
+import com.autolendio.autolendio_analytics.domain.port.out.CarOfferModelAnalyticsQueryPort;
+import com.autolendio.autolendio_analytics.domain.model.UserSubscriptionPlan;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
-import java.util.concurrent.Executors;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.Executor;
+import java.util.function.Supplier;
 
 @Service
 @RequiredArgsConstructor
-@Transactional(readOnly = true)
 @Slf4j
 public class ModelAnalyticsQueryService {
 
     private final CarOfferModelAnalyticsQueryPort analyticsQueryPort;
+    private final UsageTrackingService usageTrackingService;
+    private final Executor analyticsExecutor;
 
-    public CarModelAnalyticsResponse getModelAnalytics(ModelAnalyticsQuery query) {
+    public CarModelAnalyticsResponse getModelAnalytics(
+            String userId,
+            ModelAnalyticsQuery query,
+            UserSubscriptionPlan plan
+    ) {
+        enforceQuota(userId, query, plan);
+
         var filter = query.toCarOfferFilterQuery();
 
-        try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
+        try {
+            var fuelGearboxFuture = supplyAsync(
+                    () -> analyticsQueryPort.getFuelGearboxStats(filter));
 
-            var fuelGearbox = executor.submit(() ->
-                    analyticsQueryPort.getFuelGearboxStats(filter));
+            var velocityByPriceFuture = supplyAsync(
+                    () -> analyticsQueryPort.getVelocityByPriceBucket(filter));
 
-            var velocityByPrice = executor.submit(() ->
-                    analyticsQueryPort.getVelocityByPriceBucket(filter));
+            var velocityByMileageFuture = supplyAsync(
+                    () -> analyticsQueryPort.getVelocityByMileage(filter));
 
-            var velocityByMileage = executor.submit(() ->
-                    analyticsQueryPort.getVelocityByMileage(filter));
+            var soldUnitsTrendFuture = supplyAsync(
+                    () -> analyticsQueryPort.getSoldUnitsTrend(filter));
 
-            var soldUnitsTrend = executor.submit(() ->
-                    analyticsQueryPort.getSoldUnitsTrend(filter));
+            CompletableFuture.allOf(
+                    fuelGearboxFuture,
+                    velocityByPriceFuture,
+                    velocityByMileageFuture,
+                    soldUnitsTrendFuture
+            ).join();
 
             return new CarModelAnalyticsResponse(
                     query.make(),
@@ -40,13 +56,31 @@ public class ModelAnalyticsQueryService {
                     query.generation(),
                     query.minYear(),
                     query.maxYear(),
-                    fuelGearbox.get(),
-                    velocityByPrice.get(),
-                    velocityByMileage.get(),
-                    soldUnitsTrend.get()
+                    fuelGearboxFuture.join(),
+                    velocityByPriceFuture.join(),
+                    velocityByMileageFuture.join(),
+                    soldUnitsTrendFuture.join()
             );
+
         } catch (Exception e) {
-            throw new RuntimeException("Analytics query failed", e);
+            log.error("Analytics query failed for user={} make={} model={}",
+                    userId, query.make(), query.model(), e);
+            throw new RuntimeException("Failed to execute analytics query", e);
+        }
+    }
+
+    private <T> CompletableFuture<T> supplyAsync(Supplier<T> supplier) {
+        return CompletableFuture.supplyAsync(supplier, analyticsExecutor);
+    }
+
+    private void enforceQuota(String userId,
+                              ModelAnalyticsQuery query,
+                              UserSubscriptionPlan plan) {
+
+        if (!usageTrackingService.canUserQuery(userId, query, plan)) {
+            throw new UsageLimitExceededException(
+                    "Usage limit exceeded for plan " + plan.getPlanType()
+            );
         }
     }
 }

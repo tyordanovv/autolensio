@@ -3,7 +3,7 @@ package com.autolendio.autolendio_analytics.application.service;
 import com.autolendio.autolendio_analytics.application.dto.dashboard.Activity90dView;
 import com.autolendio.autolendio_analytics.application.dto.dashboard.PriceDistributionView;
 import com.autolendio.autolendio_analytics.application.dto.dashboard.SoldPerformanceView;
-import com.autolendio.autolendio_analytics.application.port.out.CarOfferDashboardAnalyticsQueryPort;
+import com.autolendio.autolendio_analytics.domain.port.out.CarOfferDashboardAnalyticsQueryPort;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;

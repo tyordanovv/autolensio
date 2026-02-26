@@ -1,4 +1,4 @@
-package com.autolendio.autolendio_analytics.adapter.out.persistence;
+package com.autolendio.autolendio_analytics.adapter.out.persistence.adapter.generation;
 
 import com.autolendio.autolendio_analytics.adapter.out.persistence.entity.CarGenerationEntity;
 import com.autolendio.autolendio_analytics.adapter.out.persistence.repository.CarGenerationJpaRepository;

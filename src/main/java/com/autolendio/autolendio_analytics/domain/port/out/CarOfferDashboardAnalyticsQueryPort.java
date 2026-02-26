@@ -1,4 +1,4 @@
-package com.autolendio.autolendio_analytics.application.port.out;
+package com.autolendio.autolendio_analytics.domain.port.out;
 
 import com.autolendio.autolendio_analytics.application.dto.dashboard.Activity90dView;
 import com.autolendio.autolendio_analytics.application.dto.dashboard.PriceDistributionView;

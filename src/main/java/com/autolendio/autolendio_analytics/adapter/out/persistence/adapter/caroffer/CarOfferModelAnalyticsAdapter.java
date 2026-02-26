@@ -1,4 +1,4 @@
-package com.autolendio.autolendio_analytics.adapter.out.persistence;
+package com.autolendio.autolendio_analytics.adapter.out.persistence.adapter.caroffer;
 
 import com.autolendio.autolendio_analytics.adapter.out.persistence.projection.model.FuelGearboxStatsProjection;
 import com.autolendio.autolendio_analytics.adapter.out.persistence.projection.model.MileageVelocityProjection;
@@ -6,7 +6,7 @@ import com.autolendio.autolendio_analytics.adapter.out.persistence.projection.mo
 import com.autolendio.autolendio_analytics.adapter.out.persistence.projection.model.SoldUnitsTrendProjection;
 import com.autolendio.autolendio_analytics.adapter.out.persistence.repository.CarOfferAnalyticsRepository;
 import com.autolendio.autolendio_analytics.application.dto.model.*;
-import com.autolendio.autolendio_analytics.application.port.out.CarOfferModelAnalyticsQueryPort;
+import com.autolendio.autolendio_analytics.domain.port.out.CarOfferModelAnalyticsQueryPort;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.cache.annotation.Cacheable;

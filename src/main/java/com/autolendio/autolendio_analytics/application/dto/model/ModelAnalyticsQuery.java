@@ -3,6 +3,11 @@ import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.util.HexFormat;
+
 public record ModelAnalyticsQuery(
         @NotBlank String make,
         @NotBlank String model,
@@ -24,6 +29,34 @@ public record ModelAnalyticsQuery(
 
         if (minKm != null && maxKm != null && minKm > maxKm)
             throw new IllegalArgumentException("minKm cannot be greater than maxKm");
+    }
+
+    public String getKey() {
+        return String.format("%s:%s:%s", make, model, generation);
+    }
+
+    public String generateQueryFingerprint() {
+        // Concatenate all fields in a consistent order
+        String input = String.join(":",
+                make,
+                model,
+                generation,
+                minPs != null ? minPs.toString() : "",
+                maxPs != null ? maxPs.toString() : "",
+                minYear != null ? minYear.toString() : "",
+                maxYear != null ? maxYear.toString() : "",
+                minKm != null ? minKm.toString() : "",
+                maxKm != null ? maxKm.toString() : "",
+                fuel != null ? fuel : ""
+        );
+
+        try {
+            MessageDigest digest = MessageDigest.getInstance("SHA-256");
+            byte[] hash = digest.digest(input.getBytes(StandardCharsets.UTF_8));
+            return HexFormat.of().formatHex(hash);
+        } catch (NoSuchAlgorithmException e) {
+            throw new RuntimeException("SHA-256 not available", e);
+        }
     }
 
     public CarOfferFilterQuery toCarOfferFilterQuery() {

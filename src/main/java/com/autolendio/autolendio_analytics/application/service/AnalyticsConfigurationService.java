@@ -7,6 +7,7 @@ import com.autolendio.autolendio_analytics.domain.port.out.AnalyticsConfiguratio
 import com.autolendio.autolendio_analytics.infrastructure.exception.DuplicateNameException;
 import com.autolendio.autolendio_analytics.infrastructure.exception.NotFoundException;
 import com.autolendio.autolendio_analytics.infrastructure.exception.UnauthorizedAccessException;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -17,7 +18,6 @@ import java.util.Optional;
 
 @Service
 @RequiredArgsConstructor
-@Transactional(readOnly = true)
 @Slf4j
 public class AnalyticsConfigurationService {
 
@@ -26,56 +26,12 @@ public class AnalyticsConfigurationService {
 
     @Transactional
     public AnalyticsConfiguration save(SaveConfigurationCommand command) {
-        log.info("Saving analytics configuration '{}' for user '{}'",
-                command.configurationName(), command.userId());
 
-        // Check for duplicate name (only if creating new)
         if (command.id() == null) {
-            if (queryPort.existsByUserIdAndConfigurationName(
-                    command.userId(), command.configurationName())) {
-                throw new DuplicateNameException(
-                        "Configuration with name '" + command.configurationName() + "' already exists");
-            }
+            return create(command);
         }
 
-        AnalyticsConfiguration configuration;
-
-        if (command.id() != null) {
-            // Update existing
-            configuration = queryPort.findById(command.id())
-                    .orElseThrow(() -> new NotFoundException(
-                            "Configuration not found with id: " + command.id()))
-                    .withConfigurationName(command.configurationName())
-                    .withMake(command.make())
-                    .withModel(command.model())
-                    .withGeneration(command.generation())
-                    .withMinPs(command.minPs())
-                    .withMaxPs(command.maxPs())
-                    .withMinYear(command.minYear())
-                    .withMaxYear(command.maxYear())
-                    .withMinKm(command.minKm())
-                    .withMaxKm(command.maxKm())
-                    .withFuel(command.fuel())
-                    .withUpdatedAt(Instant.now());
-        } else {
-            // Create new
-            configuration = AnalyticsConfiguration.create(
-                    command.userId(),
-                    command.configurationName(),
-                    command.make(),
-                    command.model(),
-                    command.generation(),
-                    command.minPs(),
-                    command.maxPs(),
-                    command.minYear(),
-                    command.maxYear(),
-                    command.minKm(),
-                    command.maxKm(),
-                    command.fuel()
-            );
-        }
-
-        return commandPort.save(configuration);
+        return update(command);
     }
 
     public List<AnalyticsConfiguration> getUserConfigurations(String userId) {
@@ -89,17 +45,77 @@ public class AnalyticsConfigurationService {
 
     @Transactional
     public void delete(Long id, String userId) {
-        log.info("Deleting configuration '{}' for user '{}'", id, userId);
+        AnalyticsConfiguration configuration = loadOwned(id, userId);
+        commandPort.deleteById(configuration.getId());
+    }
 
-        AnalyticsConfiguration config = queryPort.findById(id)
-                .orElseThrow(() -> new NotFoundException(
-                        "Configuration not found with id: " + id));
+    private AnalyticsConfiguration create(SaveConfigurationCommand command) {
 
-        if (!config.getUserId().equals(userId)) {
+        AnalyticsConfiguration configuration =
+                AnalyticsConfiguration.create(
+                        command.userId(),
+                        command.configurationName(),
+                        command.make(),
+                        command.model(),
+                        command.generation(),
+                        command.minPs(),
+                        command.maxPs(),
+                        command.minYear(),
+                        command.maxYear(),
+                        command.minKm(),
+                        command.maxKm(),
+                        command.fuel()
+                );
+
+        return persist(configuration, command.configurationName());
+    }
+
+    private AnalyticsConfiguration update(SaveConfigurationCommand command) {
+
+        AnalyticsConfiguration existing =
+                loadOwned(command.id(), command.userId());
+
+        AnalyticsConfiguration updated =
+                existing.update(
+                        command.configurationName(),
+                        command.make(),
+                        command.model(),
+                        command.generation(),
+                        command.minPs(),
+                        command.maxPs(),
+                        command.minYear(),
+                        command.maxYear(),
+                        command.minKm(),
+                        command.maxKm(),
+                        command.fuel()
+                );
+
+        return persist(updated, command.configurationName());
+    }
+
+    private AnalyticsConfiguration persist(
+            AnalyticsConfiguration configuration,
+            String configurationName
+    ) {
+        try {
+            return commandPort.save(configuration);
+        } catch (DataIntegrityViolationException ex) {
+            throw new DuplicateNameException(
+                    "Configuration with name '%s' already exists"
+                            .formatted(configurationName)
+            );
+        }
+    }
+
+    private AnalyticsConfiguration loadOwned(Long id, String userId) {
+        AnalyticsConfiguration configuration = queryPort.findById(id)
+                .orElseThrow(() -> new NotFoundException("Configuration not found: " + id));
+
+        if (!configuration.getUserId().equals(userId)) {
             throw new UnauthorizedAccessException(
-                    "User not authorized to delete this configuration");
+                    "User not authorized for configuration: " + id);
         }
 
-        commandPort.deleteById(id);
+        return configuration;
     }
 }

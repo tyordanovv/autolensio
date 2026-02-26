@@ -1,17 +1,15 @@
 package com.autolendio.autolendio_analytics.domain.model;
 
-import com.autolendio.autolendio_analytics.application.dto.model.ModelAnalyticsQuery;
 import lombok.Builder;
 import lombok.Value;
-import lombok.With;
 import java.time.Instant;
 
 @Value
-@Builder
-@With
+@Builder(toBuilder = true)
 public class AnalyticsConfiguration {
+
     Long id;
-    String userId; // or Long userId, depending on your auth setup
+    String userId;
     String configurationName;
     String make;
     String model;
@@ -40,9 +38,14 @@ public class AnalyticsConfiguration {
             Integer maxKm,
             String fuel
     ) {
+        validateName(configurationName);
+        validateRanges(minPs, maxPs, minYear, maxYear, minKm, maxKm);
+
+        Instant now = Instant.now();
+
         return AnalyticsConfiguration.builder()
                 .userId(userId)
-                .configurationName(configurationName)
+                .configurationName(configurationName.trim())
                 .make(make)
                 .model(model)
                 .generation(generation)
@@ -53,18 +56,67 @@ public class AnalyticsConfiguration {
                 .minKm(minKm)
                 .maxKm(maxKm)
                 .fuel(fuel)
-                .createdAt(Instant.now())
+                .createdAt(now)
+                .updatedAt(now)
+                .build();
+    }
+
+    public AnalyticsConfiguration update(
+            String configurationName,
+            String make,
+            String model,
+            String generation,
+            Integer minPs,
+            Integer maxPs,
+            Integer minYear,
+            Integer maxYear,
+            Integer minKm,
+            Integer maxKm,
+            String fuel
+    ) {
+        validateName(configurationName);
+        validateRanges(minPs, maxPs, minYear, maxYear, minKm, maxKm);
+
+        return this.toBuilder()
+                .configurationName(configurationName.trim())
+                .make(make)
+                .model(model)
+                .generation(generation)
+                .minPs(minPs)
+                .maxPs(maxPs)
+                .minYear(minYear)
+                .maxYear(maxYear)
+                .minKm(minKm)
+                .maxKm(maxKm)
+                .fuel(fuel)
                 .updatedAt(Instant.now())
                 .build();
     }
 
-    public ModelAnalyticsQuery toAnalyticsQuery() {
-        return new ModelAnalyticsQuery(
-                make, model, generation,
-                minPs, maxPs,
-                minYear, maxYear,
-                minKm, maxKm,
-                fuel
-        );
+    private static void validateName(String name) {
+        if (name == null || name.isBlank()) {
+            throw new IllegalArgumentException("Configuration name cannot be blank");
+        }
+
+        if (name.length() > 100) {
+            throw new IllegalArgumentException("Configuration name too long");
+        }
+    }
+
+    private static void validateRanges(
+            Integer minPs, Integer maxPs,
+            Integer minYear, Integer maxYear,
+            Integer minKm, Integer maxKm
+    ) {
+        validateRange(minPs, maxPs, "PS");
+        validateRange(minYear, maxYear, "Year");
+        validateRange(minKm, maxKm, "Km");
+    }
+
+    private static void validateRange(Integer min, Integer max, String label) {
+        if (min != null && max != null && min > max) {
+            throw new IllegalArgumentException(
+                    "%s min cannot be greater than max".formatted(label));
+        }
     }
 }

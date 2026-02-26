@@ -1,5 +1,6 @@
 package com.autolendio.autolendio_analytics.adapter.out.persistence;
 
+import com.autolendio.autolendio_analytics.adapter.out.persistence.adapter.caroffer.CarOfferDashboardAnalyticsAdapter;
 import com.autolendio.autolendio_analytics.adapter.out.persistence.projection.dashboard.Activity90dProjection;
 import com.autolendio.autolendio_analytics.adapter.out.persistence.projection.dashboard.PriceDistributionProjection;
 import com.autolendio.autolendio_analytics.adapter.out.persistence.projection.dashboard.SoldPerformanceProjection;

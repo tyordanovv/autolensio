@@ -8,15 +8,13 @@ spring:
     baseline-on-migrate: true
     validate-on-migrate: true
     out-of-order: false
-    # ADD THESE FOR DEBUGGING:
-    clean-disabled: true
     schemas: public
 
   # JPA Configuration - TEMPORARILY CHANGE FOR NOW
   jpa:
     hibernate:
-      ddl-auto: validate  # TEMPORARY: Change from 'validate' to 'update'
-    show-sql: false
+      ddl-auto: validate # validate
+    show-sql: true
     properties:
       hibernate:
         format_sql: true
@@ -39,6 +37,7 @@ spring:
 # ADD THIS FOR DEBUGGING:
 logging:
   level:
+    org.springframework.jdbc: DEBUG
     org.hibernate.SQL: OFF
     org.hibernate.type.descriptor.sql.BasicBinder: OFF
     org.flywaydb: DEBUG

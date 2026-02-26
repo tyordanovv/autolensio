@@ -1,4 +1,4 @@
-package com.autolendio.autolendio_analytics.adapter.out.persistence;
+package com.autolendio.autolendio_analytics.adapter.out.persistence.adapter.user;
 
 import com.autolendio.autolendio_analytics.adapter.in.web.mapper.UserMapper;
 import com.autolendio.autolendio_analytics.adapter.out.persistence.entity.UserEntity;

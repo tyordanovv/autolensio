@@ -1,4 +1,4 @@
-package com.autolendio.autolendio_analytics.adapter.out.persistence;
+package com.autolendio.autolendio_analytics.adapter.out.persistence.adapter.analytics_config;
 
 import com.autolendio.autolendio_analytics.adapter.out.persistence.entity.AnalyticsConfigurationEntity;
 import com.autolendio.autolendio_analytics.adapter.out.persistence.repository.AnalyticsConfigurationRepository;

@@ -4,7 +4,7 @@ import com.autolendio.autolendio_analytics.application.dto.dashboard.Activity90d
 import com.autolendio.autolendio_analytics.application.dto.dashboard.PriceDistributionView;
 import com.autolendio.autolendio_analytics.application.dto.dashboard.SoldPerformanceView;
 import com.autolendio.autolendio_analytics.application.dto.model.InventoryTrapView;
-import com.autolendio.autolendio_analytics.application.port.out.CarOfferDashboardAnalyticsQueryPort;
+import com.autolendio.autolendio_analytics.domain.port.out.CarOfferDashboardAnalyticsQueryPort;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;

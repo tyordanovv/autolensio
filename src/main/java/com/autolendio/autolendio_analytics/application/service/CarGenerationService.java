@@ -14,8 +14,6 @@ public class CarGenerationService {
 
     public CarGenerationDto validateCombination(String make, String model, String generation) {
         return fetchCarGenerationsUseCase.fetchOne(make, model, generation)
-                .orElseThrow(() -> new ConstraintViolationException(
-                        "Invalid combination: " + make + " " + model + " " + generation, null
-                ));
+                .orElseThrow(() -> new ConstraintViolationException("Invalid combination: " + make + " " + model + " " + generation, null));
     }
 }

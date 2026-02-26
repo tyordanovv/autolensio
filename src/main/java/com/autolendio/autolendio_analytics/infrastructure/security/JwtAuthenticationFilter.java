@@ -1,6 +1,8 @@
 package com.autolendio.autolendio_analytics.infrastructure.security;
 
 import com.autolendio.autolendio_analytics.adapter.in.web.dto.response.ErrorResponse;
+import com.autolendio.autolendio_analytics.adapter.in.web.security.CustomUserDetails;
+import com.autolendio.autolendio_analytics.adapter.in.web.security.CustomUserDetailsService;
 import com.autolendio.autolendio_analytics.infrastructure.exception.JwtAuthenticationException;
 import io.jsonwebtoken.Claims;
 import jakarta.servlet.FilterChain;
@@ -14,6 +16,7 @@ import org.springframework.security.authentication.UsernamePasswordAuthenticatio
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.web.authentication.WebAuthenticationDetailsSource;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
@@ -26,6 +29,7 @@ import java.util.List;
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
     private final JwtTokenProvider jwtTokenProvider;
+    private final CustomUserDetailsService userDetailsService;
 
     @Override
     protected void doFilterInternal(
@@ -44,34 +48,56 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
         try {
             Claims claims = jwtTokenProvider.validateAndGetClaims(token);
+            String email = claims.getSubject();
 
-            SecurityContextHolder.getContext().setAuthentication(
+            CustomUserDetails userDetails = (CustomUserDetails) userDetailsService.loadUserByUsername(email);
+
+            UsernamePasswordAuthenticationToken authentication =
                     new UsernamePasswordAuthenticationToken(
-                            claims.getSubject(),
+                            userDetails,
                             null,
-                            List.of(new SimpleGrantedAuthority("ROLE_" + claims.get("role", String.class)))
-                    )
+                            userDetails.getAuthorities()
+                    );
+
+            authentication.setDetails(
+                    new WebAuthenticationDetailsSource().buildDetails(request)
             );
+
+            SecurityContextHolder.getContext().setAuthentication(authentication);
+
+            log.debug("Authenticated user: {} with plan: {}",
+                    userDetails.getEmail(), userDetails.getPlanType());
 
             filterChain.doFilter(request, response);
 
         } catch (JwtAuthenticationException ex) {
             log.warn("JWT authentication failed: {}", ex.getMessage());
-            response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
-            response.setContentType("application/json");
-
-            var errorResponse = ErrorResponse.of(
-                    ex.getMessage(),
-                    switch (ex.getMessage()) {
-                        case "JWT_EXPIRED" -> "Token has expired";
-                        case "JWT_INVALID" -> "Token is invalid";
-                        default -> "Authentication token error";
-                    }
-            );
-
-            response.getWriter().write(new com.fasterxml.jackson.databind.ObjectMapper()
-                    .writeValueAsString(errorResponse)
-            );
+            handleAuthenticationError(response, ex);
+        } catch (Exception ex) {
+            log.error("Authentication error", ex);
+            handleAuthenticationError(response,
+                    new JwtAuthenticationException("JWT_ERROR", ex));
         }
+    }
+
+    private void handleAuthenticationError(
+            HttpServletResponse response,
+            JwtAuthenticationException ex
+    ) throws IOException {
+        response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
+        response.setContentType("application/json");
+
+        var errorResponse = ErrorResponse.of(
+                ex.getMessage(),
+                switch (ex.getMessage()) {
+                    case "JWT_EXPIRED" -> "Token has expired";
+                    case "JWT_INVALID" -> "Token is invalid";
+                    default -> "Authentication token error";
+                }
+        );
+
+        response.getWriter().write(new com.fasterxml.jackson.databind.ObjectMapper()
+                .writeValueAsString(errorResponse)
+        );
     }
 }
