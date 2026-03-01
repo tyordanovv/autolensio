@@ -1,7 +1,7 @@
 import { SoldPerformanceView, Activity90dView, PriceDistributionView, CarGenerationsResponse, CarDetailResponse } from '@/types/dashboard';
 import { getAuthHeaders, authFetch } from '@/contexts/AuthContext';
 
-const API_ROOT = 'https://bf0a-84-54-153-27.ngrok-free.app/api';
+const API_ROOT = 'http://localhost:8081/api';
 const API_BASE = `${API_ROOT}/dashboard`;
 
 export const fetchSoldPerformance = async (): Promise<SoldPerformanceView[]> => {
