@@ -5,7 +5,6 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Loader2, AlertCircle, Mail, Lock, User } from 'lucide-react';
-import appLogo from '@/assets/logo.jpg';
 import { useTranslation } from 'react-i18next';
 
 const Login = () => {
@@ -53,7 +52,7 @@ const Login = () => {
 
       <div className="relative w-full max-w-md animate-fade-in">
         <div className="text-center mb-8">
-          <img src={appLogo} alt="Autolensio" className="w-16 h-16 rounded-2xl mb-4 inline-block" />
+          <img src={"/logo.jpg"} alt="Autolensio" className="w-16 h-16 rounded-2xl mb-4 inline-block" />
           <h1 className="text-2xl font-bold text-foreground">{t('login.title')}</h1>
           <p className="text-muted-foreground mt-2">
             {isRegister ? t('login.createAccountSubtitle') : t('login.signInSubtitle')}

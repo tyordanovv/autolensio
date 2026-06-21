@@ -2,8 +2,8 @@ import React, { createContext, useContext, useState, useEffect, useCallback } fr
 import { AuthResponse, User, AuthenticateUserRequest, RegisterUserRequest, ErrorResponse } from '@/types/auth';
 import { toast } from 'sonner';
 
-const API_LOGIN_URL = 'http://localhost:8081/api/auth/login';
-const API_REGISTER_URL = 'http://localhost:8081/api/auth/register';
+const API_LOGIN_URL = 'https://dashboard.autolensio.com/api/auth/login';
+const API_REGISTER_URL = 'https://dashboard.autolensio.com/api/auth/register';
 
 interface AuthContextType {
   user: User | null;

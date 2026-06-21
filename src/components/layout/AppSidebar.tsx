@@ -1,5 +1,4 @@
 import { LayoutDashboard, BarChart3, LogOut, Globe, Bookmark, UserCircle, ClipboardList } from 'lucide-react';
-import logo from '@/assets/logo.jpg';
 import { useToast } from '@/hooks/use-toast';
 import { NavLink } from '@/components/NavLink';
 import { useAuth } from '@/contexts/AuthContext';
@@ -52,7 +51,7 @@ export function AppSidebar() {
         {/* Logo */}
         <div className="p-4 border-b border-sidebar-border">
           <div className="flex items-center gap-3">
-            <img src={logo} alt="Autolensio" className="w-10 h-10 rounded-xl flex-shrink-0" />
+            <img src={"/logo.jpg"} alt="Autolensio" className="w-10 h-10 rounded-xl flex-shrink-0" />
             {!collapsed && (
               <span className="font-semibold text-sidebar-foreground">{t('nav.appName')}</span>
             )}
