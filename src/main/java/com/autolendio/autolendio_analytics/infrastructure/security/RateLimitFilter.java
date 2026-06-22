@@ -10,7 +10,6 @@ import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
-import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.authentication.AnonymousAuthenticationToken;
@@ -24,11 +23,10 @@ import java.time.Duration;
 import java.util.concurrent.ConcurrentHashMap;
 
 @Component
-@RequiredArgsConstructor
 @Slf4j
 public class RateLimitFilter extends OncePerRequestFilter {
 
-    private final ObjectMapper objectMapper;
+    private static final ObjectMapper OBJECT_MAPPER = new ObjectMapper();
 
     @Value("${app.rate-limit.ip.capacity:20}")
     private int ipCapacity;
@@ -42,7 +40,6 @@ public class RateLimitFilter extends OncePerRequestFilter {
     @Value("${app.rate-limit.user.refill-per-minute:100}")
     private int userRefillPerMinute;
 
-    // Initialized inline so @RequiredArgsConstructor does not include them in the constructor
     private final ConcurrentHashMap<String, Bucket> ipBuckets = new ConcurrentHashMap<>();
     private final ConcurrentHashMap<String, Bucket> userBuckets = new ConcurrentHashMap<>();
 
@@ -98,7 +95,7 @@ public class RateLimitFilter extends OncePerRequestFilter {
         response.setContentType("application/json");
         response.addHeader("X-RateLimit-Remaining", "0");
         response.addHeader("Retry-After", String.valueOf(retryAfterSeconds));
-        objectMapper.writeValue(
+        OBJECT_MAPPER.writeValue(
                 response.getWriter(),
                 ErrorResponse.of("RATE_LIMIT_EXCEEDED",
                         "Too many requests. Please retry after " + retryAfterSeconds + " seconds.")
