@@ -1,21 +1,36 @@
 import { useState, useCallback } from 'react';
-import { useParams, Link } from 'react-router-dom';
+import { useParams, Link, useNavigate } from 'react-router-dom';
 import DashboardLayout from '@/components/layout/DashboardLayout';
-import CarSearch from '@/components/dashboard/CarSearch';
+import CarPicker from '@/components/dashboard/CarPicker';
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { useCarDetail } from '@/hooks/useDashboard';
 import { CarDetailFilters } from '@/services/dashboardApi';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { ArrowLeft, Fuel, Gauge, TrendingUp, Calendar, SlidersHorizontal, X } from 'lucide-react';
+import { ArrowLeft, Fuel, Gauge, TrendingUp, Calendar, SlidersHorizontal, X, RefreshCw, HelpCircle } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { Tooltip as UITooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
-  LineChart, Line, Legend,
+  AreaChart, Area, ReferenceLine,
 } from 'recharts';
 
 const FUEL_OPTIONS = ['petrol', 'diesel', 'lpg', 'electric', 'hybrid'];
+
+const InfoTooltip = ({ content }: { content: string }) => (
+  <TooltipProvider>
+    <UITooltip>
+      <TooltipTrigger asChild>
+        <HelpCircle className="w-4 h-4 text-muted-foreground/50 hover:text-muted-foreground cursor-help shrink-0 transition-colors" />
+      </TooltipTrigger>
+      <TooltipContent className="max-w-64 text-xs leading-relaxed">
+        {content}
+      </TooltipContent>
+    </UITooltip>
+  </TooltipProvider>
+);
 
 const extractLeadingNumber = (s: string): number => {
   const m = s.match(/[\d,.]+/);
@@ -24,9 +39,11 @@ const extractLeadingNumber = (s: string): number => {
 
 const AnalyticsDetail = () => {
   const { t } = useTranslation();
+  const navigate = useNavigate();
   const { make = '', model = '', generation = '' } = useParams();
   const [filters, setFilters] = useState<CarDetailFilters>({});
   const [draft, setDraft] = useState<CarDetailFilters>({});
+  const [switchOpen, setSwitchOpen] = useState(false);
 
   const { data, isLoading, error } = useCarDetail(make, model, generation, filters);
 
@@ -43,6 +60,41 @@ const AnalyticsDetail = () => {
 
   const hasActiveFilters = Object.values(filters).some(v => v != null && v !== '');
 
+  const filteredVelocityByPrice = data
+    ? [...data.velocityByPrice]
+        .filter(d => d.soldUnits >= 5)
+        .sort((a, b) => extractLeadingNumber(a.priceBucket) - extractLeadingNumber(b.priceBucket))
+    : [];
+
+  const filteredVelocityByMileage = data
+    ? [...data.velocityByMileage]
+        .filter(d => d.soldUnits >= 5)
+        .sort((a, b) => extractLeadingNumber(a.mileageRange) - extractLeadingNumber(b.mileageRange))
+    : [];
+
+  const bestPriceBucket = filteredVelocityByPrice.length
+    ? [...filteredVelocityByPrice].sort((a, b) => a.avgDaysToSell - b.avgDaysToSell)[0].priceBucket
+    : null;
+
+  const bestMileageBucket = filteredVelocityByMileage.length
+    ? [...filteredVelocityByMileage].sort((a, b) => a.avgDaysToSell - b.avgDaysToSell)[0].mileageRange
+    : null;
+
+  const avgSoldUnits = data?.soldUnitsTrend.length
+    ? Math.round(data.soldUnitsTrend.reduce((s, d) => s + d.soldUnits, 0) / data.soldUnitsTrend.length)
+    : 0;
+
+  const trendDir = (() => {
+    const trend = data?.soldUnitsTrend ?? [];
+    if (trend.length < 6) return 'stable' as const;
+    const last3 = trend.slice(-3).reduce((s, d) => s + d.soldUnits, 0) / 3;
+    const prev3 = trend.slice(-6, -3).reduce((s, d) => s + d.soldUnits, 0) / 3;
+    if (prev3 === 0) return 'stable' as const;
+    if (last3 > prev3 * 1.05) return 'up' as const;
+    if (last3 < prev3 * 0.95) return 'down' as const;
+    return 'stable' as const;
+  })();
+
   return (
     <DashboardLayout>
       <div className="max-w-7xl mx-auto space-y-6 sm:space-y-8">
@@ -58,7 +110,35 @@ const AnalyticsDetail = () => {
               </p>
             )}
           </div>
-          <CarSearch />
+          <div className="flex items-center gap-3">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setSwitchOpen(true)}
+              className="h-9 px-4 bg-background/50 border-border/60 hover:bg-accent/10"
+            >
+              <RefreshCw className="w-4 h-4 mr-2" />
+              {t('carPicker.switchCar')}
+            </Button>
+          </div>
+          <Dialog open={switchOpen} onOpenChange={setSwitchOpen}>
+            <DialogContent className="max-w-3xl">
+              <DialogHeader>
+                <DialogTitle>{t('carPicker.switchCar')}</DialogTitle>
+              </DialogHeader>
+              <div className="pt-2">
+                <CarPicker
+                  defaultMake={decodeURIComponent(make)}
+                  defaultModel={decodeURIComponent(model)}
+                  defaultGeneration={decodeURIComponent(generation)}
+                  onSelect={(m, mod, gen) => {
+                    setSwitchOpen(false);
+                    navigate(`/analytics/${encodeURIComponent(m)}/${encodeURIComponent(mod)}/${encodeURIComponent(gen)}`);
+                  }}
+                />
+              </div>
+            </DialogContent>
+          </Dialog>
         </div>
 
         {/* Filters — always visible */}
@@ -116,7 +196,7 @@ const AnalyticsDetail = () => {
                 <SelectContent>
                   <SelectItem value="all">{t('analyticsDetail.all')}</SelectItem>
                   {FUEL_OPTIONS.map(f => (
-                    <SelectItem key={f} value={f} className="capitalize">{f}</SelectItem>
+                    <SelectItem key={f} value={f}>{t(`fuel.${f}`)}</SelectItem>
                   ))}
                 </SelectContent>
               </Select>
@@ -166,9 +246,9 @@ const AnalyticsDetail = () => {
                     </tr>
                   </thead>
                   <tbody>
-                    {data.fuelGearboxStats.map((s, i) => (
+                    {data.fuelGearboxStats.filter(s => s.listingsCount >= 5).map((s, i) => (
                       <tr key={i} className="border-b border-border/50 hover:bg-accent/5 transition-colors">
-                        <td className="py-2 sm:py-3 px-3 sm:px-4 text-foreground capitalize">{s.fuelType}</td>
+                        <td className="py-2 sm:py-3 px-3 sm:px-4 text-foreground">{t(`fuel.${s.fuelType?.toLowerCase()}`, { defaultValue: s.fuelType })}</td>
                         <td className="py-2 sm:py-3 px-3 sm:px-4 text-foreground capitalize">{s.gearbox}</td>
                         <td className="py-2 sm:py-3 px-3 sm:px-4 text-right text-foreground">{s.listingsCount}</td>
                         <td className="py-2 sm:py-3 px-3 sm:px-4 text-right text-foreground">€{s.avgPrice.toLocaleString()}</td>
@@ -183,59 +263,114 @@ const AnalyticsDetail = () => {
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6">
               {/* Velocity by Price */}
               <div className="card-glass p-4 sm:p-6 animate-fade-in" style={{ animationDelay: '100ms' }}>
-                <div className="flex items-center gap-2 mb-4 sm:mb-6">
-                  <TrendingUp className="w-5 h-5 text-primary" />
-                  <h2 className="text-base sm:text-lg font-semibold text-foreground">{t('analyticsDetail.velocityByPrice')}</h2>
+                <div className="mb-4 sm:mb-5">
+                  <div className="flex items-center gap-2">
+                    <TrendingUp className="w-5 h-5 text-primary shrink-0" />
+                    <h2 className="text-base sm:text-lg font-semibold text-foreground">{t('analyticsDetail.velocityByPrice')}</h2>
+                    <InfoTooltip content={t('analyticsDetail.velocityByPriceInfo')} />
+                    {bestPriceBucket && (
+                      <span className="ml-auto text-xs px-2 py-0.5 rounded-full bg-primary/10 text-primary border border-primary/20 font-medium whitespace-nowrap">
+                        ★ {bestPriceBucket}
+                      </span>
+                    )}
+                  </div>
+                  <p className="text-xs text-muted-foreground mt-1 ml-7">{t('analyticsDetail.velocityByPriceDesc')}</p>
                 </div>
-                <ResponsiveContainer width="100%" height={250}>
-                  <BarChart data={[...data.velocityByPrice].sort((a, b) => extractLeadingNumber(a.priceBucket) - extractLeadingNumber(b.priceBucket))}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="hsl(217 33% 17%)" />
-                    <XAxis dataKey="priceBucket" tick={{ fill: 'hsl(215 20% 55%)', fontSize: 10 }} angle={-45} textAnchor="end" height={60} />
-                    <YAxis yAxisId="left" tick={{ fill: 'hsl(215 20% 55%)', fontSize: 10 }} width={35} />
-                    <YAxis yAxisId="right" orientation="right" tick={{ fill: 'hsl(215 20% 55%)', fontSize: 10 }} width={35} />
-                    <Tooltip contentStyle={{ backgroundColor: 'hsl(222 47% 8%)', border: '1px solid hsl(217 33% 17%)', borderRadius: '8px', color: 'hsl(210 40% 98%)' }} />
-                    <Legend wrapperStyle={{ fontSize: 11 }} />
-                    <Bar yAxisId="left" dataKey="soldUnits" name={t('analyticsDetail.soldUnits')} fill="hsl(199 89% 48%)" radius={[4, 4, 0, 0]} />
-                    <Bar yAxisId="right" dataKey="avgDaysToSell" name={t('analyticsDetail.avgDays')} fill="hsl(199 89% 38% / 0.5)" radius={[4, 4, 0, 0]} />
-                  </BarChart>
-                </ResponsiveContainer>
+                {filteredVelocityByPrice.length === 0 ? (
+                  <div className="flex items-center justify-center h-[250px] text-sm text-muted-foreground">
+                    {t('analyticsDetail.notEnoughData')}
+                  </div>
+                ) : (
+                  <ResponsiveContainer width="100%" height={250}>
+                    <BarChart data={filteredVelocityByPrice}>
+                      <CartesianGrid strokeDasharray="3 3" stroke="hsl(217 33% 17%)" />
+                      <XAxis dataKey="priceBucket" tick={{ fill: 'hsl(215 20% 55%)', fontSize: 10 }} angle={-45} textAnchor="end" height={60} />
+                      <YAxis tick={{ fill: 'hsl(215 20% 55%)', fontSize: 10 }} width={35} />
+                      <Tooltip contentStyle={{ backgroundColor: 'hsl(222 47% 8%)', border: '1px solid hsl(217 33% 17%)', borderRadius: '8px', color: 'hsl(210 40% 98%)' }} />
+                      <Bar dataKey="avgDaysToSell" name={t('analyticsDetail.avgDays')} fill="hsl(199 89% 48%)" radius={[4, 4, 0, 0]} />
+                    </BarChart>
+                  </ResponsiveContainer>
+                )}
               </div>
 
               {/* Velocity by Mileage */}
               <div className="card-glass p-4 sm:p-6 animate-fade-in" style={{ animationDelay: '200ms' }}>
-                <div className="flex items-center gap-2 mb-4 sm:mb-6">
-                  <Gauge className="w-5 h-5 text-primary" />
-                  <h2 className="text-base sm:text-lg font-semibold text-foreground">{t('analyticsDetail.velocityByMileage')}</h2>
+                <div className="mb-4 sm:mb-5">
+                  <div className="flex items-center gap-2">
+                    <Gauge className="w-5 h-5 text-primary shrink-0" />
+                    <h2 className="text-base sm:text-lg font-semibold text-foreground">{t('analyticsDetail.velocityByMileage')}</h2>
+                    <InfoTooltip content={t('analyticsDetail.velocityByMileageInfo')} />
+                    {bestMileageBucket && (
+                      <span className="ml-auto text-xs px-2 py-0.5 rounded-full bg-primary/10 text-primary border border-primary/20 font-medium whitespace-nowrap">
+                        ★ {bestMileageBucket}
+                      </span>
+                    )}
+                  </div>
+                  <p className="text-xs text-muted-foreground mt-1 ml-7">{t('analyticsDetail.velocityByMileageDesc')}</p>
                 </div>
-                <ResponsiveContainer width="100%" height={250}>
-                  <BarChart data={[...data.velocityByMileage].sort((a, b) => extractLeadingNumber(a.mileageRange) - extractLeadingNumber(b.mileageRange))}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="hsl(217 33% 17%)" />
-                    <XAxis dataKey="mileageRange" tick={{ fill: 'hsl(215 20% 55%)', fontSize: 10 }} angle={-45} textAnchor="end" height={60} />
-                    <YAxis yAxisId="left" tick={{ fill: 'hsl(215 20% 55%)', fontSize: 10 }} width={35} />
-                    <YAxis yAxisId="right" orientation="right" tick={{ fill: 'hsl(215 20% 55%)', fontSize: 10 }} width={35} />
-                    <Tooltip contentStyle={{ backgroundColor: 'hsl(222 47% 8%)', border: '1px solid hsl(217 33% 17%)', borderRadius: '8px', color: 'hsl(210 40% 98%)' }} />
-                    <Legend wrapperStyle={{ fontSize: 11 }} />
-                    <Bar yAxisId="left" dataKey="soldUnits" name={t('analyticsDetail.soldUnits')} fill="hsl(199 89% 48%)" radius={[4, 4, 0, 0]} />
-                    <Bar yAxisId="right" dataKey="avgDaysToSell" name={t('analyticsDetail.avgDays')} fill="hsl(199 89% 38% / 0.5)" radius={[4, 4, 0, 0]} />
-                  </BarChart>
-                </ResponsiveContainer>
+                {filteredVelocityByMileage.length === 0 ? (
+                  <div className="flex items-center justify-center h-[250px] text-sm text-muted-foreground">
+                    {t('analyticsDetail.notEnoughData')}
+                  </div>
+                ) : (
+                  <ResponsiveContainer width="100%" height={250}>
+                    <BarChart data={filteredVelocityByMileage}>
+                      <CartesianGrid strokeDasharray="3 3" stroke="hsl(217 33% 17%)" />
+                      <XAxis dataKey="mileageRange" tick={{ fill: 'hsl(215 20% 55%)', fontSize: 10 }} angle={-45} textAnchor="end" height={60} />
+                      <YAxis tick={{ fill: 'hsl(215 20% 55%)', fontSize: 10 }} width={35} />
+                      <Tooltip contentStyle={{ backgroundColor: 'hsl(222 47% 8%)', border: '1px solid hsl(217 33% 17%)', borderRadius: '8px', color: 'hsl(210 40% 98%)' }} />
+                      <Bar dataKey="avgDaysToSell" name={t('analyticsDetail.avgDays')} fill="hsl(199 89% 48%)" radius={[4, 4, 0, 0]} />
+                    </BarChart>
+                  </ResponsiveContainer>
+                )}
               </div>
             </div>
 
             {/* Sold Units Trend */}
             <div className="card-glass p-4 sm:p-6 animate-fade-in" style={{ animationDelay: '300ms' }}>
-              <div className="flex items-center gap-2 mb-4 sm:mb-6">
-                <Calendar className="w-5 h-5 text-primary" />
-                <h2 className="text-base sm:text-lg font-semibold text-foreground">{t('analyticsDetail.soldUnitsTrend')}</h2>
+              <div className="mb-4 sm:mb-5">
+                <div className="flex items-center gap-2">
+                  <Calendar className="w-5 h-5 text-primary shrink-0" />
+                  <h2 className="text-base sm:text-lg font-semibold text-foreground">{t('analyticsDetail.soldUnitsTrend')}</h2>
+                  <InfoTooltip content={t('analyticsDetail.soldUnitsTrendInfo')} />
+                  {trendDir === 'up' && (
+                    <span className="ml-auto flex items-center gap-1 text-xs px-2 py-0.5 rounded-full border font-medium whitespace-nowrap bg-green-500/10 text-green-400 border-green-500/20">
+                      <TrendingUp className="w-3 h-3" />
+                      {t('analyticsDetail.trend_up')}
+                    </span>
+                  )}
+                </div>
+                <p className="text-xs text-muted-foreground mt-1 ml-7">{t('analyticsDetail.soldUnitsTrendDesc')}</p>
               </div>
-              <ResponsiveContainer width="100%" height={250}>
-                <LineChart data={data.soldUnitsTrend}>
+              <ResponsiveContainer width="100%" height={260}>
+                <AreaChart data={data.soldUnitsTrend} margin={{ top: 4, right: 4, left: 0, bottom: 0 }}>
+                  <defs>
+                    <linearGradient id="soldUnitsFill" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="5%" stopColor="hsl(199 89% 48%)" stopOpacity={0.3} />
+                      <stop offset="95%" stopColor="hsl(199 89% 48%)" stopOpacity={0} />
+                    </linearGradient>
+                  </defs>
                   <CartesianGrid strokeDasharray="3 3" stroke="hsl(217 33% 17%)" />
                   <XAxis dataKey="date" tick={{ fill: 'hsl(215 20% 55%)', fontSize: 10 }} angle={-45} textAnchor="end" height={60} />
                   <YAxis tick={{ fill: 'hsl(215 20% 55%)', fontSize: 10 }} width={35} />
                   <Tooltip contentStyle={{ backgroundColor: 'hsl(222 47% 8%)', border: '1px solid hsl(217 33% 17%)', borderRadius: '8px', color: 'hsl(210 40% 98%)' }} />
-                  <Line type="monotone" dataKey="soldUnits" name={t('analyticsDetail.soldUnits')} stroke="hsl(199 89% 48%)" strokeWidth={2} dot={false} />
-                </LineChart>
+                  <ReferenceLine
+                    y={avgSoldUnits}
+                    stroke="hsl(215 20% 55%)"
+                    strokeDasharray="4 4"
+                    label={{ value: t('analyticsDetail.avg'), position: 'insideTopRight', fill: 'hsl(215 20% 55%)', fontSize: 10 }}
+                  />
+                  <Area
+                    type="monotone"
+                    dataKey="soldUnits"
+                    name={t('analyticsDetail.soldUnits')}
+                    stroke="hsl(199 89% 48%)"
+                    strokeWidth={2}
+                    fill="url(#soldUnitsFill)"
+                    dot={{ r: 3, fill: 'hsl(199 89% 48%)', strokeWidth: 0 }}
+                    activeDot={{ r: 5, fill: 'hsl(199 89% 48%)', stroke: 'hsl(222 47% 8%)', strokeWidth: 2 }}
+                  />
+                </AreaChart>
               </ResponsiveContainer>
             </div>
           </>

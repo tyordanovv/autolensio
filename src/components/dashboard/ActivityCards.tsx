@@ -1,8 +1,9 @@
 import { useState } from 'react';
 import { Activity90dView } from '@/types/dashboard';
 import { Skeleton } from '@/components/ui/skeleton';
-import { Activity, TrendingUp } from 'lucide-react';
+import { Activity, HelpCircle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { useTranslation } from 'react-i18next';
 
 interface ActivityCardsProps {
@@ -70,14 +71,6 @@ const ActivityCards = ({ data, isLoading }: ActivityCardsProps) => {
                   <span className="font-semibold text-foreground">{item.active}</span>
                 </div>
 
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2">
-                    <div className="w-2 h-2 rounded-full bg-green-500" />
-                    <span className="text-xs sm:text-sm text-muted-foreground">{t('activity.sold90d')}</span>
-                  </div>
-                  <span className="font-semibold text-green-500">{item.soldLast90d}</span>
-                </div>
-
                 <div className="h-2 bg-secondary rounded-full overflow-hidden">
                   <div
                     className="h-full bg-gradient-to-r from-primary to-primary/60 transition-all duration-500"
@@ -86,9 +79,20 @@ const ActivityCards = ({ data, isLoading }: ActivityCardsProps) => {
                 </div>
 
                 <div className="flex items-center justify-between text-xs">
-                  <span className="text-muted-foreground">{t('activity.sellThroughRate')}</span>
-                  <span className="text-primary font-medium flex items-center gap-1">
-                    <TrendingUp className="w-3 h-3" />
+                  <div className="flex items-center gap-1 text-muted-foreground">
+                    <span>{t('activity.sellThroughRate')}</span>
+                    <TooltipProvider>
+                      <Tooltip>
+                        <TooltipTrigger asChild>
+                          <HelpCircle className="w-3.5 h-3.5 opacity-50 hover:opacity-100 cursor-help transition-opacity" />
+                        </TooltipTrigger>
+                        <TooltipContent className="max-w-64 text-xs leading-relaxed">
+                          {t('activity.sellThroughInfo')}
+                        </TooltipContent>
+                      </Tooltip>
+                    </TooltipProvider>
+                  </div>
+                  <span className="text-primary font-medium">
                     {soldPercentage.toFixed(1)}%
                   </span>
                 </div>

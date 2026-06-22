@@ -3,13 +3,15 @@ import DashboardLayout from '@/components/layout/DashboardLayout';
 import SoldPerformanceTable from '@/components/dashboard/SoldPerformanceTable';
 import ActivityCards from '@/components/dashboard/ActivityCards';
 import PriceDistribution from '@/components/dashboard/PriceDistribution';
-import CarSearch from '@/components/dashboard/CarSearch';
+import CarPicker from '@/components/dashboard/CarPicker';
+import { useNavigate } from 'react-router-dom';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Car, TrendingUp, Activity, DollarSign } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 const Dashboard = () => {
   const { t } = useTranslation();
+  const navigate = useNavigate();
   const { data: soldData, isLoading: soldLoading, error: soldError } = useSoldPerformance();
   const { data: activityData, isLoading: activityLoading, error: activityError } = useActivity90d();
   const { data: priceData, isLoading: priceLoading, error: priceError } = usePriceDistribution();
@@ -17,18 +19,23 @@ const Dashboard = () => {
   const error = soldError || activityError || priceError;
   const isLoading = soldLoading || activityLoading || priceLoading;
 
-  const totalSoldUnits = soldData?.reduce((sum, v) => sum + v.soldUnits, 0) ?? 0;
   const avgDaysToSell = soldData?.length
     ? Math.round(soldData.reduce((sum, v) => sum + v.avgDaysToSell, 0) / soldData.length)
     : 0;
   const totalActive = activityData?.reduce((sum, v) => sum + v.active, 0) ?? 0;
-  const totalSold90d = activityData?.reduce((sum, v) => sum + v.soldLast90d, 0) ?? 0;
+  const avgSellThrough = activityData?.length
+    ? activityData.reduce((sum, v) => {
+        const total = v.active + v.soldLast90d;
+        return sum + (total > 0 ? (v.soldLast90d / total) * 100 : 0);
+      }, 0) / activityData.length
+    : 0;
+  const modelsTracked = activityData?.length ?? 0;
 
   const stats = [
-    { label: t('dashboard.totalSoldUnits'), value: totalSoldUnits.toLocaleString(), icon: Car, color: 'text-primary' },
-    { label: t('dashboard.avgDaysToSell'), value: `${avgDaysToSell} ${t('dashboard.days')}`, icon: TrendingUp, color: 'text-green-500' },
     { label: t('dashboard.activeListings'), value: totalActive.toLocaleString(), icon: Activity, color: 'text-blue-500' },
-    { label: t('dashboard.sold90d'), value: totalSold90d.toLocaleString(), icon: DollarSign, color: 'text-yellow-500' },
+    { label: t('dashboard.avgDaysToSell'), value: `${avgDaysToSell} ${t('dashboard.days')}`, icon: TrendingUp, color: 'text-green-500' },
+    { label: t('dashboard.avgSellThrough'), value: `${avgSellThrough.toFixed(1)}%`, icon: DollarSign, color: 'text-yellow-500' },
+    { label: t('dashboard.modelsTracked'), value: modelsTracked.toLocaleString(), icon: Car, color: 'text-primary' },
   ];
 
   if (error) {
@@ -52,7 +59,7 @@ const Dashboard = () => {
             <h1 className="text-2xl sm:text-3xl font-bold text-foreground">{t('dashboard.title')}</h1>
             <p className="text-muted-foreground mt-1 text-sm sm:text-base">{t('dashboard.subtitle')}</p>
           </div>
-          <CarSearch />
+          <CarPicker onSelect={(make, model, generation) => navigate(`/analytics/${encodeURIComponent(make)}/${encodeURIComponent(model)}/${encodeURIComponent(generation)}`)} />
         </div>
 
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">

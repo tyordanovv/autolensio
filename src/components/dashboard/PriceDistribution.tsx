@@ -67,30 +67,30 @@ const PriceDistribution = ({ data, isLoading }: PriceDistributionProps) => {
               </div>
 
               <div className="space-y-3">
-                {/* P25 */}
+                {/* Entry price */}
                 <div className="space-y-1">
                   <div className="flex items-center justify-between text-sm">
-                    <span className="text-muted-foreground">P25</span>
+                    <span className="text-muted-foreground">{t('priceDistribution.priceLow')}</span>
                     <span className="font-medium text-foreground">{formatPrice(item.p25)}</span>
                   </div>
                   <div className="h-2 bg-secondary rounded-full overflow-hidden">
                     <div className="h-full bg-blue-500/60 rounded-full transition-all duration-500" style={{ width: `${p25Width}%` }} />
                   </div>
                 </div>
-                {/* Median */}
+                {/* Market price */}
                 <div className="space-y-1">
                   <div className="flex items-center justify-between text-sm">
-                    <span className="text-muted-foreground">Median</span>
+                    <span className="text-muted-foreground">{t('priceDistribution.priceMarket')}</span>
                     <span className="font-semibold text-primary">{formatPrice(item.median)}</span>
                   </div>
                   <div className="h-3 bg-secondary rounded-full overflow-hidden">
                     <div className="h-full bg-gradient-to-r from-primary to-primary/60 rounded-full transition-all duration-500" style={{ width: `${medianWidth}%` }} />
                   </div>
                 </div>
-                {/* P75 */}
+                {/* Premium price */}
                 <div className="space-y-1">
                   <div className="flex items-center justify-between text-sm">
-                    <span className="text-muted-foreground">P75</span>
+                    <span className="text-muted-foreground">{t('priceDistribution.priceHigh')}</span>
                     <span className="font-medium text-foreground">{formatPrice(item.p75)}</span>
                   </div>
                   <div className="h-2 bg-secondary rounded-full overflow-hidden">
