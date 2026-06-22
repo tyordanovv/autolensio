@@ -10,14 +10,12 @@ spring:
     out-of-order: false
     schemas: public
 
-  # JPA Configuration - TEMPORARILY CHANGE FOR NOW
   jpa:
     hibernate:
-      ddl-auto: validate # validate
-    show-sql: true
+      ddl-auto: validate
+    show-sql: false
     properties:
       hibernate:
-        format_sql: true
         jdbc:
           batch_size: 20
 
@@ -34,14 +32,25 @@ spring:
       leak-detection-threshold: 60000
       pool-name: CarLiquidityPool
 
-# ADD THIS FOR DEBUGGING:
 logging:
   level:
-    org.springframework.jdbc: DEBUG
-    org.hibernate.SQL: OFF
-    org.hibernate.type.descriptor.sql.BasicBinder: OFF
-    org.flywaydb: DEBUG
-    org.springframework.boot.autoconfigure.flyway: DEBUG
+    org.flywaydb: INFO
+    org.springframework.boot.autoconfigure.flyway: INFO
+    # Auth & rate limiting — INFO shows attempts/outcomes, DEBUG adds validation details
+    com.autolendio.autolendio_analytics.infrastructure.security: INFO
+    com.autolendio.autolendio_analytics.adapter.in.web.controller.AuthController: INFO
+    com.autolendio.autolendio_analytics.infrastructure.exception.GlobalExceptionHandler: INFO
+
+app:
+  rate-limit:
+    ip:
+      # Max requests per minute for unauthenticated callers (login, register) — per source IP
+      capacity: 20
+      refill-per-minute: 20
+    user:
+      # Max requests per minute for authenticated users — per user email
+      capacity: 100
+      refill-per-minute: 100
 
 # Admin stuff:
 security:

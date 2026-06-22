@@ -24,6 +24,7 @@ public class GlobalExceptionHandler {
         ex.getBindingResult().getFieldErrors().forEach(error ->
                 errors.put(error.getField(), error.getDefaultMessage())
         );
+        log.debug("Validation failed: path={}, fields={}", ex.getBindingResult().getObjectName(), errors.keySet());
 
         return ResponseEntity.status(HttpStatus.BAD_REQUEST)
                 .body(ErrorResponse.withDetails(
@@ -40,6 +41,7 @@ public class GlobalExceptionHandler {
             String path = violation.getPropertyPath().toString();
             errors.put(path.substring(path.lastIndexOf('.') + 1), violation.getMessage());
         });
+        log.debug("Constraint violation: fields={}", errors.keySet());
 
         return ResponseEntity.status(HttpStatus.BAD_REQUEST)
                 .body(ErrorResponse.withDetails(
@@ -53,6 +55,7 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ErrorResponse> handleTypeMismatch(MethodArgumentTypeMismatchException ex) {
         assert ex.getRequiredType() != null;
         String requiredType = ex.getRequiredType() != null ? ex.getRequiredType().toString() : "Unknown";
+        log.debug("Type mismatch: parameter={}, expectedType={}", ex.getName(), requiredType);
 
         String message = String.format("Parameter '%s' must be of type %s",
                 ex.getName(), requiredType);
@@ -68,6 +71,7 @@ public class GlobalExceptionHandler {
         String supportedMethods = ex.getSupportedHttpMethods() != null
                 ? ex.getSupportedHttpMethods().toString()
                 : "N/A";
+        log.warn("Method not supported: method={}, supported={}", ex.getMethod(), supportedMethods);
 
         String message = String.format(
                 "Method '%s' is not supported for this endpoint. Supported methods: %s",
@@ -88,13 +92,14 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(IllegalArgumentException.class)
     public ResponseEntity<ErrorResponse> handleIllegalArgument(IllegalArgumentException ex) {
+        log.debug("Illegal argument: message={}", ex.getMessage());
         return ResponseEntity.status(HttpStatus.BAD_REQUEST)
                 .body(ErrorResponse.of("VALIDATION_ERROR", ex.getMessage()));
     }
 
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ErrorResponse> handleGenericException(Exception ex) {
-        log.error("Unhandled exception", ex);
+        log.error("Unhandled exception: type={}, message={}", ex.getClass().getSimpleName(), ex.getMessage(), ex);
 
         return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
                 .body(ErrorResponse.of("INTERNAL_ERROR", "An unexpected error occurred"));

@@ -45,6 +45,9 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         }
 
         String token = authHeader.substring(7);
+        String ip = resolveClientIp(request);
+        String method = request.getMethod();
+        String path = request.getRequestURI();
 
         try {
             Claims claims = jwtTokenProvider.validateAndGetClaims(token);
@@ -65,19 +68,34 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
             SecurityContextHolder.getContext().setAuthentication(authentication);
 
-            log.debug("Authenticated user: {} with plan: {}",
-                    userDetails.getEmail(), userDetails.getPlanType());
+            log.debug("JWT authenticated: email={}, plan={}, ip={}, method={}, path={}",
+                    userDetails.getEmail(), userDetails.getPlanType(), ip, method, path);
 
             filterChain.doFilter(request, response);
 
         } catch (JwtAuthenticationException ex) {
-            log.warn("JWT authentication failed: {}", ex.getMessage());
+            switch (ex.getMessage()) {
+                case "JWT_EXPIRED" -> log.warn(
+                        "JWT expired: ip={}, method={}, path={}", ip, method, path);
+                case "JWT_INVALID" -> log.warn(
+                        "JWT invalid: ip={}, method={}, path={}", ip, method, path);
+                default -> log.warn(
+                        "JWT error: reason={}, ip={}, method={}, path={}", ex.getMessage(), ip, method, path);
+            }
             handleAuthenticationError(response, ex);
         } catch (Exception ex) {
-            log.error("Authentication error", ex);
+            log.error("Unexpected JWT processing error: ip={}, method={}, path={}", ip, method, path, ex);
             handleAuthenticationError(response,
                     new JwtAuthenticationException("JWT_ERROR", ex));
         }
+    }
+
+    private String resolveClientIp(HttpServletRequest request) {
+        String forwarded = request.getHeader("X-Forwarded-For");
+        if (forwarded != null && !forwarded.isBlank()) {
+            return forwarded.split(",")[0].trim();
+        }
+        return request.getRemoteAddr();
     }
 
     private void handleAuthenticationError(
