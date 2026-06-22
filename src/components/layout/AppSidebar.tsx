@@ -27,12 +27,12 @@ export function AppSidebar() {
   const menuItems = [
     { title: t('nav.overview'), url: '/', icon: LayoutDashboard },
     { title: t('nav.advancedAnalytics'), url: '/analytics', icon: BarChart3 },
+    { title: t('nav.savedConfigs'), url: '/saved-configs', icon: Bookmark },
     { title: t('nav.profile'), url: '/profile', icon: UserCircle },
   ];
 
   const comingSoonItems = [
     { title: t('nav.automaticAnalytics'), url: '/automatic-analytics', icon: Zap },
-    { title: t('nav.savedConfigs'), icon: Bookmark },
     { title: t('nav.myListings'), icon: ClipboardList },
   ];
 

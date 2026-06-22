@@ -59,6 +59,8 @@ export interface UserProfile {
   planType: string;
   modelLimitPerMonth: number;
   queryLimitPerMonth: number;
+  modelsUsedThisMonth?: number;
+  queriesUsedThisMonth?: number;
 }
 
 export const fetchUserProfile = async (): Promise<UserProfile> => {
@@ -80,6 +82,62 @@ export interface CarDetailFilters {
   maxKm?: number;
   fuel?: string;
 }
+
+export interface AnalyticsConfiguration {
+  id: string;
+  configurationName: string;
+  make: string;
+  model: string;
+  generation: string;
+  minPs?: number;
+  maxPs?: number;
+  minYear?: number;
+  maxYear?: number;
+  minKm?: number;
+  maxKm?: number;
+  fuel?: string;
+  createdAt: string;
+}
+
+export interface CreateAnalyticsConfigurationRequest {
+  configurationName: string;
+  make: string;
+  model: string;
+  generation: string;
+  minPs?: number;
+  maxPs?: number;
+  minYear?: number;
+  maxYear?: number;
+  minKm?: number;
+  maxKm?: number;
+  fuel?: string;
+}
+
+export const fetchAnalyticsConfigurations = async (): Promise<AnalyticsConfiguration[]> => {
+  const response = await authFetch(`${API_ROOT}/analytics-configurations`, {
+    headers: { ...getAuthHeaders(), 'ngrok-skip-browser-warning': 'true' },
+  });
+  if (!response.ok) throw new Error('Failed to fetch configurations');
+  return response.json();
+};
+
+export const createAnalyticsConfiguration = async (data: CreateAnalyticsConfigurationRequest): Promise<AnalyticsConfiguration> => {
+  const response = await authFetch(`${API_ROOT}/analytics-configurations`, {
+    method: 'POST',
+    headers: getAuthHeaders(),
+    body: JSON.stringify(data),
+  });
+  if (!response.ok) throw new Error('Failed to save configuration');
+  return response.json();
+};
+
+export const deleteAnalyticsConfiguration = async (id: string): Promise<void> => {
+  const response = await authFetch(`${API_ROOT}/analytics-configurations/${id}`, {
+    method: 'DELETE',
+    headers: { ...getAuthHeaders(), 'ngrok-skip-browser-warning': 'true' },
+  });
+  if (!response.ok) throw new Error('Failed to delete configuration');
+};
 
 export const fetchCarDetail = async (make: string, model: string, generation: string, filters?: CarDetailFilters): Promise<CarDetailResponse> => {
   const params = new URLSearchParams();

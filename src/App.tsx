@@ -11,6 +11,7 @@ import AnalyticsDetail from "./pages/AnalyticsDetail";
 import Login from "./pages/Login";
 import Details from "./pages/Details";
 import Profile from "./pages/Profile";
+import SavedConfigs from "./pages/SavedConfigs";
 import NotFound from "./pages/NotFound";
 
 const queryClient = new QueryClient();
@@ -61,6 +62,14 @@ const App = () => (
               element={
                 <ProtectedRoute>
                   <Profile />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/saved-configs"
+              element={
+                <ProtectedRoute>
+                  <SavedConfigs />
                 </ProtectedRoute>
               }
             />

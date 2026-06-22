@@ -1,15 +1,16 @@
 import { useState, useCallback } from 'react';
-import { useParams, Link, useNavigate } from 'react-router-dom';
+import { useParams, Link, useNavigate, useLocation } from 'react-router-dom';
 import DashboardLayout from '@/components/layout/DashboardLayout';
 import CarPicker from '@/components/dashboard/CarPicker';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { useCarDetail } from '@/hooks/useDashboard';
+import { useCarDetail, useCreateAnalyticsConfiguration } from '@/hooks/useDashboard';
 import { CarDetailFilters } from '@/services/dashboardApi';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { ArrowLeft, Fuel, Gauge, TrendingUp, Calendar, SlidersHorizontal, X, RefreshCw, HelpCircle } from 'lucide-react';
+import { ArrowLeft, Fuel, Gauge, TrendingUp, Calendar, SlidersHorizontal, X, RefreshCw, HelpCircle, Bookmark } from 'lucide-react';
+import { toast } from 'sonner';
 import { useTranslation } from 'react-i18next';
 import { Tooltip as UITooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import {
@@ -40,10 +41,16 @@ const extractLeadingNumber = (s: string): number => {
 const AnalyticsDetail = () => {
   const { t } = useTranslation();
   const navigate = useNavigate();
+  const location = useLocation();
   const { make = '', model = '', generation = '' } = useParams();
-  const [filters, setFilters] = useState<CarDetailFilters>({});
-  const [draft, setDraft] = useState<CarDetailFilters>({});
+
+  const stateFilters = (location.state as { filters?: CarDetailFilters } | null)?.filters ?? {};
+  const [filters, setFilters] = useState<CarDetailFilters>(stateFilters);
+  const [draft, setDraft] = useState<CarDetailFilters>(stateFilters);
   const [switchOpen, setSwitchOpen] = useState(false);
+  const [saveOpen, setSaveOpen] = useState(false);
+  const [configName, setConfigName] = useState('');
+  const createConfig = useCreateAnalyticsConfiguration();
 
   const { data, isLoading, error } = useCarDetail(make, model, generation, filters);
 
@@ -57,6 +64,24 @@ const AnalyticsDetail = () => {
     setDraft({});
     setFilters({});
   }, []);
+
+  const handleSaveConfig = async () => {
+    if (!configName.trim()) return;
+    try {
+      await createConfig.mutateAsync({
+        configurationName: configName.trim(),
+        make: decodeURIComponent(make),
+        model: decodeURIComponent(model),
+        generation: decodeURIComponent(generation),
+        ...filters,
+      });
+      toast.success(t('savedConfigs.savedSuccess'));
+      setSaveOpen(false);
+      setConfigName('');
+    } catch {
+      toast.error(t('savedConfigs.failedToSave'));
+    }
+  };
 
   const hasActiveFilters = Object.values(filters).some(v => v != null && v !== '');
 
@@ -120,7 +145,47 @@ const AnalyticsDetail = () => {
               <RefreshCw className="w-4 h-4 mr-2" />
               {t('carPicker.switchCar')}
             </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setSaveOpen(true)}
+              className="h-9 px-4 bg-background/50 border-border/60 hover:bg-accent/10"
+            >
+              <Bookmark className="w-4 h-4 mr-2" />
+              {t('savedConfigs.saveConfig')}
+            </Button>
           </div>
+          <Dialog open={saveOpen} onOpenChange={setSaveOpen}>
+            <DialogContent className="max-w-sm">
+              <DialogHeader>
+                <DialogTitle>{t('savedConfigs.saveConfigTitle')}</DialogTitle>
+              </DialogHeader>
+              <div className="pt-2 space-y-3">
+                <div className="space-y-1.5">
+                  <label className="text-sm font-medium">{t('savedConfigs.configName')}</label>
+                  <Input
+                    placeholder={t('savedConfigs.configNamePlaceholder')}
+                    value={configName}
+                    onChange={e => setConfigName(e.target.value)}
+                    onKeyDown={e => e.key === 'Enter' && handleSaveConfig()}
+                    autoFocus
+                  />
+                </div>
+                <div className="flex justify-end gap-2 pt-1">
+                  <Button variant="outline" size="sm" onClick={() => setSaveOpen(false)}>
+                    {t('savedConfigs.cancel')}
+                  </Button>
+                  <Button
+                    size="sm"
+                    onClick={handleSaveConfig}
+                    disabled={!configName.trim() || createConfig.isPending}
+                  >
+                    {createConfig.isPending ? t('savedConfigs.saving') : t('savedConfigs.save')}
+                  </Button>
+                </div>
+              </div>
+            </DialogContent>
+          </Dialog>
           <Dialog open={switchOpen} onOpenChange={setSwitchOpen}>
             <DialogContent className="max-w-3xl">
               <DialogHeader>

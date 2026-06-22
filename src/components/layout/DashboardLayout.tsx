@@ -1,5 +1,6 @@
 import { SidebarProvider, SidebarTrigger } from '@/components/ui/sidebar';
 import { AppSidebar } from './AppSidebar';
+import { DashboardFooter } from './DashboardFooter';
 import { useTranslation } from 'react-i18next';
 
 interface DashboardLayoutProps {
@@ -24,6 +25,8 @@ const DashboardLayout = ({ children }: DashboardLayoutProps) => {
           <main className="flex-1 p-3 sm:p-6">
             {children}
           </main>
+
+          <DashboardFooter />
         </div>
       </div>
     </SidebarProvider>
