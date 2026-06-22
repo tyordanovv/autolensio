@@ -11,5 +11,4 @@ public interface AnalyticsConfigurationRepository
         extends JpaRepository<AnalyticsConfigurationEntity, Long> {
 
     List<AnalyticsConfigurationEntity> findByUserIdOrderByCreatedAtDesc(String userId);
-    boolean existsByUserIdAndConfigurationName(String userId, String configurationName);
 }

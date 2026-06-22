@@ -2,6 +2,7 @@ package com.autolendio.autolendio_analytics.application.service;
 
 import com.autolendio.autolendio_analytics.application.dto.model.configuration.SaveConfigurationCommand;
 import com.autolendio.autolendio_analytics.domain.model.AnalyticsConfiguration;
+import com.autolendio.autolendio_analytics.domain.port.in.AnalyticsConfigurationUseCase;
 import com.autolendio.autolendio_analytics.domain.port.out.AnalyticsConfigurationCommandPort;
 import com.autolendio.autolendio_analytics.domain.port.out.AnalyticsConfigurationQueryPort;
 import com.autolendio.autolendio_analytics.infrastructure.exception.DuplicateNameException;
@@ -12,14 +13,13 @@ import org.springframework.stereotype.Service;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.transaction.annotation.Transactional;
-import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 
 @Service
 @RequiredArgsConstructor
 @Slf4j
-public class AnalyticsConfigurationService {
+public class AnalyticsConfigurationService implements AnalyticsConfigurationUseCase {
 
     private final AnalyticsConfigurationQueryPort queryPort;
     private final AnalyticsConfigurationCommandPort commandPort;

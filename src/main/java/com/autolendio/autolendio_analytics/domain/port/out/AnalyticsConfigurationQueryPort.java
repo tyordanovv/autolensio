@@ -8,5 +8,4 @@ import java.util.Optional;
 public interface AnalyticsConfigurationQueryPort {
     Optional<AnalyticsConfiguration> findById(Long id);
     List<AnalyticsConfiguration> findByUserId(String userId);
-    boolean existsByUserIdAndConfigurationName(String userId, String configurationName);
 }

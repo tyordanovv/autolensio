@@ -20,7 +20,7 @@ public class AnalyticsConfigurationCommandAdapter implements AnalyticsConfigurat
         log.debug("Saving analytics configuration: {}", configuration.getConfigurationName());
         AnalyticsConfigurationEntity entity = toEntity(configuration);
         AnalyticsConfigurationEntity saved = repository.save(entity);
-        return toDomain(saved);
+        return AnalyticsConfigurationEntityMapper.toDomain(saved);
     }
 
     @Override
@@ -46,26 +46,6 @@ public class AnalyticsConfigurationCommandAdapter implements AnalyticsConfigurat
                 .fuel(domain.getFuel())
                 .createdAt(domain.getCreatedAt())
                 .updatedAt(domain.getUpdatedAt())
-                .build();
-    }
-
-    private AnalyticsConfiguration toDomain(AnalyticsConfigurationEntity entity) {
-        return AnalyticsConfiguration.builder()
-                .id(entity.getId())
-                .userId(entity.getUserId())
-                .configurationName(entity.getConfigurationName())
-                .make(entity.getMake())
-                .model(entity.getModel())
-                .generation(entity.getGeneration())
-                .minPs(entity.getMinPs())
-                .maxPs(entity.getMaxPs())
-                .minYear(entity.getMinYear())
-                .maxYear(entity.getMaxYear())
-                .minKm(entity.getMinKm())
-                .maxKm(entity.getMaxKm())
-                .fuel(entity.getFuel())
-                .createdAt(entity.getCreatedAt())
-                .updatedAt(entity.getUpdatedAt())
                 .build();
     }
 }

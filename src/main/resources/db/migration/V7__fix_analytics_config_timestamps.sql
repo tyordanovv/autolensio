@@ -1,0 +1,3 @@
+ALTER TABLE analytics_configurations
+    ALTER COLUMN created_at TYPE TIMESTAMP WITH TIME ZONE,
+    ALTER COLUMN updated_at TYPE TIMESTAMP WITH TIME ZONE;

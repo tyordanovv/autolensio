@@ -7,7 +7,7 @@ import com.autolendio.autolendio_analytics.adapter.in.web.security.CustomUserDet
 import com.autolendio.autolendio_analytics.application.dto.model.ModelAnalyticsQuery;
 import com.autolendio.autolendio_analytics.application.dto.model.configuration.SaveConfigurationCommand;
 import com.autolendio.autolendio_analytics.application.mapper.AnalyticsConfigurationMapper;
-import com.autolendio.autolendio_analytics.application.service.AnalyticsConfigurationService;
+import com.autolendio.autolendio_analytics.domain.port.in.AnalyticsConfigurationUseCase;
 import com.autolendio.autolendio_analytics.application.service.ModelAnalyticsQueryService;
 import com.autolendio.autolendio_analytics.domain.model.AnalyticsConfiguration;
 import com.autolendio.autolendio_analytics.domain.model.UserSubscriptionPlan;
@@ -27,7 +27,7 @@ import java.util.List;
 @Slf4j
 public class AnalyticsConfigurationController {
 
-    private final AnalyticsConfigurationService configurationService;
+    private final AnalyticsConfigurationUseCase configurationService;
     private final ModelAnalyticsQueryService analyticsQueryService;
 
     @PostMapping
