@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { fetchSoldPerformance, fetchActivity90d, fetchPriceDistribution, fetchCarGenerations, fetchCarDetail, CarDetailFilters } from '@/services/dashboardApi';
+import { fetchSoldPerformance, fetchActivity90d, fetchPriceDistribution, fetchCarGenerations, fetchCarDetail, fetchUserProfile, CarDetailFilters } from '@/services/dashboardApi';
 
 export const useSoldPerformance = () => {
   return useQuery({
@@ -31,6 +31,14 @@ export const useCarGenerations = () => {
     queryFn: fetchCarGenerations,
     staleTime: 24 * 60 * 60 * 1000, // 24h - data rarely changes
     gcTime: 24 * 60 * 60 * 1000,
+  });
+};
+
+export const useUserProfile = () => {
+  return useQuery({
+    queryKey: ['userProfile'],
+    queryFn: fetchUserProfile,
+    staleTime: 5 * 60 * 1000,
   });
 };
 

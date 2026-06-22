@@ -1,0 +1,51 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## Commands
+
+```bash
+npm run dev          # start dev server
+npm run build        # production build
+npm run lint         # ESLint
+npm run test         # run tests once (vitest)
+npm run test:watch   # vitest in watch mode
+npx vitest run src/path/to/file.test.ts  # run a single test file
+```
+
+## Architecture
+
+**Stack:** React 18, Vite, TypeScript, Tailwind CSS, shadcn/ui (Radix), TanStack Query v5, React Router v6, i18next.
+
+**Path alias:** `@/` maps to `src/`.
+
+### Auth flow
+
+`AuthContext` (`src/contexts/AuthContext.tsx`) is the single source of truth for auth state. JWT is stored in `localStorage` under key `car_analytics_token`. All authenticated API calls must go through `authFetch` (exported from `AuthContext`) — it clones the response and auto-triggers logout + toast when the server returns `JWT_EXPIRED`. Never use raw `fetch` for authenticated requests.
+
+`ProtectedRoute` wraps all non-login routes and redirects to `/login` with `{ from: location }` in state; after login the user is sent back to the original URL.
+
+### API layer
+
+- **Base URL:** controlled by `VITE_API_BASE_URL` (`.env` holds the production value; `.env.local` is gitignored and used for local overrides — defaults to `http://localhost:8081/api`). The resolved value is exported as `API_ROOT` from `src/lib/config.ts`.
+- All requests include the header `'ngrok-skip-browser-warning': 'true'` (required for the backend tunnel).
+- Fetchers live in `src/services/dashboardApi.ts` and are consumed via TanStack Query hooks in `src/hooks/useDashboard.ts`. Add new endpoints there following the same pattern.
+- `staleTime` is 5 min for dashboard data, 24 h for car generations (rarely changes).
+
+### Pages & layout
+
+Authenticated pages are wrapped in `DashboardLayout` which renders `AppSidebar`. The sidebar handles navigation, language toggle, and logout.
+
+Page routes:
+- `/` → Dashboard (KPI cards + sold performance table)
+- `/analytics` → Analytics (CarSearch picker → navigates to AnalyticsDetail)
+- `/analytics/:make/:model/:generation` → AnalyticsDetail (filtered charts for one generation)
+- `/details/:id` → Details
+
+### i18n
+
+Two locales: `bg` (default) and `en`, defined in `src/i18n/bg.ts` and `src/i18n/en.ts`. The active language is persisted in `localStorage` under `'app-language'`. When adding UI strings, add keys to both files simultaneously.
+
+### UI components
+
+All shadcn/ui primitives are in `src/components/ui/` and should not be edited directly. Custom components go in `src/components/` or `src/components/layout/` / `src/components/dashboard/`.

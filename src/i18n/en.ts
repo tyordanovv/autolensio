@@ -2,6 +2,7 @@ export const en = {
   nav: {
     overview: 'Overview',
     advancedAnalytics: 'Advanced Analytics',
+    automaticAnalytics: 'Automatic Analytics',
     navigation: 'Navigation',
     logout: 'Logout',
     appName: 'Autolensio',
@@ -106,6 +107,20 @@ export const en = {
     title: '404',
     message: 'Oops! Page not found',
     backHome: 'Return to Home',
+  },
+  profile: {
+    title: 'Profile',
+    subtitle: 'Your account information',
+    personalInfo: 'Personal Information',
+    firstName: 'First Name',
+    lastName: 'Last Name',
+    email: 'Email',
+    memberSince: 'Member Since',
+    subscription: 'Subscription',
+    planType: 'Plan',
+    modelLimit: 'Model Analyses / Month',
+    queryLimit: 'Queries / Month',
+    failedToLoad: 'Failed to load profile',
   },
   common: {
     present: 'present',

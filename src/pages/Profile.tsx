@@ -1,0 +1,130 @@
+import { useTranslation } from 'react-i18next';
+import DashboardLayout from '@/components/layout/DashboardLayout';
+import { useUserProfile } from '@/hooks/useDashboard';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Badge } from '@/components/ui/badge';
+import { Skeleton } from '@/components/ui/skeleton';
+import { User, CreditCard } from 'lucide-react';
+
+const PLAN_BADGE_VARIANT: Record<string, 'default' | 'secondary' | 'outline'> = {
+  PRO: 'default',
+  ENTERPRISE: 'default',
+  FREE: 'secondary',
+};
+
+function formatDate(iso: string, language: string): string {
+  return new Date(iso).toLocaleDateString(language === 'bg' ? 'bg-BG' : 'en-US', {
+    year: 'numeric',
+    month: 'long',
+    day: 'numeric',
+  });
+}
+
+const ProfileSkeleton = () => (
+  <div className="grid gap-6 md:grid-cols-2">
+    {[0, 1].map((i) => (
+      <Card key={i}>
+        <CardHeader><Skeleton className="h-5 w-40" /></CardHeader>
+        <CardContent className="space-y-4">
+          {[0, 1, 2, 3].map((j) => (
+            <div key={j} className="space-y-1">
+              <Skeleton className="h-3 w-24" />
+              <Skeleton className="h-5 w-48" />
+            </div>
+          ))}
+        </CardContent>
+      </Card>
+    ))}
+  </div>
+);
+
+const Profile = () => {
+  const { t, i18n } = useTranslation();
+  const { data: profile, isLoading, error } = useUserProfile();
+
+  if (error) {
+    return (
+      <DashboardLayout>
+        <div className="flex items-center justify-center h-[50vh]">
+          <div className="text-center">
+            <p className="text-destructive text-lg">{t('profile.failedToLoad')}</p>
+            <p className="text-muted-foreground mt-2">{(error as Error).message}</p>
+          </div>
+        </div>
+      </DashboardLayout>
+    );
+  }
+
+  return (
+    <DashboardLayout>
+      <div className="space-y-6 max-w-4xl mx-auto">
+        <div className="flex flex-col gap-1 animate-fade-in">
+          <h1 className="text-2xl font-bold tracking-tight">{t('profile.title')}</h1>
+          <p className="text-muted-foreground">{t('profile.subtitle')}</p>
+        </div>
+
+        {isLoading ? (
+          <ProfileSkeleton />
+        ) : profile ? (
+          <div className="grid gap-6 md:grid-cols-2">
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2 text-base">
+                  <User className="h-4 w-4 text-muted-foreground" />
+                  {t('profile.personalInfo')}
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                <Field label={t('profile.firstName')} value={profile.firstName} />
+                <Field label={t('profile.lastName')} value={profile.lastName} />
+                <Field label={t('profile.email')} value={profile.email} />
+                <Field
+                  label={t('profile.memberSince')}
+                  value={formatDate(profile.createdAt, i18n.language)}
+                />
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2 text-base">
+                  <CreditCard className="h-4 w-4 text-muted-foreground" />
+                  {t('profile.subscription')}
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                <div className="space-y-1">
+                  <p className="text-xs text-muted-foreground uppercase tracking-wide">
+                    {t('profile.planType')}
+                  </p>
+                  <Badge variant={PLAN_BADGE_VARIANT[profile.planType] ?? 'outline'}>
+                    {profile.planType}
+                  </Badge>
+                </div>
+                <Field
+                  label={t('profile.modelLimit')}
+                  value={profile.modelLimitPerMonth.toLocaleString()}
+                />
+                <Field
+                  label={t('profile.queryLimit')}
+                  value={profile.queryLimitPerMonth.toLocaleString()}
+                />
+              </CardContent>
+            </Card>
+          </div>
+        ) : null}
+      </div>
+    </DashboardLayout>
+  );
+};
+
+function Field({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="space-y-1">
+      <p className="text-xs text-muted-foreground uppercase tracking-wide">{label}</p>
+      <p className="text-sm font-medium">{value}</p>
+    </div>
+  );
+}
+
+export default Profile;

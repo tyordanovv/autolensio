@@ -1,7 +1,8 @@
 export const bg = {
   nav: {
     overview: 'Преглед',
-    advancedAnalytics: 'Разширен анализ',
+    advancedAnalytics: 'Търсене на модел',
+    automaticAnalytics: 'Автоматичен анализ',
     navigation: 'Навигация',
     logout: 'Изход',
     appName: 'Autolensio',
@@ -54,7 +55,7 @@ export const bg = {
     noResults: 'Няма намерени резултати',
   },
   analytics: {
-    title: 'Разширен анализ',
+    title: 'Търсене на модел',
     subtitle: 'Потърсете превозно средство за подробен анализ',
     searchTitle: 'Търсене на превозно средство',
     searchDescription: 'Използвайте лентата за търсене, за да намерите конкретна марка, модел и поколение за подробен анализ на цени, скорост и тенденции.',
@@ -106,6 +107,20 @@ export const bg = {
     title: '404',
     message: 'Страницата не е намерена',
     backHome: 'Към началната страница',
+  },
+  profile: {
+    title: 'Профил',
+    subtitle: 'Информация за акаунта ви',
+    personalInfo: 'Лична информация',
+    firstName: 'Първо Име',
+    lastName: 'Фамилия',
+    email: 'Имейл',
+    memberSince: 'Член от',
+    subscription: 'Абонамент',
+    planType: 'План',
+    modelLimit: 'Анализи на модели / Месец',
+    queryLimit: 'Заявки / Месец',
+    failedToLoad: 'Грешка при зареждане на профила',
   },
   common: {
     present: 'настояще',

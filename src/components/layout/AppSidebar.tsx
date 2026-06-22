@@ -1,4 +1,4 @@
-import { LayoutDashboard, BarChart3, LogOut, Globe, Bookmark, UserCircle, ClipboardList } from 'lucide-react';
+import { LayoutDashboard, BarChart3, LogOut, Globe, Bookmark, UserCircle, ClipboardList, Zap } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { NavLink } from '@/components/NavLink';
 import { useAuth } from '@/contexts/AuthContext';
@@ -27,12 +27,13 @@ export function AppSidebar() {
   const menuItems = [
     { title: t('nav.overview'), url: '/', icon: LayoutDashboard },
     { title: t('nav.advancedAnalytics'), url: '/analytics', icon: BarChart3 },
+    { title: t('nav.profile'), url: '/profile', icon: UserCircle },
   ];
 
   const comingSoonItems = [
+    { title: t('nav.automaticAnalytics'), url: '/automatic-analytics', icon: Zap },
     { title: t('nav.savedConfigs'), icon: Bookmark },
     { title: t('nav.myListings'), icon: ClipboardList },
-    { title: t('nav.profile'), icon: UserCircle },
   ];
 
   const handleComingSoon = () => {

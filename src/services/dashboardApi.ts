@@ -1,7 +1,7 @@
 import { SoldPerformanceView, Activity90dView, PriceDistributionView, CarGenerationsResponse, CarDetailResponse } from '@/types/dashboard';
 import { getAuthHeaders, authFetch } from '@/contexts/AuthContext';
+import { API_ROOT } from '@/lib/config';
 
-const API_ROOT = 'https://dashboard.autolensio.com/api';
 const API_BASE = `${API_ROOT}/dashboard`;
 
 export const fetchSoldPerformance = async (): Promise<SoldPerformanceView[]> => {
@@ -46,6 +46,27 @@ export const fetchCarGenerations = async (): Promise<CarGenerationsResponse> => 
   });
   if (!response.ok) {
     throw new Error('Failed to fetch car generations');
+  }
+  return response.json();
+};
+
+export interface UserProfile {
+  userId: string;
+  email: string;
+  firstName: string;
+  lastName: string;
+  createdAt: string;
+  planType: string;
+  modelLimitPerMonth: number;
+  queryLimitPerMonth: number;
+}
+
+export const fetchUserProfile = async (): Promise<UserProfile> => {
+  const response = await authFetch(`${API_ROOT}/users/me`, {
+    headers: { ...getAuthHeaders(), 'ngrok-skip-browser-warning': 'true' },
+  });
+  if (!response.ok) {
+    throw new Error('Failed to fetch user profile');
   }
   return response.json();
 };
