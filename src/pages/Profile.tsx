@@ -1,10 +1,17 @@
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import DashboardLayout from '@/components/layout/DashboardLayout';
 import { useUserProfile } from '@/hooks/useDashboard';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
-import { User, CreditCard } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { User, CreditCard, Lock } from 'lucide-react';
+import { toast } from 'sonner';
+import { authFetch, getAuthHeaders } from '@/contexts/AuthContext';
+import { API_ROOT } from '@/lib/config';
 
 const PLAN_BADGE_VARIANT: Record<string, 'default' | 'secondary' | 'outline'> = {
   PRO: 'default',
@@ -38,6 +45,102 @@ const ProfileSkeleton = () => (
   </div>
 );
 
+const ChangePasswordCard = () => {
+  const { t } = useTranslation();
+  const [currentPassword, setCurrentPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (newPassword !== confirmPassword) {
+      toast.error(t('profile.passwordMismatch'));
+      return;
+    }
+    setIsSubmitting(true);
+    try {
+      const response = await authFetch(`${API_ROOT}/auth/change-password`, {
+        method: 'POST',
+        headers: getAuthHeaders(),
+        body: JSON.stringify({ currentPassword, newPassword }),
+      });
+      if (!response.ok) {
+        let message = t('profile.passwordChangeFailed');
+        try {
+          const data = await response.json();
+          message = data.message || data.error || message;
+        } catch {}
+        toast.error(message);
+        return;
+      }
+      toast.success(t('profile.passwordChangedSuccess'));
+      setCurrentPassword('');
+      setNewPassword('');
+      setConfirmPassword('');
+    } catch (err) {
+      if ((err as Error).message !== 'Session expired') {
+        toast.error(t('profile.passwordChangeFailed'));
+      }
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2 text-base">
+          <Lock className="h-4 w-4 text-muted-foreground" />
+          {t('profile.changePassword')}
+        </CardTitle>
+      </CardHeader>
+      <CardContent>
+        <form onSubmit={handleSubmit} className="space-y-4">
+          <div className="space-y-1.5">
+            <Label htmlFor="currentPassword">{t('profile.currentPassword')}</Label>
+            <Input
+              id="currentPassword"
+              type="password"
+              value={currentPassword}
+              onChange={(e) => setCurrentPassword(e.target.value)}
+              required
+              autoComplete="current-password"
+            />
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="newPassword">{t('profile.newPassword')}</Label>
+            <Input
+              id="newPassword"
+              type="password"
+              value={newPassword}
+              onChange={(e) => setNewPassword(e.target.value)}
+              required
+              minLength={8}
+              autoComplete="new-password"
+            />
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="confirmPassword">{t('profile.confirmPassword')}</Label>
+            <Input
+              id="confirmPassword"
+              type="password"
+              value={confirmPassword}
+              onChange={(e) => setConfirmPassword(e.target.value)}
+              required
+              minLength={8}
+              autoComplete="new-password"
+            />
+          </div>
+          <Button type="submit" disabled={isSubmitting} className="w-full sm:w-auto">
+            {isSubmitting ? t('profile.updatingPassword') : t('profile.updatePassword')}
+          </Button>
+        </form>
+      </CardContent>
+    </Card>
+  );
+};
+
 const Profile = () => {
   const { t, i18n } = useTranslation();
   const { data: profile, isLoading, error } = useUserProfile();
@@ -66,52 +169,56 @@ const Profile = () => {
         {isLoading ? (
           <ProfileSkeleton />
         ) : profile ? (
-          <div className="grid gap-6 md:grid-cols-2">
-            <Card>
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2 text-base">
-                  <User className="h-4 w-4 text-muted-foreground" />
-                  {t('profile.personalInfo')}
-                </CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                <Field label={t('profile.firstName')} value={profile.firstName} />
-                <Field label={t('profile.lastName')} value={profile.lastName} />
-                <Field label={t('profile.email')} value={profile.email} />
-                <Field
-                  label={t('profile.memberSince')}
-                  value={formatDate(profile.createdAt, i18n.language)}
-                />
-              </CardContent>
-            </Card>
+          <>
+            <div className="grid gap-6 md:grid-cols-2">
+              <Card>
+                <CardHeader>
+                  <CardTitle className="flex items-center gap-2 text-base">
+                    <User className="h-4 w-4 text-muted-foreground" />
+                    {t('profile.personalInfo')}
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                  <Field label={t('profile.firstName')} value={profile.firstName} />
+                  <Field label={t('profile.lastName')} value={profile.lastName} />
+                  <Field label={t('profile.email')} value={profile.email} />
+                  <Field
+                    label={t('profile.memberSince')}
+                    value={formatDate(profile.createdAt, i18n.language)}
+                  />
+                </CardContent>
+              </Card>
 
-            <Card>
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2 text-base">
-                  <CreditCard className="h-4 w-4 text-muted-foreground" />
-                  {t('profile.subscription')}
-                </CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                <div className="space-y-1">
-                  <p className="text-xs text-muted-foreground uppercase tracking-wide">
-                    {t('profile.planType')}
-                  </p>
-                  <Badge variant={PLAN_BADGE_VARIANT[profile.planType] ?? 'outline'}>
-                    {profile.planType}
-                  </Badge>
-                </div>
-                <Field
-                  label={t('profile.modelLimit')}
-                  value={profile.modelLimitPerMonth.toLocaleString()}
-                />
-                <Field
-                  label={t('profile.queryLimit')}
-                  value={profile.queryLimitPerMonth.toLocaleString()}
-                />
-              </CardContent>
-            </Card>
-          </div>
+              <Card>
+                <CardHeader>
+                  <CardTitle className="flex items-center gap-2 text-base">
+                    <CreditCard className="h-4 w-4 text-muted-foreground" />
+                    {t('profile.subscription')}
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                  <div className="space-y-1">
+                    <p className="text-xs text-muted-foreground uppercase tracking-wide">
+                      {t('profile.planType')}
+                    </p>
+                    <Badge variant={PLAN_BADGE_VARIANT[profile.planType] ?? 'outline'}>
+                      {profile.planType}
+                    </Badge>
+                  </div>
+                  <Field
+                    label={t('profile.modelLimit')}
+                    value={profile.modelLimitPerMonth.toLocaleString()}
+                  />
+                  <Field
+                    label={t('profile.queryLimit')}
+                    value={profile.queryLimitPerMonth.toLocaleString()}
+                  />
+                </CardContent>
+              </Card>
+            </div>
+
+            <ChangePasswordCard />
+          </>
         ) : null}
       </div>
     </DashboardLayout>
