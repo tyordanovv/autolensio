@@ -35,6 +35,18 @@ public class User {
         return passwordEncoder.matches(rawPassword, passwordHash.value);
     }
 
+    public User withNewPassword(String newPasswordHash) {
+        return User.builder()
+                .id(this.id)
+                .email(this.email)
+                .firstName(this.firstName)
+                .lastName(this.lastName)
+                .passwordHash(new PasswordHash(newPasswordHash))
+                .createdAt(this.createdAt)
+                .updatedAt(Instant.now())
+                .build();
+    }
+
     // Value objects for type safety
     public record UserId(String value) {
         public static UserId generate() {

@@ -13,7 +13,7 @@ spring:
   # JPA Configuration - TEMPORARILY CHANGE FOR NOW
   jpa:
     hibernate:
-      ddl-auto: none # validate
+      ddl-auto: validate # validate
     show-sql: true
     properties:
       hibernate:
@@ -22,7 +22,7 @@ spring:
           batch_size: 20
 
   datasource:
-    url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5321}/${DB_NAME:car_scraper}
+    url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5439}/${DB_NAME:car_scraper}
     username: ${DB_USERNAME:postgres}
     password: ${DB_PASSWORD:postgres}
     hikari:
@@ -42,3 +42,10 @@ logging:
     org.hibernate.type.descriptor.sql.BasicBinder: OFF
     org.flywaydb: DEBUG
     org.springframework.boot.autoconfigure.flyway: DEBUG
+
+# Admin stuff:
+security:
+  admin-emails:
+    - info@autolensio.com
+    - t.yordanovv@gmail.com
+    - dilqn45@gmail.com

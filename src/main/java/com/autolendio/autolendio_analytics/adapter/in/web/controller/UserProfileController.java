@@ -1,0 +1,36 @@
+package com.autolendio.autolendio_analytics.adapter.in.web.controller;
+
+import com.autolendio.autolendio_analytics.adapter.in.web.dto.response.UserProfileResponse;
+import com.autolendio.autolendio_analytics.adapter.in.web.security.CustomUserDetails;
+import com.autolendio.autolendio_analytics.application.dto.profile.UserProfileView;
+import com.autolendio.autolendio_analytics.domain.port.in.GetUserProfileUseCase;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+@RestController
+@RequestMapping("/api/users")
+@RequiredArgsConstructor
+@Slf4j
+public class UserProfileController {
+
+    private final GetUserProfileUseCase getUserProfileUseCase;
+
+    @GetMapping("/me")
+    public ResponseEntity<UserProfileResponse> getProfile(
+            @AuthenticationPrincipal CustomUserDetails userDetails
+    ) {
+        log.info("Fetching profile for user: {}", userDetails.getUserId());
+
+        UserProfileView view = getUserProfileUseCase.getProfile(
+                userDetails.getUserId(),
+                userDetails.getSubscriptionPlan()
+        );
+
+        return ResponseEntity.ok(UserProfileResponse.from(view));
+    }
+}

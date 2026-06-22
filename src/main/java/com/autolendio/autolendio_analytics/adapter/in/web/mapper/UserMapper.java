@@ -13,6 +13,8 @@ public class UserMapper {
         return User.builder()
                 .id(User.UserId.fromString(entity.getId()))
                 .email(new User.Email(entity.getEmail()))
+                .firstName(entity.getFirstName())
+                .lastName(entity.getLastName())
                 .passwordHash(new User.PasswordHash(entity.getPasswordHash()))
                 .createdAt(entity.getCreatedAt())
                 .updatedAt(entity.getUpdatedAt())

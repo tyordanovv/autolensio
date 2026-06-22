@@ -21,6 +21,12 @@ public class UserPersistenceAdapter
     private final UserMapper mapper;
 
     @Override
+    public Optional<User> findById(String id) {
+        return repository.findById(id)
+                .map(mapper::toDomain);
+    }
+
+    @Override
     public Optional<User> findByEmail(String email) {
         return repository.findByEmail(email)
                 .map(mapper::toDomain);

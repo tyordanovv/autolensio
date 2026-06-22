@@ -4,6 +4,7 @@ import com.autolendio.autolendio_analytics.domain.model.User;
 import com.autolendio.autolendio_analytics.domain.model.UserSubscriptionPlan;
 import com.autolendio.autolendio_analytics.domain.port.out.UserQueryPort;
 import com.autolendio.autolendio_analytics.domain.port.out.UserSubscriptionPlanQueryPort;
+import com.autolendio.autolendio_analytics.infrastructure.security.SecurityProperties;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.jspecify.annotations.NonNull;
@@ -23,6 +24,7 @@ public class CustomUserDetailsService implements UserDetailsService {
 
     private final UserQueryPort userQueryPort;
     private final UserSubscriptionPlanQueryPort planQueryPort;
+    private final SecurityProperties securityProperties;
 
     @Override
     public UserDetails loadUserByUsername(@NonNull String email) throws UsernameNotFoundException {
@@ -49,10 +51,18 @@ public class CustomUserDetailsService implements UserDetailsService {
                 .build();
     }
 
-    private List<SimpleGrantedAuthority> getAuthorities(User user, UserSubscriptionPlan plan) {
-        List<SimpleGrantedAuthority> authorities = new ArrayList<>(List.of(new SimpleGrantedAuthority("ROLE_USER")));
-        // Add plan-based authority
+    private List<SimpleGrantedAuthority> getAuthorities(
+            User user,
+            UserSubscriptionPlan plan
+    ) {
+        List<SimpleGrantedAuthority> authorities = new ArrayList<>();
+
+        authorities.add(new SimpleGrantedAuthority("ROLE_USER"));
         authorities.add(new SimpleGrantedAuthority("PLAN_" + plan.getPlanType().name()));
+
+        if (isAdmin(user.getEmail().value())) {
+            authorities.add(new SimpleGrantedAuthority("ROLE_ADMIN"));
+        }
 
         return authorities;
     }
@@ -64,5 +74,13 @@ public class CustomUserDetailsService implements UserDetailsService {
                 .modelLimitPerMonth(UserSubscriptionPlan.PlanType.FREE.getModelLimit())
                 .queryLimitPerMonth(UserSubscriptionPlan.PlanType.FREE.getQueryLimit())
                 .build();
+    }
+
+    private boolean isAdmin(String email) {
+        return securityProperties.adminEmails() != null &&
+                securityProperties.adminEmails()
+                        .stream()
+                        .map(String::toLowerCase)
+                        .anyMatch(admin -> admin.equals(email.toLowerCase()));
     }
 }

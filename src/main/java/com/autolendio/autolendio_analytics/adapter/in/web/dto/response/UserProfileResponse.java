@@ -1,0 +1,34 @@
+package com.autolendio.autolendio_analytics.adapter.in.web.dto.response;
+
+import com.autolendio.autolendio_analytics.application.dto.profile.UserProfileView;
+import com.autolendio.autolendio_analytics.domain.model.UserSubscriptionPlan;
+import com.fasterxml.jackson.annotation.JsonFormat;
+import lombok.Builder;
+
+import java.time.Instant;
+
+@Builder
+public record UserProfileResponse(
+        String userId,
+        String email,
+        String firstName,
+        String lastName,
+        @JsonFormat(pattern = "yyyy-MM-dd'T'HH:mm:ss'Z'", timezone = "UTC")
+        Instant createdAt,
+        UserSubscriptionPlan.PlanType planType,
+        int modelLimitPerMonth,
+        int queryLimitPerMonth
+) {
+    public static UserProfileResponse from(UserProfileView view) {
+        return UserProfileResponse.builder()
+                .userId(view.userId())
+                .email(view.email())
+                .firstName(view.firstName())
+                .lastName(view.lastName())
+                .createdAt(view.createdAt())
+                .planType(view.planType())
+                .modelLimitPerMonth(view.modelLimitPerMonth())
+                .queryLimitPerMonth(view.queryLimitPerMonth())
+                .build();
+    }
+}
