@@ -1,0 +1,79 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## Commands
+
+```bash
+# Run the app (requires PostgreSQL running via docker-compose)
+./mvnw spring-boot:run
+
+# Build JAR
+./mvnw clean package -DskipTests
+
+# Run all tests
+./mvnw test
+
+# Start local PostgreSQL (port 5439, DB: carliquidity)
+docker-compose up -d
+
+# Docker build (build JAR first)
+./mvnw clean package -DskipTests && docker build -t autolendio-analytics .
+```
+
+Tests use Testcontainers for integration tests (`CarOfferRepositoryIT`) — no manual DB setup needed for those.
+
+## Architecture
+
+This is a **Hexagonal Architecture** (Ports & Adapters) Spring Boot app exposing a Car Liquidity Analytics REST API. Java 25, Spring Boot 4.0.1, PostgreSQL 15.
+
+### Layer flow
+
+```
+HTTP → adapter/in/web/controller → application/service → domain → adapter/out/persistence
+```
+
+- **`domain/`** — Pure Java. Domain models with inner `record` value objects (e.g. `User.UserId`, `User.Email`), port interfaces in `port/in/` (use case contracts) and `port/out/` (repository contracts), and domain exceptions.
+- **`application/`** — Use case implementations, DTOs (commands, views, queries), mappers. `ModelAnalyticsQueryService` fires 4 sub-queries in parallel via `CompletableFuture`.
+- **`adapter/in/web/`** — REST controllers, request/response DTOs, security classes (`CustomUserDetails`, `CustomUserDetailsService`).
+- **`adapter/out/persistence/`** — JPA entities, Spring Data repositories, port implementations, and JPA projections for native SQL result mapping.
+- **`infrastructure/`** — JWT (`JwtTokenProvider`, `JwtAuthenticationFilter`), `SecurityConfig`, `CacheConfig`, `GlobalExceptionHandler`.
+
+### Security
+
+- Stateless JWT auth, HMAC-SHA. Token has 1-hour expiry by default.
+- Public endpoints: `/api/auth/**`, `/actuator/health`, `OPTIONS /**`.
+- Every request validates JWT and reloads `CustomUserDetails` (user + plan from DB).
+- Authorities: `ROLE_USER`, `PLAN_<type>` (FREE/BASIC/PREMIUM/ENTERPRISE), `ROLE_ADMIN` (for emails in `security.admin-emails`).
+- CORS allows all origins; credentials disabled.
+
+### Database
+
+- PostgreSQL at port 5439 (non-standard) to avoid conflicts. Local DB name: `carliquidity`.
+- Flyway manages schema. Migrations in `src/main/resources/db/migration/`, schema: `public`.
+- `car_offers.prices` is a `JSONB` column storing a JSON array of price snapshots. Queries use `prices->-1->>'price'` for the latest price. Two custom JPA converters handle JSONB: `JsonMapConverter` and `PriceHistoryJsonConverter`.
+- All analytics SQL lives in `CarOfferAnalyticsRepository` as `@Query` native queries with JPA projection interfaces in `adapter/out/persistence/projection/`.
+
+### Subscription enforcement
+
+`UsageTrackingService.canUserQuery()` enforces per-plan monthly quotas before each analytics query. FREE: 5 models / 50 queries; BASIC: 20 models / 500; PREMIUM: 100 models / unlimited; ENTERPRISE: unlimited.
+
+### Caching
+
+In-memory `ConcurrentMapCacheManager` (no TTL) with 4 caches: `fuelGearboxStats`, `priceVelocity`, `mileageVelocity`, `soldUnitsTrend`. Cache key: `make:model:filterHashCode`.
+
+## Key configuration
+
+All runtime knobs in `src/main/resources/application.yml`. Environment variable overrides: `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USERNAME`, `DB_PASSWORD`. JWT secret via `app.jwt.secret` (must be ≥32 chars in production). Admin emails via `security.admin-emails` list.
+
+Production overrides in `application-prod.yml` — the placeholder `<HOST>/<PORT>/<DB_NAME>` values must be replaced before deploying.
+
+## REST API (port 8081)
+
+| Controller | Path prefix | Auth |
+|---|---|---|
+| `AuthController` | `/api/auth` | Public |
+| `DashboardController` | `/api/dashboard` | Required |
+| `CarModelAnalyticsController` | `/api/cars` | Required |
+| `AnalyticsConfigurationController` | `/api/analytics-configurations` | Required |
+| `CarGenerationController` | `/api/v1/car-generations` | Required |
