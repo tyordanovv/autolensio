@@ -10,6 +10,19 @@ spring:
     out-of-order: false
     schemas: public
 
+  mail:
+    host: ${MAIL_HOST:smtp-relay.brevo.com}
+    port: ${MAIL_PORT:587}
+    username: ${MAIL_USERNAME}
+    password: ${MAIL_PASSWORD}
+    properties:
+      mail:
+        smtp:
+          auth: true
+          starttls:
+            enable: true
+            required: true
+
   jpa:
     hibernate:
       ddl-auto: validate
@@ -42,6 +55,10 @@ logging:
     com.autolendio.autolendio_analytics.infrastructure.exception.GlobalExceptionHandler: INFO
 
 app:
+  mail:
+    from-address: ${MAIL_FROM_ADDRESS:noreply@autolensio.com}
+    from-name: ${MAIL_FROM_NAME:Autolendio}
+
   rate-limit:
     ip:
       # Max requests per minute for unauthenticated callers (login, register) — per source IP

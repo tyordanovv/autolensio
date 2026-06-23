@@ -1,9 +1,10 @@
 package com.autolendio.autolendio_analytics.infrastructure.security;
 
+import com.autolendio.autolendio_analytics.infrastructure.mail.MailProperties;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Configuration;
 
 @Configuration
-@EnableConfigurationProperties(SecurityProperties.class)
+@EnableConfigurationProperties({SecurityProperties.class, MailProperties.class})
 public class ConfigurationPropertiesConfig {
 }

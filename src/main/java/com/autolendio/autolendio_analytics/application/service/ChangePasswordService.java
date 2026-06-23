@@ -1,11 +1,15 @@
 package com.autolendio.autolendio_analytics.application.service;
 
 import com.autolendio.autolendio_analytics.application.dto.auth.ChangePasswordCommand;
+import com.autolendio.autolendio_analytics.application.email.EmailTemplates;
 import com.autolendio.autolendio_analytics.domain.exception.InvalidCurrentPasswordException;
+import com.autolendio.autolendio_analytics.domain.model.EmailMessage;
 import com.autolendio.autolendio_analytics.domain.model.User;
 import com.autolendio.autolendio_analytics.domain.port.in.ChangePasswordUseCase;
+import com.autolendio.autolendio_analytics.domain.port.out.EmailNotificationPort;
 import com.autolendio.autolendio_analytics.domain.port.out.UserQueryPort;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -14,10 +18,12 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @RequiredArgsConstructor
 @Transactional
+@Slf4j
 public class ChangePasswordService implements ChangePasswordUseCase {
 
     private final UserQueryPort userQueryPort;
     private final PasswordEncoder passwordEncoder;
+    private final EmailNotificationPort emailNotificationPort;
 
     @Override
     public void changePassword(ChangePasswordCommand command) {
@@ -29,6 +35,20 @@ public class ChangePasswordService implements ChangePasswordUseCase {
         }
 
         String newHash = passwordEncoder.encode(command.newPassword());
-        userQueryPort.save(user.withNewPassword(newHash));
+        User updated = userQueryPort.save(user.withNewPassword(newHash));
+
+        notifyPasswordChanged(updated);
+    }
+
+    private void notifyPasswordChanged(User user) {
+        try {
+            EmailMessage message = EmailTemplates.passwordChanged(
+                    user.getEmail().value(), user.getFirstName()
+            );
+            emailNotificationPort.send(message);
+        } catch (Exception e) {
+            log.warn("Password changed for user {} but email notification failed: {}",
+                    user.getId().value(), e.getMessage());
+        }
     }
 }
