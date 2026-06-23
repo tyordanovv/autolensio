@@ -1,0 +1,56 @@
+package com.autolendio.autolendio_analytics.adapter.out.email;
+
+import com.autolendio.autolendio_analytics.domain.model.EmailMessage;
+import com.autolendio.autolendio_analytics.infrastructure.mail.MailProperties;
+import jakarta.mail.Session;
+import jakarta.mail.internet.MimeMessage;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.mail.MailSendException;
+import org.springframework.mail.javamail.JavaMailSender;
+
+import java.util.Properties;
+
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.*;
+
+@ExtendWith(MockitoExtension.class)
+class BrevoEmailAdapterTest {
+
+    @Mock private JavaMailSender mailSender;
+    @Mock private MailProperties mailProperties;
+
+    @InjectMocks private BrevoEmailAdapter adapter;
+
+    private MimeMessage blankMime() {
+        return new MimeMessage(Session.getInstance(new Properties()));
+    }
+
+    @Test
+    void shouldDelegateToMailSender() {
+        when(mailSender.createMimeMessage()).thenReturn(blankMime());
+        when(mailProperties.fromAddress()).thenReturn("noreply@autolensio.com");
+        when(mailProperties.fromName()).thenReturn("Autolendio");
+
+        adapter.send(new EmailMessage("to@example.com", "Subject", "<p>Body</p>"));
+
+        verify(mailSender).send(any(MimeMessage.class));
+    }
+
+    @Test
+    void shouldWrapMailExceptionInRuntimeException() {
+        when(mailSender.createMimeMessage()).thenReturn(blankMime());
+        when(mailProperties.fromAddress()).thenReturn("noreply@autolensio.com");
+        when(mailProperties.fromName()).thenReturn("Autolendio");
+        doThrow(new MailSendException("SMTP error")).when(mailSender).send(any(MimeMessage.class));
+
+        RuntimeException ex = assertThrows(RuntimeException.class,
+                () -> adapter.send(new EmailMessage("to@example.com", "Subject", "<p>Body</p>")));
+
+        assertEquals("Email delivery failed", ex.getMessage());
+    }
+}
