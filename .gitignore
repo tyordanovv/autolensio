@@ -36,3 +36,5 @@ application-local.yml
 
 ### VS Code ###
 .vscode/
+
+.env
