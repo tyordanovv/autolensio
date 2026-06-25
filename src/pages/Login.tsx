@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useNavigate, useLocation } from 'react-router-dom';
+import { useNavigate, useLocation, Link } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -74,14 +74,14 @@ const Login = () => {
                   <Label htmlFor="firstName" className="text-foreground">{t('login.firstName')}</Label>
                   <div className="relative">
                     <User className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-muted-foreground" />
-                    <Input id="firstName" placeholder="John" value={firstName} onChange={(e) => setFirstName(e.target.value)} required className="input-automotive pl-11 h-12" disabled={isSubmitting} />
+                    <Input id="firstName" placeholder="Иван" value={firstName} onChange={(e) => setFirstName(e.target.value)} required className="input-automotive pl-11 h-12" disabled={isSubmitting} />
                   </div>
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="lastName" className="text-foreground">{t('login.lastName')}</Label>
                   <div className="relative">
                     <User className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-muted-foreground" />
-                    <Input id="lastName" placeholder="Doe" value={lastName} onChange={(e) => setLastName(e.target.value)} required className="input-automotive pl-11 h-12" disabled={isSubmitting} />
+                    <Input id="lastName" placeholder="Петров" value={lastName} onChange={(e) => setLastName(e.target.value)} required className="input-automotive pl-11 h-12" disabled={isSubmitting} />
                   </div>
                 </div>
               </div>
@@ -96,7 +96,18 @@ const Login = () => {
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="password" className="text-foreground">{t('login.password')}</Label>
+              <div className="flex items-center justify-between">
+                <Label htmlFor="password" className="text-foreground">{t('login.password')}</Label>
+                {!isRegister && (
+                  <Link
+                    to="/forgot-password"
+                    className="text-xs transition-colors hover:opacity-80"
+                    style={{ color: '#1a56db' }}
+                  >
+                    {t('login.forgotPassword')}
+                  </Link>
+                )}
+              </div>
               <div className="relative">
                 <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-muted-foreground" />
                 <Input id="password" type="password" placeholder="••••••••" value={password} onChange={(e) => setPassword(e.target.value)} required className="input-automotive pl-11 h-12" disabled={isSubmitting} />
