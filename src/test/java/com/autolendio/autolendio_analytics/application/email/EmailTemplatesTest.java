@@ -29,4 +29,31 @@ class EmailTemplatesTest {
         assertTrue(msg.htmlBody().contains("<!DOCTYPE html>"));
         assertTrue(msg.htmlBody().contains("Password Changed"));
     }
+
+    @Test
+    void shouldBuildPasswordResetRequestEmailWithCorrectRecipientAndSubject() {
+        EmailMessage msg = EmailTemplates.passwordResetRequest(
+                "bob@example.com", "Bob", "http://localhost:3000/reset-password?token=abc123");
+
+        assertEquals("bob@example.com", msg.to());
+        assertTrue(msg.subject().contains("Reset"));
+    }
+
+    @Test
+    void shouldIncludeFirstNameAndLinkInPasswordResetRequestBody() {
+        String link = "http://localhost:3000/reset-password?token=abc123";
+        EmailMessage msg = EmailTemplates.passwordResetRequest("bob@example.com", "Bob", link);
+
+        assertTrue(msg.htmlBody().contains("Bob"));
+        assertTrue(msg.htmlBody().contains(link));
+    }
+
+    @Test
+    void shouldProduceValidHtmlForPasswordResetRequestEmail() {
+        EmailMessage msg = EmailTemplates.passwordResetRequest(
+                "bob@example.com", "Bob", "http://localhost:3000/reset-password?token=abc123");
+
+        assertTrue(msg.htmlBody().contains("<!DOCTYPE html>"));
+        assertTrue(msg.htmlBody().contains("Reset Your Password"));
+    }
 }

@@ -1,0 +1,61 @@
+package com.autolendio.autolendio_analytics.application.service;
+
+import com.autolendio.autolendio_analytics.application.dto.auth.ResetPasswordCommand;
+import com.autolendio.autolendio_analytics.application.email.EmailTemplates;
+import com.autolendio.autolendio_analytics.domain.exception.InvalidOrExpiredTokenException;
+import com.autolendio.autolendio_analytics.domain.model.EmailMessage;
+import com.autolendio.autolendio_analytics.domain.model.PasswordResetToken;
+import com.autolendio.autolendio_analytics.domain.model.User;
+import com.autolendio.autolendio_analytics.domain.port.in.ResetPasswordUseCase;
+import com.autolendio.autolendio_analytics.domain.port.out.EmailNotificationPort;
+import com.autolendio.autolendio_analytics.domain.port.out.PasswordResetTokenCommandPort;
+import com.autolendio.autolendio_analytics.domain.port.out.PasswordResetTokenQueryPort;
+import com.autolendio.autolendio_analytics.domain.port.out.UserQueryPort;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.security.core.userdetails.UsernameNotFoundException;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+@Service
+@RequiredArgsConstructor
+@Transactional
+@Slf4j
+public class ResetPasswordService implements ResetPasswordUseCase {
+
+    private final PasswordResetTokenQueryPort tokenQueryPort;
+    private final PasswordResetTokenCommandPort tokenCommandPort;
+    private final UserQueryPort userQueryPort;
+    private final PasswordEncoder passwordEncoder;
+    private final EmailNotificationPort emailNotificationPort;
+
+    @Override
+    public void resetPassword(ResetPasswordCommand command) {
+        PasswordResetToken token = tokenQueryPort.findByToken(command.token())
+                .filter(PasswordResetToken::isValid)
+                .orElseThrow(InvalidOrExpiredTokenException::new);
+
+        User user = userQueryPort.findById(token.getUserId())
+                .orElseThrow(() -> new UsernameNotFoundException(
+                        "User not found for token: " + token.getId().value()));
+
+        String newHash = passwordEncoder.encode(command.newPassword());
+        userQueryPort.save(user.withNewPassword(newHash));
+
+        tokenCommandPort.save(token.markUsed());
+
+        notifyPasswordChanged(user);
+    }
+
+    private void notifyPasswordChanged(User user) {
+        try {
+            EmailMessage message = EmailTemplates.passwordChanged(
+                    user.getEmail().value(), user.getFirstName());
+            emailNotificationPort.send(message);
+        } catch (Exception e) {
+            log.warn("Password reset succeeded for userId={} but confirmation email failed: {}",
+                    user.getId().value(), e.getMessage());
+        }
+    }
+}

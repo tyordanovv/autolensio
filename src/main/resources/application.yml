@@ -55,6 +55,8 @@ logging:
     com.autolendio.autolendio_analytics.infrastructure.exception.GlobalExceptionHandler: INFO
 
 app:
+  frontend-url: ${APP_FRONTEND_URL:http://localhost:3000}
+
   mail:
     from-address: ${MAIL_FROM_ADDRESS:info@autolensio.com}
     from-name: ${MAIL_FROM_NAME:Autolensio}
