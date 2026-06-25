@@ -57,6 +57,11 @@ logging:
 app:
   frontend-url: ${APP_FRONTEND_URL:http://localhost:3000}
 
+  jwt:
+    secret: ${JWT_SECRET}
+    expiration: ${JWT_EXPIRATION:86400000}
+    issuer: ${JWT_ISSUER:car-liquidity-platform}
+
   mail:
     from-address: ${MAIL_FROM_ADDRESS:info@autolensio.com}
     from-name: ${MAIL_FROM_NAME:Autolensio}

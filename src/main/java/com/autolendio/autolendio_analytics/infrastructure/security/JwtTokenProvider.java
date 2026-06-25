@@ -19,7 +19,7 @@ public class JwtTokenProvider {
     @Value("${app.jwt.secret:your-256-bit-secret-key-for-jwt-signature-here}")
     private String jwtSecret;
 
-    @Value("${app.jwt.expiration:3600000}") // 1 hour in milliseconds
+    @Value("${app.jwt.expiration:86400000}") // 24 hours in milliseconds
     private long jwtExpirationMs;
 
     @Value("${app.jwt.issuer:car-liquidity-platform}")
