@@ -13,7 +13,7 @@ import org.springframework.stereotype.Component;
 @Component
 @RequiredArgsConstructor
 @Slf4j
-public class BrevoEmailAdapter implements EmailNotificationPort {
+public class SmtpEmailAdapter implements EmailNotificationPort {
 
     private final JavaMailSender mailSender;
     private final MailProperties mailProperties;

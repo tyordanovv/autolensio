@@ -57,7 +57,7 @@ logging:
 app:
   mail:
     from-address: ${MAIL_FROM_ADDRESS:info@autolensio.com}
-    from-name: ${MAIL_FROM_NAME:Autolendio}
+    from-name: ${MAIL_FROM_NAME:Autolensio}
 
   rate-limit:
     ip:

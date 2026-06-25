@@ -26,7 +26,7 @@ public final class EmailTemplates {
                         <table width="600" cellpadding="0" cellspacing="0" style="background-color:#ffffff;border-radius:8px;overflow:hidden;box-shadow:0 2px 8px rgba(0,0,0,0.08);">
                           <tr>
                             <td style="background-color:#1a56db;padding:32px 40px;">
-                              <h1 style="margin:0;color:#ffffff;font-size:22px;font-weight:700;letter-spacing:-0.3px;">Autolendio</h1>
+                              <h1 style="margin:0;color:#ffffff;font-size:22px;font-weight:700;letter-spacing:-0.3px;">Autolensio</h1>
                             </td>
                           </tr>
                           <tr>
@@ -45,14 +45,14 @@ public final class EmailTemplates {
                                 </tr>
                               </table>
                               <p style="margin:0;color:#6b7280;font-size:13px;line-height:1.6;">
-                                This is an automated message from Autolendio. Please do not reply to this email.
+                                This is an automated message from Autolensio. Please do not reply to this email.
                               </p>
                             </td>
                           </tr>
                           <tr>
                             <td style="background-color:#f9fafb;padding:24px 40px;border-top:1px solid #e5e7eb;">
                               <p style="margin:0;color:#9ca3af;font-size:12px;text-align:center;">
-                                &copy; 2026 Autolendio. All rights reserved.
+                                &copy; 2026 Autolensio. All rights reserved.
                               </p>
                             </td>
                           </tr>

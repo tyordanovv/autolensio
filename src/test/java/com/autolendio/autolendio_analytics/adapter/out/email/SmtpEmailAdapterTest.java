@@ -19,12 +19,12 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
-class BrevoEmailAdapterTest {
+class SmtpEmailAdapterTest {
 
     @Mock private JavaMailSender mailSender;
     @Mock private MailProperties mailProperties;
 
-    @InjectMocks private BrevoEmailAdapter adapter;
+    @InjectMocks private SmtpEmailAdapter adapter;
 
     private MimeMessage blankMime() {
         return new MimeMessage(Session.getInstance(new Properties()));
@@ -34,7 +34,7 @@ class BrevoEmailAdapterTest {
     void shouldDelegateToMailSender() {
         when(mailSender.createMimeMessage()).thenReturn(blankMime());
         when(mailProperties.fromAddress()).thenReturn("noreply@autolensio.com");
-        when(mailProperties.fromName()).thenReturn("Autolendio");
+        when(mailProperties.fromName()).thenReturn("Autolensio");
 
         adapter.send(new EmailMessage("to@example.com", "Subject", "<p>Body</p>"));
 
@@ -45,7 +45,7 @@ class BrevoEmailAdapterTest {
     void shouldWrapMailExceptionInRuntimeException() {
         when(mailSender.createMimeMessage()).thenReturn(blankMime());
         when(mailProperties.fromAddress()).thenReturn("noreply@autolensio.com");
-        when(mailProperties.fromName()).thenReturn("Autolendio");
+        when(mailProperties.fromName()).thenReturn("Autolensio");
         doThrow(new MailSendException("SMTP error")).when(mailSender).send(any(MimeMessage.class));
 
         RuntimeException ex = assertThrows(RuntimeException.class,
