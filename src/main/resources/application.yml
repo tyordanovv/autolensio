@@ -11,9 +11,9 @@ spring:
     schemas: public
 
   mail:
-    host: ${MAIL_HOST:smtp-relay.brevo.com}
+    host: ${MAIL_HOST:smtp.zoho.com}
     port: ${MAIL_PORT:587}
-    username: ${MAIL_USERNAME}
+    username: ${MAIL_USERNAME:info@autolensio.com}
     password: ${MAIL_PASSWORD}
     properties:
       mail:
@@ -56,7 +56,7 @@ logging:
 
 app:
   mail:
-    from-address: ${MAIL_FROM_ADDRESS:noreply@autolensio.com}
+    from-address: ${MAIL_FROM_ADDRESS:info@autolensio.com}
     from-name: ${MAIL_FROM_NAME:Autolendio}
 
   rate-limit:
