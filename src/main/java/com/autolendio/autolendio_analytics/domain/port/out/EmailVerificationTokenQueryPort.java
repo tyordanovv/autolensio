@@ -1,0 +1,9 @@
+package com.autolendio.autolendio_analytics.domain.port.out;
+
+import com.autolendio.autolendio_analytics.domain.model.EmailVerificationToken;
+
+import java.util.Optional;
+
+public interface EmailVerificationTokenQueryPort {
+    Optional<EmailVerificationToken> findByToken(String token);
+}

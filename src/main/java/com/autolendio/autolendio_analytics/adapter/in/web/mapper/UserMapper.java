@@ -16,6 +16,8 @@ public class UserMapper {
                 .firstName(entity.getFirstName())
                 .lastName(entity.getLastName())
                 .passwordHash(new User.PasswordHash(entity.getPasswordHash()))
+                .emailVerified(entity.isEmailVerified())
+                .isActive(entity.isActive())
                 .createdAt(entity.getCreatedAt())
                 .updatedAt(entity.getUpdatedAt())
                 .build();
@@ -30,6 +32,8 @@ public class UserMapper {
         entity.setFirstName(domain.getFirstName());
         entity.setLastName(domain.getLastName());
         entity.setPasswordHash(domain.getPasswordHash().value());
+        entity.setEmailVerified(domain.isEmailVerified());
+        entity.setActive(domain.isActive());
         entity.setCreatedAt(domain.getCreatedAt());
         entity.setUpdatedAt(domain.getUpdatedAt());
 

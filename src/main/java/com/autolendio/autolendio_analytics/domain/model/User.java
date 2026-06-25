@@ -15,6 +15,8 @@ public class User {
     private final String firstName;
     private final String lastName;
     private final PasswordHash passwordHash;
+    private final boolean emailVerified;
+    private final boolean isActive;
     private final Instant createdAt;
     private final Instant updatedAt;
 
@@ -25,6 +27,8 @@ public class User {
                 .firstName(firstName)
                 .lastName(lastName)
                 .passwordHash(new PasswordHash(passwordHash))
+                .emailVerified(false)
+                .isActive(false)
                 .createdAt(Instant.now())
                 .updatedAt(Instant.now())
                 .build();
@@ -42,6 +46,22 @@ public class User {
                 .firstName(this.firstName)
                 .lastName(this.lastName)
                 .passwordHash(new PasswordHash(newPasswordHash))
+                .emailVerified(this.emailVerified)
+                .isActive(this.isActive)
+                .createdAt(this.createdAt)
+                .updatedAt(Instant.now())
+                .build();
+    }
+
+    public User withEmailVerified() {
+        return User.builder()
+                .id(this.id)
+                .email(this.email)
+                .firstName(this.firstName)
+                .lastName(this.lastName)
+                .passwordHash(this.passwordHash)
+                .emailVerified(true)
+                .isActive(true)
                 .createdAt(this.createdAt)
                 .updatedAt(Instant.now())
                 .build();

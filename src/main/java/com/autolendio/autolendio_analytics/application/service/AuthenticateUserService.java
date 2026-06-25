@@ -2,6 +2,7 @@ package com.autolendio.autolendio_analytics.application.service;
 
 import com.autolendio.autolendio_analytics.application.dto.auth.AuthenticateUserCommand;
 import com.autolendio.autolendio_analytics.domain.exception.AuthenticationException;
+import com.autolendio.autolendio_analytics.domain.exception.EmailNotVerifiedException;
 import com.autolendio.autolendio_analytics.domain.model.User;
 import com.autolendio.autolendio_analytics.domain.model.AuthResult;
 import com.autolendio.autolendio_analytics.domain.port.in.AuthenticateUserUseCase;
@@ -28,6 +29,10 @@ public class AuthenticateUserService implements AuthenticateUserUseCase {
 
         if (!passwordEncoder.matches(command.password(), user.getPasswordHash().value())) {
             throw new AuthenticationException("Invalid credentials");
+        }
+
+        if (!user.isActive()) {
+            throw new EmailNotVerifiedException();
         }
 
         String token = jwtTokenProvider.generateToken(user);

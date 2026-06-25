@@ -7,21 +7,26 @@ import com.autolendio.autolendio_analytics.adapter.in.web.dto.request.RegisterRe
 import com.autolendio.autolendio_analytics.adapter.in.web.dto.request.ResetPasswordRequest;
 import com.autolendio.autolendio_analytics.adapter.in.web.dto.response.AuthResponse;
 import com.autolendio.autolendio_analytics.adapter.in.web.dto.response.ErrorResponse;
+import com.autolendio.autolendio_analytics.adapter.in.web.dto.response.MessageResponse;
 import com.autolendio.autolendio_analytics.adapter.in.web.security.CustomUserDetails;
 import com.autolendio.autolendio_analytics.application.dto.auth.AuthenticateUserCommand;
 import com.autolendio.autolendio_analytics.application.dto.auth.ChangePasswordCommand;
 import com.autolendio.autolendio_analytics.application.dto.auth.ForgotPasswordCommand;
 import com.autolendio.autolendio_analytics.application.dto.auth.RegisterUserCommand;
 import com.autolendio.autolendio_analytics.application.dto.auth.ResetPasswordCommand;
+import com.autolendio.autolendio_analytics.application.dto.auth.VerifyEmailCommand;
 import com.autolendio.autolendio_analytics.application.service.AuthenticateUserService;
 import com.autolendio.autolendio_analytics.application.service.ChangePasswordService;
 import com.autolendio.autolendio_analytics.application.service.ForgotPasswordService;
 import com.autolendio.autolendio_analytics.application.service.RegisterUserService;
 import com.autolendio.autolendio_analytics.application.service.ResetPasswordService;
+import com.autolendio.autolendio_analytics.application.service.VerifyEmailService;
 import com.autolendio.autolendio_analytics.domain.exception.AuthenticationException;
 import com.autolendio.autolendio_analytics.domain.exception.EmailAlreadyExistsException;
+import com.autolendio.autolendio_analytics.domain.exception.EmailNotVerifiedException;
 import com.autolendio.autolendio_analytics.domain.exception.InvalidCurrentPasswordException;
 import com.autolendio.autolendio_analytics.domain.exception.InvalidOrExpiredTokenException;
+import com.autolendio.autolendio_analytics.domain.model.AuthResult;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -42,39 +47,42 @@ public class AuthController {
     private final ChangePasswordService changePasswordUseCase;
     private final ForgotPasswordService forgotPasswordUseCase;
     private final ResetPasswordService resetPasswordUseCase;
+    private final VerifyEmailService verifyEmailUseCase;
 
     @PostMapping("/register")
     public ResponseEntity<?> register(@Valid @RequestBody RegisterRequest request, HttpServletRequest httpRequest) {
         String ip = resolveClientIp(httpRequest);
         log.info("Register attempt: email={}, ip={}", request.email(), ip);
         try {
-            var command = new RegisterUserCommand(
+            registerUserUseCase.register(new RegisterUserCommand(
                     request.email(),
                     request.password(),
                     request.firstName(),
                     request.lastName()
-            );
-            registerUserUseCase.register(command);
-
-            // Generate token for immediate login after registration
-            var authCommand = new AuthenticateUserCommand(request.email(), request.password());
-            var authResult = authenticateUserUseCase.authenticate(authCommand);
-
-            log.info("Registration successful: email={}, userId={}, ip={}", authResult.email(), authResult.userId(), ip);
-
-            var response = AuthResponse.from(
-                    authResult.token(),
-                    authResult.expiresIn(),
-                    authResult.userId(),
-                    authResult.email()
-            );
-
-            return ResponseEntity.status(HttpStatus.CREATED).body(response);
-
+            ));
+            log.info("Registration successful, verification email sent: email={}, ip={}", request.email(), ip);
+            return ResponseEntity.status(HttpStatus.CREATED)
+                    .body(new MessageResponse("Registration successful. Please check your email to verify your account."));
         } catch (EmailAlreadyExistsException e) {
             log.warn("Registration failed - email already exists: email={}, ip={}", request.email(), ip);
             return ResponseEntity.status(HttpStatus.CONFLICT)
                     .body(ErrorResponse.of("EMAIL_ALREADY_EXISTS", e.getMessage()));
+        }
+    }
+
+    @GetMapping("/verify-email")
+    public ResponseEntity<?> verifyEmail(@RequestParam("token") String token, HttpServletRequest httpRequest) {
+        String ip = resolveClientIp(httpRequest);
+        log.info("Email verification attempt: ip={}", ip);
+        try {
+            AuthResult result = verifyEmailUseCase.verifyEmail(new VerifyEmailCommand(token));
+            log.info("Email verified: userId={}, ip={}", result.userId(), ip);
+            return ResponseEntity.ok(AuthResponse.from(
+                    result.token(), result.expiresIn(), result.userId(), result.email()));
+        } catch (InvalidOrExpiredTokenException e) {
+            log.warn("Email verification failed - invalid/expired token: ip={}", ip);
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                    .body(ErrorResponse.of("INVALID_OR_EXPIRED_TOKEN", e.getMessage()));
         }
     }
 
@@ -88,15 +96,13 @@ public class AuthController {
 
             log.info("Login successful: email={}, userId={}, ip={}", authResult.email(), authResult.userId(), ip);
 
-            var response = AuthResponse.from(
-                    authResult.token(),
-                    authResult.expiresIn(),
-                    authResult.userId(),
-                    authResult.email()
-            );
+            return ResponseEntity.ok(AuthResponse.from(
+                    authResult.token(), authResult.expiresIn(), authResult.userId(), authResult.email()));
 
-            return ResponseEntity.ok(response);
-
+        } catch (EmailNotVerifiedException e) {
+            log.warn("Login failed - email not verified: email={}, ip={}", request.email(), ip);
+            return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                    .body(ErrorResponse.of("EMAIL_NOT_VERIFIED", e.getMessage()));
         } catch (AuthenticationException e) {
             log.warn("Login failed - invalid credentials: email={}, ip={}", request.email(), ip);
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
@@ -113,12 +119,11 @@ public class AuthController {
         String ip = resolveClientIp(httpRequest);
         log.info("Change-password attempt: email={}, ip={}", principal.getEmail(), ip);
         try {
-            var command = new ChangePasswordCommand(
+            changePasswordUseCase.changePassword(new ChangePasswordCommand(
                     principal.getUserId(),
                     request.currentPassword(),
                     request.newPassword()
-            );
-            changePasswordUseCase.changePassword(command);
+            ));
             log.info("Change-password successful: email={}, ip={}", principal.getEmail(), ip);
             return ResponseEntity.ok().build();
         } catch (InvalidCurrentPasswordException e) {

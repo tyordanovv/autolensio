@@ -42,7 +42,7 @@ public class CustomUserDetailsService implements UserDetailsService {
                 .username(user.getEmail().value())
                 .email(user.getEmail().value())
                 .password(user.getPasswordHash().value())
-                .enabled(true)
+                .enabled(user.isActive())
                 .accountNonExpired(true)
                 .accountNonLocked(true)
                 .credentialsNonExpired(true)
