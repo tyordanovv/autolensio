@@ -20,6 +20,7 @@ public class UserMapper {
                 .isActive(entity.isActive())
                 .createdAt(entity.getCreatedAt())
                 .updatedAt(entity.getUpdatedAt())
+                .lastLoginAt(entity.getLastLoginAt())
                 .build();
     }
 
@@ -36,6 +37,7 @@ public class UserMapper {
         entity.setActive(domain.isActive());
         entity.setCreatedAt(domain.getCreatedAt());
         entity.setUpdatedAt(domain.getUpdatedAt());
+        entity.setLastLoginAt(domain.getLastLoginAt());
 
         return entity;
     }

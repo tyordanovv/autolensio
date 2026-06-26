@@ -36,7 +36,7 @@ public class VerifyEmailService implements VerifyEmailUseCase {
         User user = userQueryPort.findById(token.getUserId())
                 .orElseThrow(() -> new AuthenticationException("User not found"));
 
-        User verifiedUser = userQueryPort.save(user.withEmailVerified());
+        User verifiedUser = userQueryPort.save(user.withEmailVerified().withLastLogin());
         tokenCommandPort.save(token.markUsed());
 
         log.info("Email verified: userId={}", verifiedUser.getId().value());

@@ -15,7 +15,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 @Service
 @RequiredArgsConstructor
-@Transactional(readOnly = true)
+@Transactional
 public class AuthenticateUserService implements AuthenticateUserUseCase {
 
     private final UserQueryPort userRepository;
@@ -34,6 +34,8 @@ public class AuthenticateUserService implements AuthenticateUserUseCase {
         if (!user.isActive()) {
             throw new EmailNotVerifiedException();
         }
+
+        user = userRepository.save(user.withLastLogin());
 
         String token = jwtTokenProvider.generateToken(user);
 

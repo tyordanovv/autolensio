@@ -10,6 +10,7 @@ public record UserProfileView(
         String firstName,
         String lastName,
         Instant createdAt,
+        Instant lastLoginAt,
         UserSubscriptionPlan.PlanType planType,
         int modelLimitPerMonth,
         int queryLimitPerMonth

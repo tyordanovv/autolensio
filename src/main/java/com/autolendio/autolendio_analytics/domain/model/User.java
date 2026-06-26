@@ -19,6 +19,7 @@ public class User {
     private final boolean isActive;
     private final Instant createdAt;
     private final Instant updatedAt;
+    private final Instant lastLoginAt;
 
     public static User create(String email, String passwordHash, String firstName, String lastName) {
         return User.builder()
@@ -50,6 +51,7 @@ public class User {
                 .isActive(this.isActive)
                 .createdAt(this.createdAt)
                 .updatedAt(Instant.now())
+                .lastLoginAt(this.lastLoginAt)
                 .build();
     }
 
@@ -64,6 +66,22 @@ public class User {
                 .isActive(true)
                 .createdAt(this.createdAt)
                 .updatedAt(Instant.now())
+                .lastLoginAt(this.lastLoginAt)
+                .build();
+    }
+
+    public User withLastLogin() {
+        return User.builder()
+                .id(this.id)
+                .email(this.email)
+                .firstName(this.firstName)
+                .lastName(this.lastName)
+                .passwordHash(this.passwordHash)
+                .emailVerified(this.emailVerified)
+                .isActive(this.isActive)
+                .createdAt(this.createdAt)
+                .updatedAt(this.updatedAt)
+                .lastLoginAt(Instant.now())
                 .build();
     }
 

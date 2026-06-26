@@ -51,6 +51,7 @@ public class GetUserProfileService implements GetUserProfileUseCase {
                 user.getFirstName(),
                 user.getLastName(),
                 user.getCreatedAt(),
+                user.getLastLoginAt(),
                 plan.getPlanType(),
                 plan.getModelLimitPerMonth(),
                 plan.getQueryLimitPerMonth()
