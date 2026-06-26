@@ -5,10 +5,13 @@ import com.autolendio.autolendio_analytics.domain.model.User;
 import com.autolendio.autolendio_analytics.domain.model.UserSubscriptionPlan;
 import com.autolendio.autolendio_analytics.domain.port.in.GetUserProfileUseCase;
 import com.autolendio.autolendio_analytics.domain.port.out.UserQueryPort;
+import com.autolendio.autolendio_analytics.domain.port.out.UserSubscriptionPlanQueryPort;
 import com.autolendio.autolendio_analytics.infrastructure.exception.NotFoundException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
+
+import java.util.List;
 
 @Service
 @RequiredArgsConstructor
@@ -16,6 +19,7 @@ import org.springframework.stereotype.Service;
 public class GetUserProfileService implements GetUserProfileUseCase {
 
     private final UserQueryPort userQueryPort;
+    private final UserSubscriptionPlanQueryPort planQueryPort;
 
     @Override
     public UserProfileView getProfile(String userId, UserSubscriptionPlan subscriptionPlan) {
@@ -24,15 +28,41 @@ public class GetUserProfileService implements GetUserProfileUseCase {
         User user = userQueryPort.findById(userId)
                 .orElseThrow(() -> new NotFoundException("User not found: " + userId));
 
+        return toView(user, subscriptionPlan);
+    }
+
+    @Override
+    public List<UserProfileView> getAllProfiles() {
+        log.debug("Fetching all user profiles (admin)");
+
+        return userQueryPort.findAll().stream()
+                .map(user -> {
+                    UserSubscriptionPlan plan = planQueryPort.findByUserId(user.getId().value())
+                            .orElseGet(() -> defaultFreePlan(user.getId().value()));
+                    return toView(user, plan);
+                })
+                .toList();
+    }
+
+    private UserProfileView toView(User user, UserSubscriptionPlan plan) {
         return new UserProfileView(
                 user.getId().value(),
                 user.getEmail().value(),
                 user.getFirstName(),
                 user.getLastName(),
                 user.getCreatedAt(),
-                subscriptionPlan.getPlanType(),
-                subscriptionPlan.getModelLimitPerMonth(),
-                subscriptionPlan.getQueryLimitPerMonth()
+                plan.getPlanType(),
+                plan.getModelLimitPerMonth(),
+                plan.getQueryLimitPerMonth()
         );
+    }
+
+    private UserSubscriptionPlan defaultFreePlan(String userId) {
+        return UserSubscriptionPlan.builder()
+                .userId(userId)
+                .planType(UserSubscriptionPlan.PlanType.FREE)
+                .modelLimitPerMonth(UserSubscriptionPlan.PlanType.FREE.getModelLimit())
+                .queryLimitPerMonth(UserSubscriptionPlan.PlanType.FREE.getQueryLimit())
+                .build();
     }
 }
