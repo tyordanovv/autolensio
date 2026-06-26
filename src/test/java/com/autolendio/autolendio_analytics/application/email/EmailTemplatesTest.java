@@ -12,7 +12,7 @@ class EmailTemplatesTest {
         EmailMessage msg = EmailTemplates.passwordChanged("alice@example.com", "Alice");
 
         assertEquals("alice@example.com", msg.to());
-        assertEquals("Your password has been changed", msg.subject());
+        assertEquals("Паролата ти беше сменена", msg.subject());
     }
 
     @Test
@@ -27,7 +27,7 @@ class EmailTemplatesTest {
         EmailMessage msg = EmailTemplates.passwordChanged("alice@example.com", "Alice");
 
         assertTrue(msg.htmlBody().contains("<!DOCTYPE html>"));
-        assertTrue(msg.htmlBody().contains("Password Changed"));
+        assertTrue(msg.htmlBody().contains("Паролата беше сменена"));
     }
 
     @Test
@@ -36,7 +36,7 @@ class EmailTemplatesTest {
                 "bob@example.com", "Bob", "http://localhost:3000/reset-password?token=abc123");
 
         assertEquals("bob@example.com", msg.to());
-        assertTrue(msg.subject().contains("Reset"));
+        assertTrue(msg.subject().contains("Смени паролата си в Autolensio"));
     }
 
     @Test
@@ -54,6 +54,6 @@ class EmailTemplatesTest {
                 "bob@example.com", "Bob", "http://localhost:3000/reset-password?token=abc123");
 
         assertTrue(msg.htmlBody().contains("<!DOCTYPE html>"));
-        assertTrue(msg.htmlBody().contains("Reset Your Password"));
+        assertTrue(msg.htmlBody().contains("Смяна на парола"));
     }
 }

@@ -6,11 +6,13 @@ import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.context.annotation.Bean;
 import org.springframework.scheduling.annotation.EnableAsync;
+import org.springframework.scheduling.annotation.EnableScheduling;
 
 import javax.sql.DataSource;
 
 @SpringBootApplication
 @EnableAsync
+@EnableScheduling
 public class AutolendioAnalyticsApplication {
 	static void main(String[] args) {
 		SpringApplication.run(AutolendioAnalyticsApplication.class, args);
@@ -19,7 +21,6 @@ public class AutolendioAnalyticsApplication {
 	@Bean
 	public CommandLineRunner testFlyway(DataSource dataSource) {
 		return args -> {
-			System.out.println("=== FLYWAY DEBUG ===");
 
 			try {
 				Flyway flyway = Flyway.configure()
@@ -27,16 +28,10 @@ public class AutolendioAnalyticsApplication {
 						.locations("classpath:db/migration")
 						.baselineOnMigrate(true)
 						.load();
-
-				System.out.println("Flyway configured successfully!");
-				System.out.println("Current migrations: " + flyway.info().applied().length);
-
 				// Run migration
 				flyway.migrate();
-				System.out.println("Flyway migration completed!");
 
 			} catch (Exception e) {
-				System.err.println("Flyway error: " + e.getMessage());
 				e.printStackTrace();
 			}
 		};
