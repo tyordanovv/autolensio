@@ -10,6 +10,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.util.List;
+import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.when;
@@ -25,7 +26,14 @@ class SystemStateServiceTest {
 
     @Test
     void shouldReturnScraperStateAndServerTime() {
-        ScraperState scraperState = new ScraperState(true, true, "2024-01-01T10:00:00Z", "2024-01-01T11:00:00Z", 10, 0, List.of());
+        ScraperState scraperState = new ScraperState(
+                true,
+                new ScraperState.LastRun(null, "2024-01-01T10:00:00Z", null, null, true),
+                new ScraperState.LifetimeStats(0, 1.0, 10, 10),
+                "2024-01-01T11:00:00Z",
+                List.of(),
+                Map.of()
+        );
         when(scraperMetricsPort.fetchState()).thenReturn(scraperState);
 
         SystemStateDto result = service.getCurrentState();
@@ -36,7 +44,14 @@ class SystemStateServiceTest {
 
     @Test
     void shouldReturnUnhealthyScraperStateWhenPortReturnsUnhealthy() {
-        ScraperState unhealthy = new ScraperState(false, false, null, null, 0, 0, List.of());
+        ScraperState unhealthy = new ScraperState(
+                false,
+                new ScraperState.LastRun(null, null, null, null, false),
+                new ScraperState.LifetimeStats(0, 0.0, 0, 0),
+                null,
+                List.of(),
+                Map.of()
+        );
         when(scraperMetricsPort.fetchState()).thenReturn(unhealthy);
 
         SystemStateDto result = service.getCurrentState();
