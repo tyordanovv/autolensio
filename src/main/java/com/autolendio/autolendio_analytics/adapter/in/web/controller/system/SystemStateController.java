@@ -1,4 +1,4 @@
-package com.autolendio.autolendio_analytics.adapter.in.web.controller;
+package com.autolendio.autolendio_analytics.adapter.in.web.controller.system;
 
 import com.autolendio.autolendio_analytics.application.dto.system.SystemStateDto;
 import com.autolendio.autolendio_analytics.application.service.system.SystemStateService;
