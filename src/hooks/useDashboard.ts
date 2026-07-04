@@ -1,5 +1,5 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { fetchSoldPerformance, fetchActivity90d, fetchPriceDistribution, fetchCarGenerations, fetchCarDetail, fetchUserProfile, CarDetailFilters, fetchAnalyticsConfigurations, createAnalyticsConfiguration, deleteAnalyticsConfiguration, CreateAnalyticsConfigurationRequest } from '@/services/dashboardApi';
+import { fetchSoldPerformance, fetchActivity90d, fetchPriceDistribution, fetchCarGenerations, fetchCarDetail, fetchUserProfile, CarDetailFilters, fetchAnalyticsConfigurations, createAnalyticsConfiguration, deleteAnalyticsConfiguration, CreateAnalyticsConfigurationRequest, fetchDealerCars, createDealerCar, updateDealerCar, SaveDealerCarRequest } from '@/services/dashboardApi';
 
 export const useSoldPerformance = () => {
   return useQuery({
@@ -75,6 +75,34 @@ export const useDeleteAnalyticsConfiguration = () => {
     mutationFn: (id: string) => deleteAnalyticsConfiguration(id),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['analyticsConfigurations'] });
+    },
+  });
+};
+
+export const useDealerCars = () => {
+  return useQuery({
+    queryKey: ['dealerCars'],
+    queryFn: fetchDealerCars,
+    staleTime: 5 * 60 * 1000,
+  });
+};
+
+export const useCreateDealerCar = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (data: SaveDealerCarRequest) => createDealerCar(data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['dealerCars'] });
+    },
+  });
+};
+
+export const useUpdateDealerCar = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, data }: { id: number; data: SaveDealerCarRequest }) => updateDealerCar(id, data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['dealerCars'] });
     },
   });
 };

@@ -139,6 +139,86 @@ export const deleteAnalyticsConfiguration = async (id: string): Promise<void> =>
   if (!response.ok) throw new Error('Failed to delete configuration');
 };
 
+export interface DealerCarResponse {
+  id: Long;
+  userId: string;
+  make: string;
+  model: string;
+  generation: string | null;
+  year: number;
+  km: number;
+  ps: number;
+  fuelType: string | null;
+  gearbox: string | null;
+  engineSize: string | null;
+  color: string | null;
+  awd: boolean | null;
+  price: number;
+  status: string | null;
+  publishedAt: string | null;
+  soldAt: string | null;
+  daysOnMarket: number | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+type Long = number;
+
+export interface SaveDealerCarRequest {
+  make: string;
+  model: string;
+  generation?: string;
+  year: number;
+  km: number;
+  ps: number;
+  fuelType?: string;
+  gearbox?: string;
+  engineSize?: string;
+  color?: string;
+  awd?: boolean;
+  price: number;
+  status?: string;
+  publishedAt?: string;
+  soldAt?: string;
+}
+
+export const fetchDealerCars = async (): Promise<DealerCarResponse[]> => {
+  const response = await authFetch(`${API_ROOT}/dealer/cars`, {
+    headers: { ...getAuthHeaders(), 'ngrok-skip-browser-warning': 'true' },
+  });
+  if (!response.ok) throw new Error('Failed to fetch dealer cars');
+  return response.json();
+};
+
+const extractApiError = async (response: Response): Promise<string> => {
+  try {
+    const body = await response.clone().json();
+    return body?.message ?? body?.error ?? JSON.stringify(body);
+  } catch {
+    return await response.text().catch(() => `HTTP ${response.status}`);
+  }
+};
+
+export const createDealerCar = async (data: SaveDealerCarRequest): Promise<DealerCarResponse> => {
+  const response = await authFetch(`${API_ROOT}/dealer/cars`, {
+    method: 'POST',
+    headers: getAuthHeaders(),
+    body: JSON.stringify(data),
+  });
+  if (!response.ok) throw new Error(await extractApiError(response));
+  return response.json();
+};
+
+export const updateDealerCar = async (id: number, data: SaveDealerCarRequest): Promise<DealerCarResponse> => {
+  const response = await authFetch(`${API_ROOT}/dealer/cars/${id}`, {
+    method: 'PUT',
+    headers: getAuthHeaders(),
+    body: JSON.stringify(data),
+  });
+  if (!response.ok) throw new Error(await extractApiError(response));
+  return response.json();
+};
+
 export const fetchCarDetail = async (make: string, model: string, generation: string, filters?: CarDetailFilters): Promise<CarDetailResponse> => {
   const params = new URLSearchParams();
   if (filters?.minPs != null) params.set('minPs', String(filters.minPs));

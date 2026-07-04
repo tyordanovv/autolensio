@@ -1,7 +1,8 @@
-import { LayoutDashboard, BarChart3, LogOut, Globe, Bookmark, UserCircle, ClipboardList, Zap } from 'lucide-react';
+import { LayoutDashboard, BarChart3, LogOut, Globe, Bookmark, UserCircle, Car, Zap, Sun, Moon } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { NavLink } from '@/components/NavLink';
 import { useAuth } from '@/contexts/AuthContext';
+import { useTheme } from '@/contexts/ThemeContext';
 import { useTranslation } from 'react-i18next';
 import {
   Sidebar,
@@ -23,17 +24,18 @@ export function AppSidebar() {
   const { user, logout } = useAuth();
   const { t, i18n } = useTranslation();
   const { toast } = useToast();
+  const { theme, toggleTheme } = useTheme();
 
   const menuItems = [
     { title: t('nav.overview'), url: '/', icon: LayoutDashboard },
     { title: t('nav.advancedAnalytics'), url: '/analytics', icon: BarChart3 },
     { title: t('nav.savedConfigs'), url: '/saved-configs', icon: Bookmark },
+    { title: t('nav.garage'), url: '/garage', icon: Car },
     { title: t('nav.profile'), url: '/profile', icon: UserCircle },
   ];
 
   const comingSoonItems = [
     { title: t('nav.automaticAnalytics'), url: '/automatic-analytics', icon: Zap },
-    { title: t('nav.myListings'), icon: ClipboardList },
   ];
 
   const handleComingSoon = () => {
@@ -93,6 +95,23 @@ export function AppSidebar() {
 
       <SidebarFooter>
         <div className="p-4 border-t border-sidebar-border space-y-2">
+          {!collapsed && (
+            <div className="text-sm text-sidebar-foreground/70 truncate pb-1">
+              {user?.email}
+            </div>
+          )}
+
+          {/* Theme toggle */}
+          <Button
+            variant="ghost"
+            size={collapsed ? 'icon' : 'sm'}
+            onClick={toggleTheme}
+            className="w-full justify-start text-sidebar-foreground/70 hover:text-sidebar-foreground hover:bg-sidebar-accent"
+          >
+            {theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+            {!collapsed && <span className="ml-2">{theme === 'dark' ? 'Light mode' : 'Dark mode'}</span>}
+          </Button>
+
           {/* Language toggle */}
           <Button
             variant="ghost"
@@ -103,12 +122,6 @@ export function AppSidebar() {
             <Globe className="h-4 w-4" />
             {!collapsed && <span className="ml-2">{i18n.language === 'bg' ? 'English' : 'Български'}</span>}
           </Button>
-
-          {!collapsed && (
-            <div className="text-sm text-sidebar-foreground/70 truncate">
-              {user?.email}
-            </div>
-          )}
           <Button
             variant="ghost"
             size={collapsed ? 'icon' : 'sm'}
