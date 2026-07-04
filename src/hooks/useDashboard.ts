@@ -1,26 +1,10 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { fetchSoldPerformance, fetchActivity90d, fetchPriceDistribution, fetchCarGenerations, fetchCarDetail, fetchUserProfile, CarDetailFilters, fetchAnalyticsConfigurations, createAnalyticsConfiguration, deleteAnalyticsConfiguration, CreateAnalyticsConfigurationRequest, fetchDealerCars, createDealerCar, updateDealerCar, SaveDealerCarRequest } from '@/services/dashboardApi';
+import { fetchDashboardOverview, fetchCarGenerations, fetchCarDetail, fetchUserProfile, CarDetailFilters, fetchAnalyticsConfigurations, createAnalyticsConfiguration, deleteAnalyticsConfiguration, CreateAnalyticsConfigurationRequest, fetchDealerCars, createDealerCar, updateDealerCar, SaveDealerCarRequest } from '@/services/dashboardApi';
 
-export const useSoldPerformance = () => {
+export const useDashboardOverview = () => {
   return useQuery({
-    queryKey: ['soldPerformance'],
-    queryFn: fetchSoldPerformance,
-    staleTime: 5 * 60 * 1000,
-  });
-};
-
-export const useActivity90d = () => {
-  return useQuery({
-    queryKey: ['activity90d'],
-    queryFn: fetchActivity90d,
-    staleTime: 5 * 60 * 1000,
-  });
-};
-
-export const usePriceDistribution = () => {
-  return useQuery({
-    queryKey: ['priceDistribution'],
-    queryFn: fetchPriceDistribution,
+    queryKey: ['dashboardOverview'],
+    queryFn: fetchDashboardOverview,
     staleTime: 5 * 60 * 1000,
   });
 };

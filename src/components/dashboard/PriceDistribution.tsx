@@ -1,12 +1,13 @@
 import { useState } from 'react';
-import { PriceDistributionView } from '@/types/dashboard';
+import { DashboardOverviewItem } from '@/types/dashboard';
 import { Skeleton } from '@/components/ui/skeleton';
 import { DollarSign } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useTranslation } from 'react-i18next';
+import ConfidenceDot from './ConfidenceDot';
 
 interface PriceDistributionProps {
-  data: PriceDistributionView[];
+  data: DashboardOverviewItem[];
   isLoading: boolean;
 }
 
@@ -39,7 +40,7 @@ const PriceDistribution = ({ data, isLoading }: PriceDistributionProps) => {
 
   const visibleData = data.slice(0, visibleCount);
   const hasMore = visibleCount < data.length;
-  const maxPrice = Math.max(...data.map((d) => d.p75));
+  const maxPrice = Math.max(...data.map((d) => d.stats.priceP75), 1);
 
   return (
     <div className="space-y-4">
@@ -50,9 +51,10 @@ const PriceDistribution = ({ data, isLoading }: PriceDistributionProps) => {
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-3 sm:gap-4">
         {visibleData.map((item) => {
-          const p25Width = (item.p25 / maxPrice) * 100;
-          const medianWidth = (item.median / maxPrice) * 100;
-          const p75Width = (item.p75 / maxPrice) * 100;
+          const { stats } = item;
+          const p25Width = (stats.priceP25 / maxPrice) * 100;
+          const medianWidth = (stats.priceMedian / maxPrice) * 100;
+          const p75Width = (stats.priceP75 / maxPrice) * 100;
 
           return (
             <div key={`${item.make}-${item.model}-${item.computedGeneration}`} className="card-glass p-4 sm:p-5">
@@ -61,8 +63,11 @@ const PriceDistribution = ({ data, isLoading }: PriceDistributionProps) => {
                   <h3 className="font-semibold text-foreground truncate">{item.make} {item.model}</h3>
                   <p className="text-sm text-primary">{item.computedGeneration}</p>
                 </div>
-                <div className="p-2 rounded-lg bg-primary/10 flex-shrink-0">
-                  <DollarSign className="w-4 h-4 text-primary" />
+                <div className="flex items-center gap-2 flex-shrink-0">
+                  <ConfidenceDot confidence={stats.priceConfidence} soldCount={stats.soldCount} />
+                  <div className="p-2 rounded-lg bg-primary/10">
+                    <DollarSign className="w-4 h-4 text-primary" />
+                  </div>
                 </div>
               </div>
 
@@ -71,7 +76,7 @@ const PriceDistribution = ({ data, isLoading }: PriceDistributionProps) => {
                 <div className="space-y-1">
                   <div className="flex items-center justify-between text-sm">
                     <span className="text-muted-foreground">{t('priceDistribution.priceLow')}</span>
-                    <span className="font-medium text-foreground">{formatPrice(item.p25)}</span>
+                    <span className="font-medium text-foreground">{formatPrice(stats.priceP25)}</span>
                   </div>
                   <div className="h-2 bg-secondary rounded-full overflow-hidden">
                     <div className="h-full bg-blue-500/60 rounded-full transition-all duration-500" style={{ width: `${p25Width}%` }} />
@@ -81,7 +86,7 @@ const PriceDistribution = ({ data, isLoading }: PriceDistributionProps) => {
                 <div className="space-y-1">
                   <div className="flex items-center justify-between text-sm">
                     <span className="text-muted-foreground">{t('priceDistribution.priceMarket')}</span>
-                    <span className="font-semibold text-primary">{formatPrice(item.median)}</span>
+                    <span className="font-semibold text-primary">{formatPrice(stats.priceMedian)}</span>
                   </div>
                   <div className="h-3 bg-secondary rounded-full overflow-hidden">
                     <div className="h-full bg-gradient-to-r from-primary to-primary/60 rounded-full transition-all duration-500" style={{ width: `${medianWidth}%` }} />
@@ -91,7 +96,7 @@ const PriceDistribution = ({ data, isLoading }: PriceDistributionProps) => {
                 <div className="space-y-1">
                   <div className="flex items-center justify-between text-sm">
                     <span className="text-muted-foreground">{t('priceDistribution.priceHigh')}</span>
-                    <span className="font-medium text-foreground">{formatPrice(item.p75)}</span>
+                    <span className="font-medium text-foreground">{formatPrice(stats.priceP75)}</span>
                   </div>
                   <div className="h-2 bg-secondary rounded-full overflow-hidden">
                     <div className="h-full bg-green-500/60 rounded-full transition-all duration-500" style={{ width: `${p75Width}%` }} />
@@ -99,11 +104,16 @@ const PriceDistribution = ({ data, isLoading }: PriceDistributionProps) => {
                 </div>
               </div>
 
-              <div className="mt-4 pt-3 border-t border-border">
+              <div className="mt-4 pt-3 border-t border-border space-y-1.5">
                 <div className="flex items-center justify-between text-xs text-muted-foreground">
                   <span>{t('priceDistribution.priceRange')}</span>
-                  <span className="text-foreground font-medium">{formatPrice(item.p75 - item.p25)}</span>
+                  <span className="text-foreground font-medium">{formatPrice(stats.priceP75 - stats.priceP25)}</span>
                 </div>
+                {stats.askingGapPct != null && (
+                  <p className="text-xs text-muted-foreground">
+                    {t('stats.askingGap', { pct: stats.askingGapPct })}
+                  </p>
+                )}
               </div>
             </div>
           );

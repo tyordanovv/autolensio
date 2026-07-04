@@ -1,4 +1,4 @@
-import { useSoldPerformance, useActivity90d, usePriceDistribution } from '@/hooks/useDashboard';
+import { useDashboardOverview } from '@/hooks/useDashboard';
 import DashboardLayout from '@/components/layout/DashboardLayout';
 import SoldPerformanceTable from '@/components/dashboard/SoldPerformanceTable';
 import ActivityCards from '@/components/dashboard/ActivityCards';
@@ -12,24 +12,20 @@ import { useTranslation } from 'react-i18next';
 const Dashboard = () => {
   const { t } = useTranslation();
   const navigate = useNavigate();
-  const { data: soldData, isLoading: soldLoading, error: soldError } = useSoldPerformance();
-  const { data: activityData, isLoading: activityLoading, error: activityError } = useActivity90d();
-  const { data: priceData, isLoading: priceLoading, error: priceError } = usePriceDistribution();
+  const { data, isLoading, error } = useDashboardOverview();
 
-  const error = soldError || activityError || priceError;
-  const isLoading = soldLoading || activityLoading || priceLoading;
-
-  const avgDaysToSell = soldData?.length
-    ? Math.round(soldData.reduce((sum, v) => sum + v.avgDaysToSell, 0) / soldData.length)
+  const itemsWithVelocity = data?.filter(v => v.stats.dtsMedian != null) ?? [];
+  const avgDaysToSell = itemsWithVelocity.length
+    ? Math.round(itemsWithVelocity.reduce((sum, v) => sum + (v.stats.dtsMedian as number), 0) / itemsWithVelocity.length)
     : 0;
-  const totalActive = activityData?.reduce((sum, v) => sum + v.active, 0) ?? 0;
-  const avgSellThrough = activityData?.length
-    ? activityData.reduce((sum, v) => {
-        const total = v.active + v.soldLast90d;
-        return sum + (total > 0 ? (v.soldLast90d / total) * 100 : 0);
-      }, 0) / activityData.length
+  const totalActive = data?.reduce((sum, v) => sum + v.stats.activeCount, 0) ?? 0;
+  const avgSellThrough = data?.length
+    ? data.reduce((sum, v) => {
+        const total = v.stats.activeCount + v.stats.soldCount;
+        return sum + (total > 0 ? (v.stats.soldCount / total) * 100 : 0);
+      }, 0) / data.length
     : 0;
-  const modelsTracked = activityData?.length ?? 0;
+  const modelsTracked = data?.length ?? 0;
 
   const stats = [
     { label: t('dashboard.activeListings'), value: totalActive.toLocaleString(), icon: Activity, color: 'text-blue-500' },
@@ -89,9 +85,9 @@ const Dashboard = () => {
           ))}
         </div>
 
-        <SoldPerformanceTable data={soldData ?? []} isLoading={soldLoading} />
-        <ActivityCards data={activityData ?? []} isLoading={activityLoading} />
-        <PriceDistribution data={priceData ?? []} isLoading={priceLoading} />
+        <SoldPerformanceTable data={data ?? []} isLoading={isLoading} />
+        <ActivityCards data={data ?? []} isLoading={isLoading} />
+        <PriceDistribution data={data ?? []} isLoading={isLoading} />
       </div>
     </DashboardLayout>
   );

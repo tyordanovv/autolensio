@@ -1,32 +1,26 @@
-export interface SoldPerformanceView {
+export type Confidence = 'RED' | 'AMBER' | 'GREEN';
+
+export interface StatsBlock {
+  soldCount: number;
+  activeCount: number;
+  dtsMedian: number | null;
+  dtsP25: number | null;
+  dtsP75: number | null;
+  dtsConfidence: Confidence;
+  priceP25: number | null;
+  priceMedian: number | null;
+  priceP75: number | null;
+  askingMedian: number | null;
+  askingGapPct: number | null;
+  priceConfidence: Confidence;
+}
+
+export interface DashboardOverviewItem {
   make: string;
   model: string;
   computedGeneration: string;
-  soldUnits: number;
-  avgDaysToSell: number;
-}
-
-export interface Activity90dView {
-  make: string;
-  model: string;
-  computedGeneration: string;
-  active: number;
-  soldLast90d: number;
-}
-
-export interface PriceDistributionView {
-  make: string;
-  model: string;
-  computedGeneration: string;
-  p25: number;
-  median: number;
-  p75: number;
-}
-
-export interface DashboardResponse {
-  soldPerformanceViews: SoldPerformanceView[];
-  activity90dViews: Activity90dView[];
-  priceDistributionViews: PriceDistributionView[];
+  stats: StatsBlock;
+  inventoryTrap: boolean;
 }
 
 export interface CarGenerationDto {
@@ -40,25 +34,37 @@ export type CarGenerationsResponse = Record<string, Record<string, CarGeneration
 export interface FuelGearboxStat {
   fuelType: string;
   gearbox: string;
-  listingsCount: number;
-  avgPrice: number;
-  avgDaysOnMarket: number;
+  stats: StatsBlock;
 }
 
 export interface VelocityByPrice {
   priceBucket: string;
   soldUnits: number;
-  avgDaysToSell: number;
+  dtsMedian: number | null;
+  confidence: Confidence;
 }
 
 export interface VelocityByMileage {
   mileageRange: string;
   soldUnits: number;
-  avgDaysToSell: number;
+  dtsMedian: number | null;
+  confidence: Confidence;
 }
 
-export interface SoldUnitsTrend {
-  date: string;
+export interface SoldUnitsWeeklyTrend {
+  weekStart: string;
+  soldUnits: number;
+}
+
+export interface PriceSweetSpot {
+  bucket: string;
+  dtsMedian: number;
+  soldUnits: number;
+}
+
+export interface MileageSweetSpot {
+  bucket: string;
+  dtsMedian: number;
   soldUnits: number;
 }
 
@@ -68,8 +74,11 @@ export interface CarDetailResponse {
   computedGeneration: string;
   startYear: number;
   endYear: number | null;
+  stats: StatsBlock;
+  priceSweetSpot: PriceSweetSpot | null;
+  mileageSweetSpot: MileageSweetSpot | null;
   fuelGearboxStats: FuelGearboxStat[];
   velocityByPrice: VelocityByPrice[];
   velocityByMileage: VelocityByMileage[];
-  soldUnitsTrend: SoldUnitsTrend[];
+  soldUnitsWeeklyTrend: SoldUnitsWeeklyTrend[];
 }

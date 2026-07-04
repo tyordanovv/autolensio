@@ -1,13 +1,13 @@
 import { useState } from 'react';
-import { Activity90dView } from '@/types/dashboard';
+import { DashboardOverviewItem } from '@/types/dashboard';
 import { Skeleton } from '@/components/ui/skeleton';
-import { Activity, HelpCircle } from 'lucide-react';
+import { Activity, HelpCircle, AlertTriangle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { useTranslation } from 'react-i18next';
 
 interface ActivityCardsProps {
-  data: Activity90dView[];
+  data: DashboardOverviewItem[];
   isLoading: boolean;
 }
 
@@ -42,8 +42,9 @@ const ActivityCards = ({ data, isLoading }: ActivityCardsProps) => {
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4">
         {visibleData.map((item) => {
-          const totalActivity = item.active + item.soldLast90d;
-          const soldPercentage = totalActivity > 0 ? (item.soldLast90d / totalActivity) * 100 : 0;
+          const { stats } = item;
+          const totalActivity = stats.activeCount + stats.soldCount;
+          const soldPercentage = totalActivity > 0 ? (stats.soldCount / totalActivity) * 100 : 0;
 
           return (
             <div
@@ -57,9 +58,24 @@ const ActivityCards = ({ data, isLoading }: ActivityCardsProps) => {
                     {item.model} <span className="text-primary">({item.computedGeneration})</span>
                   </p>
                 </div>
-                <div className="p-2 rounded-lg bg-primary/10 flex-shrink-0">
-                  <Activity className="w-4 h-4 text-primary" />
-                </div>
+                {item.inventoryTrap ? (
+                  <TooltipProvider>
+                    <Tooltip>
+                      <TooltipTrigger asChild>
+                        <div className="p-2 rounded-lg bg-yellow-500/10 flex-shrink-0 cursor-help">
+                          <AlertTriangle className="w-4 h-4 text-yellow-500" />
+                        </div>
+                      </TooltipTrigger>
+                      <TooltipContent className="max-w-64 text-xs leading-relaxed">
+                        {t('activity.inventoryTrap')}
+                      </TooltipContent>
+                    </Tooltip>
+                  </TooltipProvider>
+                ) : (
+                  <div className="p-2 rounded-lg bg-primary/10 flex-shrink-0">
+                    <Activity className="w-4 h-4 text-primary" />
+                  </div>
+                )}
               </div>
 
               <div className="space-y-2 sm:space-y-3">
@@ -68,7 +84,7 @@ const ActivityCards = ({ data, isLoading }: ActivityCardsProps) => {
                     <div className="w-2 h-2 rounded-full bg-blue-500" />
                     <span className="text-xs sm:text-sm text-muted-foreground">{t('activity.active')}</span>
                   </div>
-                  <span className="font-semibold text-foreground">{item.active}</span>
+                  <span className="font-semibold text-foreground">{stats.activeCount}</span>
                 </div>
 
                 <div className="h-2 bg-secondary rounded-full overflow-hidden">

@@ -1,18 +1,19 @@
 import { useState, useMemo } from 'react';
-import { SoldPerformanceView } from '@/types/dashboard';
+import { DashboardOverviewItem } from '@/types/dashboard';
 import { Input } from '@/components/ui/input';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Search, ArrowUpDown } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useTranslation } from 'react-i18next';
+import ConfidenceDot from './ConfidenceDot';
 
 interface SoldPerformanceTableProps {
-  data: SoldPerformanceView[];
+  data: DashboardOverviewItem[];
   isLoading: boolean;
 }
 
-type SortField = 'make' | 'model' | 'soldUnits' | 'avgDaysToSell';
+type SortField = 'make' | 'model' | 'soldCount' | 'dtsMedian';
 type SortDirection = 'asc' | 'desc';
 
 const ITEMS_PER_PAGE = 10;
@@ -20,12 +21,12 @@ const ITEMS_PER_PAGE = 10;
 const SoldPerformanceTable = ({ data, isLoading }: SoldPerformanceTableProps) => {
   const { t } = useTranslation();
   const [search, setSearch] = useState('');
-  const [sortField, setSortField] = useState<SortField>('soldUnits');
+  const [sortField, setSortField] = useState<SortField>('soldCount');
   const [sortDirection, setSortDirection] = useState<SortDirection>('desc');
   const [visibleCount, setVisibleCount] = useState(ITEMS_PER_PAGE);
 
   const filteredAndSortedData = useMemo(() => {
-    let result = data.filter(
+    const result = data.filter(
       (item) =>
         item.make.toLowerCase().includes(search.toLowerCase()) ||
         item.model.toLowerCase().includes(search.toLowerCase()) ||
@@ -33,14 +34,21 @@ const SoldPerformanceTable = ({ data, isLoading }: SoldPerformanceTableProps) =>
     );
 
     result.sort((a, b) => {
-      const aValue = a[sortField];
-      const bValue = b[sortField];
       const modifier = sortDirection === 'asc' ? 1 : -1;
 
-      if (typeof aValue === 'string' && typeof bValue === 'string') {
-        return aValue.localeCompare(bValue) * modifier;
+      if (sortField === 'make' || sortField === 'model') {
+        return a[sortField].localeCompare(b[sortField]) * modifier;
       }
-      return ((aValue as number) - (bValue as number)) * modifier;
+      if (sortField === 'soldCount') {
+        return (a.stats.soldCount - b.stats.soldCount) * modifier;
+      }
+      // dtsMedian: nulls always sort last regardless of direction
+      const aVal = a.stats.dtsMedian;
+      const bVal = b.stats.dtsMedian;
+      if (aVal == null && bVal == null) return 0;
+      if (aVal == null) return 1;
+      if (bVal == null) return -1;
+      return (aVal - bVal) * modifier;
     });
 
     return result;
@@ -108,39 +116,49 @@ const SoldPerformanceTable = ({ data, isLoading }: SoldPerformanceTableProps) =>
               </TableHead>
               <TableHead className="hidden sm:table-cell">{t('soldPerformance.generation')}</TableHead>
               <TableHead>
-                <Button variant="ghost" size="sm" onClick={() => handleSort('soldUnits')} className="font-medium text-muted-foreground hover:text-foreground -ml-3 text-xs sm:text-sm">
+                <Button variant="ghost" size="sm" onClick={() => handleSort('soldCount')} className="font-medium text-muted-foreground hover:text-foreground -ml-3 text-xs sm:text-sm">
                   {t('soldPerformance.soldUnits')} <ArrowUpDown className="ml-1 sm:ml-2 h-3 w-3 sm:h-4 sm:w-4" />
                 </Button>
               </TableHead>
               <TableHead>
-                <Button variant="ghost" size="sm" onClick={() => handleSort('avgDaysToSell')} className="font-medium text-muted-foreground hover:text-foreground -ml-3 text-xs sm:text-sm">
+                <Button variant="ghost" size="sm" onClick={() => handleSort('dtsMedian')} className="font-medium text-muted-foreground hover:text-foreground -ml-3 text-xs sm:text-sm">
                   {t('soldPerformance.avgDaysToSell')} <ArrowUpDown className="ml-1 sm:ml-2 h-3 w-3 sm:h-4 sm:w-4" />
                 </Button>
               </TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
-            {visibleData.map((item) => (
-              <TableRow key={`${item.make}-${item.model}-${item.computedGeneration}`}>
-                <TableCell className="font-medium text-foreground text-xs sm:text-sm">{item.make}</TableCell>
-                <TableCell className="text-foreground text-xs sm:text-sm">{item.model}</TableCell>
-                <TableCell className="hidden sm:table-cell">
-                  <span className="px-2 py-1 rounded-md bg-primary/10 text-primary text-xs sm:text-sm">
-                    {item.computedGeneration}
-                  </span>
-                </TableCell>
-                <TableCell>
-                  <span className="font-semibold text-foreground text-xs sm:text-sm">{item.soldUnits}</span>
-                </TableCell>
-                <TableCell>
-                  <span className={`font-medium text-xs sm:text-sm ${
-                    item.avgDaysToSell <= 25 ? 'text-green-500' : item.avgDaysToSell <= 35 ? 'text-yellow-500' : 'text-red-500'
-                  }`}>
-                    {item.avgDaysToSell} {t('dashboard.days')}
-                  </span>
-                </TableCell>
-              </TableRow>
-            ))}
+            {visibleData.map((item) => {
+              const { stats } = item;
+              return (
+                <TableRow key={`${item.make}-${item.model}-${item.computedGeneration}`}>
+                  <TableCell className="font-medium text-foreground text-xs sm:text-sm">{item.make}</TableCell>
+                  <TableCell className="text-foreground text-xs sm:text-sm">{item.model}</TableCell>
+                  <TableCell className="hidden sm:table-cell">
+                    <span className="px-2 py-1 rounded-md bg-primary/10 text-primary text-xs sm:text-sm">
+                      {item.computedGeneration}
+                    </span>
+                  </TableCell>
+                  <TableCell>
+                    <span className="font-semibold text-foreground text-xs sm:text-sm">{stats.soldCount}</span>
+                  </TableCell>
+                  <TableCell>
+                    <div className="flex items-center gap-2">
+                      <ConfidenceDot confidence={stats.dtsConfidence} soldCount={stats.soldCount} />
+                      {stats.dtsMedian != null ? (
+                        <span className="font-medium text-xs sm:text-sm text-foreground">
+                          ~{stats.dtsMedian} {t('dashboard.days')} ({stats.dtsP25}–{stats.dtsP75})
+                        </span>
+                      ) : (
+                        <span className="text-xs sm:text-sm text-muted-foreground">
+                          {t('stats.notEnoughVelocityData')}
+                        </span>
+                      )}
+                    </div>
+                  </TableCell>
+                </TableRow>
+              );
+            })}
           </TableBody>
         </Table>
       </div>

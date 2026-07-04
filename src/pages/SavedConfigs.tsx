@@ -28,6 +28,8 @@ const configToFilters = (config: AnalyticsConfiguration): CarDetailFilters => ({
   minKm: config.minKm,
   maxKm: config.maxKm,
   fuel: config.fuel,
+  gearbox: config.gearbox,
+  allWheelDrive: config.allWheelDrive,
 });
 
 const FilterChip = ({ label }: { label: string }) => (
@@ -50,6 +52,8 @@ const buildFilterChips = (config: AnalyticsConfiguration, t: (key: string, opts?
   if (config.minPs != null || config.maxPs != null) {
     chips.push(`${config.minPs ?? '?'} – ${config.maxPs ?? '?'} PS`);
   }
+  if (config.gearbox) chips.push(t(`gearbox.${config.gearbox === 'semi-automatic' ? 'semiAutomatic' : config.gearbox}`, { defaultValue: config.gearbox }));
+  if (config.allWheelDrive != null) chips.push(`${t('analyticsDetail.allWheelDriveFilter')}: ${config.allWheelDrive ? t('common.yes') : t('common.no')}`);
   return chips;
 };
 

@@ -1,40 +1,16 @@
-import { SoldPerformanceView, Activity90dView, PriceDistributionView, CarGenerationsResponse, CarDetailResponse } from '@/types/dashboard';
+import { DashboardOverviewItem, CarGenerationsResponse, CarDetailResponse } from '@/types/dashboard';
 import { getAuthHeaders, authFetch } from '@/contexts/AuthContext';
 import { API_ROOT } from '@/lib/config';
 
 const API_BASE = `${API_ROOT}/dashboard`;
 
-export const fetchSoldPerformance = async (): Promise<SoldPerformanceView[]> => {
-  const response = await authFetch(`${API_BASE}/sold-performance`, {
+export const fetchDashboardOverview = async (): Promise<DashboardOverviewItem[]> => {
+  const response = await authFetch(`${API_BASE}/overview`, {
     headers: { ...getAuthHeaders(), 'ngrok-skip-browser-warning': 'true' },
   });
 
   if (!response.ok) {
-    throw new Error('Failed to fetch sold performance data');
-  }
-
-  return response.json();
-};
-
-export const fetchActivity90d = async (): Promise<Activity90dView[]> => {
-  const response = await authFetch(`${API_BASE}/activity-90d`, {
-    headers: { ...getAuthHeaders(), 'ngrok-skip-browser-warning': 'true' },
-  });
-
-  if (!response.ok) {
-    throw new Error('Failed to fetch activity data');
-  }
-
-  return response.json();
-};
-
-export const fetchPriceDistribution = async (): Promise<PriceDistributionView[]> => {
-  const response = await authFetch(`${API_BASE}/price-distribution`, {
-    headers: { ...getAuthHeaders(), 'ngrok-skip-browser-warning': 'true' },
-  });
-
-  if (!response.ok) {
-    throw new Error('Failed to fetch price distribution data');
+    throw new Error('Failed to fetch dashboard overview');
   }
 
   return response.json();
@@ -81,6 +57,8 @@ export interface CarDetailFilters {
   minKm?: number;
   maxKm?: number;
   fuel?: string;
+  gearbox?: string;
+  allWheelDrive?: boolean;
 }
 
 export interface AnalyticsConfiguration {
@@ -96,6 +74,8 @@ export interface AnalyticsConfiguration {
   minKm?: number;
   maxKm?: number;
   fuel?: string;
+  gearbox?: string;
+  allWheelDrive?: boolean;
   createdAt: string;
 }
 
@@ -111,6 +91,8 @@ export interface CreateAnalyticsConfigurationRequest {
   minKm?: number;
   maxKm?: number;
   fuel?: string;
+  gearbox?: string;
+  allWheelDrive?: boolean;
 }
 
 export const fetchAnalyticsConfigurations = async (): Promise<AnalyticsConfiguration[]> => {
@@ -228,6 +210,8 @@ export const fetchCarDetail = async (make: string, model: string, generation: st
   if (filters?.minKm != null) params.set('minKm', String(filters.minKm));
   if (filters?.maxKm != null) params.set('maxKm', String(filters.maxKm));
   if (filters?.fuel) params.set('fuel', filters.fuel);
+  if (filters?.gearbox) params.set('gearbox', filters.gearbox);
+  if (filters?.allWheelDrive != null) params.set('allWheelDrive', String(filters.allWheelDrive));
   const qs = params.toString();
   const url = `${API_ROOT}/cars/${encodeURIComponent(make)}/${encodeURIComponent(model)}/${encodeURIComponent(generation)}${qs ? `?${qs}` : ''}`;
   const response = await authFetch(url, {
