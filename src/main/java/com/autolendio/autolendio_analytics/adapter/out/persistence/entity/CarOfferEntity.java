@@ -83,6 +83,9 @@ public class CarOfferEntity {
     @ColumnTransformer(write = "?::jsonb")
     private Map<String, Object> carExtras = new HashMap<>();
 
+    @Column(name = "all_wheel_drive")
+    private Boolean allWheelDrive;
+
     @Column(name = "computed_generation")
     private String computedGeneration; // TODO this should be reference to CarGenerationEntity in the future
 
