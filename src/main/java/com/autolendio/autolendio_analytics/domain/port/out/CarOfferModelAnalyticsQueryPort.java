@@ -1,16 +1,10 @@
 package com.autolendio.autolendio_analytics.domain.port.out;
 
-import com.autolendio.autolendio_analytics.application.dto.model.*;
+import com.autolendio.autolendio_analytics.application.dto.model.CarOfferFilterQuery;
+import com.autolendio.autolendio_analytics.application.dto.model.SoldCarRaw;
 
 import java.util.List;
 
 public interface CarOfferModelAnalyticsQueryPort {
-
-    List<FuelGearboxStatsView> getFuelGearboxStats(CarOfferFilterQuery filter);
-
-    List<PriceVelocityView> getVelocityByPriceBucket(CarOfferFilterQuery filter);
-
-    List<MileageVelocityView> getVelocityByMileage(CarOfferFilterQuery filter);
-
-    List<SoldUnitsTrendView> getSoldUnitsTrend(CarOfferFilterQuery filter);
+    List<SoldCarRaw> findSoldOffers(CarOfferFilterQuery filter);
 }

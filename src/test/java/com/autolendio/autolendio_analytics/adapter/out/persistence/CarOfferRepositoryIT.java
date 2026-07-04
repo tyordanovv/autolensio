@@ -5,7 +5,9 @@ import com.autolendio.autolendio_analytics.adapter.out.persistence.entity.json.P
 import com.autolendio.autolendio_analytics.adapter.out.persistence.projection.dashboard.Activity90dProjection;
 import com.autolendio.autolendio_analytics.adapter.out.persistence.projection.dashboard.PriceDistributionProjection;
 import com.autolendio.autolendio_analytics.adapter.out.persistence.projection.dashboard.SoldPerformanceProjection;
+import com.autolendio.autolendio_analytics.adapter.out.persistence.projection.model.SoldCarRawProjection;
 import com.autolendio.autolendio_analytics.adapter.out.persistence.repository.CarOfferAnalyticsRepository;
+import com.autolendio.autolendio_analytics.application.dto.model.CarOfferFilterQuery;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -21,7 +23,8 @@ import java.time.LocalDate;
 import java.util.HashMap;
 import java.util.List;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.*;
+
 
 @Testcontainers
 @DataJpaTest
@@ -158,5 +161,105 @@ class CarOfferRepositoryIT {
         assertEquals("320d", view.getModel());
         assertEquals("G01", view.getComputedGeneration());
         assertEquals(new BigDecimal("20000.0"), view.getMedian());
+    }
+
+    // ── findSoldOffers ───────────────────────────────────────────────────────
+
+    @Test
+    void findSoldOffers_returnsOnlySoldMatchingMakeModel() {
+        // setup() already has one sold BMW and one active Audi
+        var filter = CarOfferFilterQuery.builder().make("BMW").model("320d").build();
+
+        List<SoldCarRawProjection> result = repository.findSoldOffers(filter);
+
+        assertEquals(1, result.size());
+        assertNotNull(result.getFirst().getSoldDate());
+    }
+
+    @Test
+    void findSoldOffers_excludesActiveListings() {
+        var filter = CarOfferFilterQuery.builder().make("Audi").model("A4").build();
+
+        List<SoldCarRawProjection> result = repository.findSoldOffers(filter);
+
+        assertEquals(0, result.size());
+    }
+
+    @Test
+    void findSoldOffers_mapsColumnsCorrectly() {
+        repository.deleteAll();
+
+        repository.save(CarOfferEntity.builder()
+                .platformId("BMW_ANALYTICS_1")
+                .make("BMW")
+                .model("320d")
+                .engine("Diesel")
+                .gearbox("Manual")
+                .km(85000)
+                .listingCreatedAt(LocalDate.now().minusDays(20))
+                .prices(List.of(new PriceHistoryJson(new BigDecimal("18000"), LocalDate.now().toString())))
+                .carExtras(new HashMap<>())
+                .isForSale(false)
+                .build());
+
+        var filter = CarOfferFilterQuery.builder().make("BMW").model("320d").build();
+        List<SoldCarRawProjection> result = repository.findSoldOffers(filter);
+
+        assertEquals(1, result.size());
+        SoldCarRawProjection row = result.getFirst();
+        assertEquals("Diesel", row.getEngine());
+        assertEquals("Manual", row.getGearbox());
+        assertEquals(85000, row.getKm());
+        assertEquals(new BigDecimal("18000"), row.getLastPrice());
+        assertEquals(LocalDate.now().minusDays(20), row.getListingCreatedAt());
+        assertNotNull(row.getSoldDate());
+    }
+
+    @Test
+    void findSoldOffers_filterByEngine_returnsMatchOnly() {
+        repository.deleteAll();
+
+        repository.save(CarOfferEntity.builder()
+                .platformId("BMW_DSL")
+                .make("BMW").model("320d")
+                .engine("Diesel").gearbox("Manual").km(80000)
+                .prices(List.of(new PriceHistoryJson(new BigDecimal("18000"), LocalDate.now().toString())))
+                .carExtras(new HashMap<>())
+                .isForSale(false).build());
+
+        repository.save(CarOfferEntity.builder()
+                .platformId("BMW_PTL")
+                .make("BMW").model("320d")
+                .engine("Petrol").gearbox("Auto").km(60000)
+                .prices(List.of(new PriceHistoryJson(new BigDecimal("22000"), LocalDate.now().toString())))
+                .carExtras(new HashMap<>())
+                .isForSale(false).build());
+
+        var filter = CarOfferFilterQuery.builder()
+                .make("BMW").model("320d").engine("Diesel").build();
+
+        List<SoldCarRawProjection> result = repository.findSoldOffers(filter);
+
+        assertEquals(1, result.size());
+        assertEquals("Diesel", result.getFirst().getEngine());
+    }
+
+    @Test
+    void findSoldOffers_nullPricesArrayYieldsNullLastPrice() {
+        repository.deleteAll();
+
+        repository.save(CarOfferEntity.builder()
+                .platformId("BMW_NOPRICE")
+                .make("BMW").model("320d")
+                .km(50000)
+                .prices(List.of())
+                .carExtras(new HashMap<>())
+                .isForSale(false).build());
+
+        var filter = CarOfferFilterQuery.builder().make("BMW").model("320d").build();
+        List<SoldCarRawProjection> result = repository.findSoldOffers(filter);
+
+        assertEquals(1, result.size());
+        assertNull(result.getFirst().getLastPrice());
     }
 }
