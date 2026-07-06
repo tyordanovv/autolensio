@@ -2,9 +2,8 @@ package com.autolendio.autolendio_analytics.adapter.out.persistence;
 
 import com.autolendio.autolendio_analytics.adapter.out.persistence.entity.CarOfferEntity;
 import com.autolendio.autolendio_analytics.adapter.out.persistence.entity.json.PriceHistoryJson;
-import com.autolendio.autolendio_analytics.adapter.out.persistence.projection.dashboard.Activity90dProjection;
-import com.autolendio.autolendio_analytics.adapter.out.persistence.projection.dashboard.PriceDistributionProjection;
-import com.autolendio.autolendio_analytics.adapter.out.persistence.projection.dashboard.SoldPerformanceProjection;
+import com.autolendio.autolendio_analytics.adapter.out.persistence.projection.dashboard.DashboardOverviewProjection;
+import com.autolendio.autolendio_analytics.adapter.out.persistence.projection.model.ActiveCarRawProjection;
 import com.autolendio.autolendio_analytics.adapter.out.persistence.projection.model.SoldCarRawProjection;
 import com.autolendio.autolendio_analytics.adapter.out.persistence.repository.CarOfferAnalyticsRepository;
 import com.autolendio.autolendio_analytics.application.dto.model.CarOfferFilterQuery;
@@ -46,220 +45,291 @@ class CarOfferRepositoryIT {
     @Autowired
     private CarOfferAnalyticsRepository repository;
 
+    private int platformSeq = 0;
+
     @BeforeEach
-    void setup() {
+    void cleanUp() {
         repository.deleteAll();
+    }
 
-        repository.save(CarOfferEntity.builder()
-                .platformId("BMW123")
-                .make("BMW")
-                .model("320d")
+    private CarOfferEntity.CarOfferEntityBuilder baseOffer(String make, String model) {
+        return CarOfferEntity.builder()
+                .platformId(make + "_" + model + "_" + (++platformSeq))
+                .make(make)
+                .model(model)
                 .computedGeneration("G01")
-                .listingCreatedAt(LocalDate.now().minusDays(10))
                 .carExtras(new HashMap<>())
-                .prices(List.of())
-                .isForSale(false)
-                .build());
+                .prices(List.of());
+    }
 
-        repository.save(CarOfferEntity.builder()
-                .platformId("AUDI123")
-                .make("Audi")
-                .model("A4")
-                .computedGeneration("B9")
-                .listingCreatedAt(LocalDate.now().minusDays(7))
-                .carExtras(new HashMap<>())
-                .prices(List.of())
+    /** Sold offer delisted {@code daysAgo} days ago after {@code lifetimeDays} on market. */
+    private CarOfferEntity soldOffer(String make, String model, int daysAgo, int lifetimeDays, String price) {
+        LocalDate delisted = LocalDate.now().minusDays(daysAgo);
+        return baseOffer(make, model)
+                .isForSale(false)
+                .delistedAt(delisted)
+                .listingCreatedAt(delisted.minusDays(lifetimeDays))
+                .prices(List.of(new PriceHistoryJson(new BigDecimal(price), delisted.toString())))
+                .build();
+    }
+
+    private CarOfferEntity activeOffer(String make, String model, String price) {
+        return baseOffer(make, model)
                 .isForSale(true)
-                .build());
+                .listingCreatedAt(LocalDate.now().minusDays(30))
+                .prices(List.of(new PriceHistoryJson(new BigDecimal(price), LocalDate.now().toString())))
+                .build();
     }
 
-    @Test
-    void testFindSoldPerformance() {
-        // Sold units are under 5 so performance projection should be empty
-        List<SoldPerformanceProjection> result = repository.findSoldPerformance();
-        assertEquals(0, result.size());
+    private CarOfferFilterQuery filter(String make, String model) {
+        return CarOfferFilterQuery.builder().make(make).model(model).build();
     }
 
-    @Test
-    void testFindSoldPerformanceWithData() {
-        repository.deleteAll();
-
-        // Create 5 sold BMWs to meet the query threshold
-        for (int i = 1; i <= 5; i++) {
-            repository.save(CarOfferEntity.builder()
-                    .platformId("BMW_SOLD_" + i)
-                    .make("BMW")
-                    .model("320d")
-                    .computedGeneration("G01")
-                    .listingCreatedAt(LocalDate.now().minusDays(30 + i))
-                    .carExtras(new HashMap<>())
-                    .prices(List.of(new PriceHistoryJson(new BigDecimal(20000 + i * 500), LocalDate.now().minusDays(i).toString())))
-                    .isForSale(false)
-                    .build());
-        }
-
-        // Create 3 sold Audis below the threshold
-        for (int i = 1; i <= 3; i++) {
-            repository.save(CarOfferEntity.builder()
-                    .platformId("AUDI_SOLD_" + i)
-                    .make("Audi")
-                    .model("A4")
-                    .computedGeneration("B9")
-                    .listingCreatedAt(LocalDate.now().minusDays(20 + i))
-                    .carExtras(new HashMap<>())
-                    .prices(List.of(new PriceHistoryJson(new BigDecimal(15000 + i * 400), LocalDate.now().minusDays(i).toString())))
-                    .isForSale(false)
-                    .build());
-        }
-
-        List<SoldPerformanceProjection> result = repository.findSoldPerformance();
-
-        // Only BMW should appear since sold >= 5
-        assertEquals(1, result.size());
-        SoldPerformanceProjection bmw = result.getFirst();
-        assertEquals("BMW", bmw.getMake());
-        assertEquals("320d", bmw.getModel());
-        assertEquals("G01", bmw.getComputedGeneration());
-        assertEquals(5L, bmw.getSoldUnits());
-        assertEquals(33, bmw.getAvgDaysToSell());
-    }
-
-
-    @Test
-    void testFindActivityLast90Days() {
-        List<Activity90dProjection> result = repository.findActivityLast90Days();
-
-        assertEquals(2, result.size()); // BMW and Audi
-        Activity90dProjection audi = result.stream()
-                .filter(r -> r.getMake().equals("Audi"))
-                .findFirst()
-                .orElseThrow();
-        assertEquals(1L, audi.getActive());
-        assertEquals(0L, audi.getSoldLast90d());
-    }
-
-    @Test
-    void testFindPriceDistribution() {
-        repository.deleteAll();
-
-        repository.save(CarOfferEntity.builder()
-                .platformId("BMW200")
-                .make("BMW")
-                .model("320d")
-                .computedGeneration("G01")
-                .isForSale(false)
-                .prices(List.of(new PriceHistoryJson(new BigDecimal("20000"), LocalDate.now().toString())))
-                .carExtras(new HashMap<>())
-                .listingCreatedAt(LocalDate.now().minusDays(5))
-                .build());
-
-        List<PriceDistributionProjection> result = repository.findPriceDistribution();
-
-        assertEquals(1, result.size());
-        PriceDistributionProjection view = result.getFirst();
-        assertEquals("BMW", view.getMake());
-        assertEquals("320d", view.getModel());
-        assertEquals("G01", view.getComputedGeneration());
-        assertEquals(new BigDecimal("20000.0"), view.getMedian());
-    }
-
-    // ── findSoldOffers ───────────────────────────────────────────────────────
+    // ── findSoldOffers: window, guard, population ────────────────────────────
 
     @Test
     void findSoldOffers_returnsOnlySoldMatchingMakeModel() {
-        // setup() already has one sold BMW and one active Audi
-        var filter = CarOfferFilterQuery.builder().make("BMW").model("320d").build();
+        repository.save(soldOffer("BMW", "320d", 10, 30, "18000"));
+        repository.save(activeOffer("BMW", "320d", "19000"));
+        repository.save(soldOffer("Audi", "A4", 10, 30, "15000"));
 
-        List<SoldCarRawProjection> result = repository.findSoldOffers(filter);
+        List<SoldCarRawProjection> result = repository.findSoldOffers(filter("BMW", "320d"));
 
         assertEquals(1, result.size());
-        assertNotNull(result.getFirst().getSoldDate());
     }
 
     @Test
-    void findSoldOffers_excludesActiveListings() {
-        var filter = CarOfferFilterQuery.builder().make("Audi").model("A4").build();
+    void findSoldOffers_soldDateIsDelistedAtNotUpdatedAt() {
+        LocalDate delisted = LocalDate.now().minusDays(10);
+        repository.save(soldOffer("BMW", "320d", 10, 30, "18000"));
 
-        List<SoldCarRawProjection> result = repository.findSoldOffers(filter);
+        List<SoldCarRawProjection> result = repository.findSoldOffers(filter("BMW", "320d"));
 
-        assertEquals(0, result.size());
+        // updated_at is "now" (just saved); soldDate must come from delisted_at instead
+        assertEquals(delisted, result.getFirst().getSoldDate());
+    }
+
+    @Test
+    void findSoldOffers_excludesDelistedOlderThan90Days() {
+        repository.save(soldOffer("BMW", "320d", 91, 30, "18000"));
+        repository.save(soldOffer("BMW", "320d", 89, 30, "18000"));
+
+        List<SoldCarRawProjection> result = repository.findSoldOffers(filter("BMW", "320d"));
+
+        assertEquals(1, result.size());
+        assertEquals(LocalDate.now().minusDays(89), result.getFirst().getSoldDate());
+    }
+
+    @Test
+    void findSoldOffers_excludesRepostJunkLifetimesUnderTwoDays() {
+        repository.save(soldOffer("BMW", "320d", 10, 0, "18000")); // same-day repost churn
+        repository.save(soldOffer("BMW", "320d", 10, 1, "18000")); // 1-day flip
+        repository.save(soldOffer("BMW", "320d", 10, 2, "18000")); // minimum plausible sale
+
+        List<SoldCarRawProjection> result = repository.findSoldOffers(filter("BMW", "320d"));
+
+        assertEquals(1, result.size());
+        assertEquals(LocalDate.now().minusDays(12), result.getFirst().getListingCreatedAt());
+    }
+
+    @Test
+    void findSoldOffers_excludesRowsWithoutListingCreatedAtOrDelistedAt() {
+        repository.save(baseOffer("BMW", "320d")
+                .isForSale(false)
+                .delistedAt(LocalDate.now().minusDays(10))
+                .listingCreatedAt(null)
+                .build());
+        repository.save(baseOffer("BMW", "320d")
+                .isForSale(false)
+                .delistedAt(null) // pre-backfill row without delist date
+                .listingCreatedAt(LocalDate.now().minusDays(40))
+                .build());
+
+        assertEquals(0, repository.findSoldOffers(filter("BMW", "320d")).size());
     }
 
     @Test
     void findSoldOffers_mapsColumnsCorrectly() {
-        repository.deleteAll();
-
-        repository.save(CarOfferEntity.builder()
-                .platformId("BMW_ANALYTICS_1")
-                .make("BMW")
-                .model("320d")
-                .engine("Diesel")
-                .gearbox("Manual")
+        LocalDate delisted = LocalDate.now().minusDays(10);
+        repository.save(baseOffer("BMW", "320d")
+                .engine("diesel")
+                .gearbox("manual")
                 .km(85000)
-                .listingCreatedAt(LocalDate.now().minusDays(20))
-                .prices(List.of(new PriceHistoryJson(new BigDecimal("18000"), LocalDate.now().toString())))
-                .carExtras(new HashMap<>())
                 .isForSale(false)
+                .delistedAt(delisted)
+                .listingCreatedAt(delisted.minusDays(20))
+                .prices(List.of(new PriceHistoryJson(new BigDecimal("18000"), delisted.toString())))
                 .build());
 
-        var filter = CarOfferFilterQuery.builder().make("BMW").model("320d").build();
-        List<SoldCarRawProjection> result = repository.findSoldOffers(filter);
+        SoldCarRawProjection row = repository.findSoldOffers(filter("BMW", "320d")).getFirst();
 
-        assertEquals(1, result.size());
-        SoldCarRawProjection row = result.getFirst();
-        assertEquals("Diesel", row.getEngine());
-        assertEquals("Manual", row.getGearbox());
+        assertEquals("diesel", row.getEngine());
+        assertEquals("manual", row.getGearbox());
         assertEquals(85000, row.getKm());
         assertEquals(new BigDecimal("18000"), row.getLastPrice());
-        assertEquals(LocalDate.now().minusDays(20), row.getListingCreatedAt());
-        assertNotNull(row.getSoldDate());
+        assertEquals(delisted.minusDays(20), row.getListingCreatedAt());
+        assertEquals(delisted, row.getSoldDate());
     }
 
     @Test
-    void findSoldOffers_filterByEngine_returnsMatchOnly() {
-        repository.deleteAll();
-
-        repository.save(CarOfferEntity.builder()
-                .platformId("BMW_DSL")
-                .make("BMW").model("320d")
-                .engine("Diesel").gearbox("Manual").km(80000)
-                .prices(List.of(new PriceHistoryJson(new BigDecimal("18000"), LocalDate.now().toString())))
-                .carExtras(new HashMap<>())
-                .isForSale(false).build());
-
-        repository.save(CarOfferEntity.builder()
-                .platformId("BMW_PTL")
-                .make("BMW").model("320d")
-                .engine("Petrol").gearbox("Auto").km(60000)
-                .prices(List.of(new PriceHistoryJson(new BigDecimal("22000"), LocalDate.now().toString())))
-                .carExtras(new HashMap<>())
-                .isForSale(false).build());
-
-        var filter = CarOfferFilterQuery.builder()
-                .make("BMW").model("320d").engine("Diesel").build();
-
-        List<SoldCarRawProjection> result = repository.findSoldOffers(filter);
-
-        assertEquals(1, result.size());
-        assertEquals("Diesel", result.getFirst().getEngine());
-    }
-
-    @Test
-    void findSoldOffers_nullPricesArrayYieldsNullLastPrice() {
-        repository.deleteAll();
-
-        repository.save(CarOfferEntity.builder()
-                .platformId("BMW_NOPRICE")
-                .make("BMW").model("320d")
-                .km(50000)
+    void findSoldOffers_emptyPricesArrayYieldsNullLastPrice() {
+        LocalDate delisted = LocalDate.now().minusDays(10);
+        repository.save(baseOffer("BMW", "320d")
+                .isForSale(false)
+                .delistedAt(delisted)
+                .listingCreatedAt(delisted.minusDays(20))
                 .prices(List.of())
-                .carExtras(new HashMap<>())
-                .isForSale(false).build());
+                .build());
 
-        var filter = CarOfferFilterQuery.builder().make("BMW").model("320d").build();
-        List<SoldCarRawProjection> result = repository.findSoldOffers(filter);
+        List<SoldCarRawProjection> result = repository.findSoldOffers(filter("BMW", "320d"));
 
         assertEquals(1, result.size());
         assertNull(result.getFirst().getLastPrice());
+    }
+
+    // ── findSoldOffers: new filter params ────────────────────────────────────
+
+    @Test
+    void findSoldOffers_filterByGearbox() {
+        LocalDate delisted = LocalDate.now().minusDays(10);
+        repository.save(baseOffer("BMW", "320d").gearbox("manual")
+                .isForSale(false).delistedAt(delisted).listingCreatedAt(delisted.minusDays(20)).build());
+        repository.save(baseOffer("BMW", "320d").gearbox("automatic")
+                .isForSale(false).delistedAt(delisted).listingCreatedAt(delisted.minusDays(20)).build());
+
+        var gearboxFilter = CarOfferFilterQuery.builder()
+                .make("BMW").model("320d").gearbox("automatic").build();
+
+        List<SoldCarRawProjection> result = repository.findSoldOffers(gearboxFilter);
+
+        assertEquals(1, result.size());
+        assertEquals("automatic", result.getFirst().getGearbox());
+    }
+
+    @Test
+    void findSoldOffers_filterByAllWheelDrive() {
+        LocalDate delisted = LocalDate.now().minusDays(10);
+        repository.save(baseOffer("BMW", "320d").allWheelDrive(true)
+                .isForSale(false).delistedAt(delisted).listingCreatedAt(delisted.minusDays(20)).build());
+        repository.save(baseOffer("BMW", "320d").allWheelDrive(false)
+                .isForSale(false).delistedAt(delisted).listingCreatedAt(delisted.minusDays(20)).build());
+        repository.save(baseOffer("BMW", "320d") // not yet standardized
+                .isForSale(false).delistedAt(delisted).listingCreatedAt(delisted.minusDays(20)).build());
+
+        var awdFilter = CarOfferFilterQuery.builder()
+                .make("BMW").model("320d").allWheelDrive(true).build();
+
+        assertEquals(1, repository.findSoldOffers(awdFilter).size());
+
+        var noAwdPreference = filter("BMW", "320d");
+        assertEquals(3, repository.findSoldOffers(noAwdPreference).size());
+    }
+
+    // ── findActiveOffers ─────────────────────────────────────────────────────
+
+    @Test
+    void findActiveOffers_returnsOnlyActiveMatchingFilter() {
+        repository.save(activeOffer("BMW", "320d", "19000"));
+        repository.save(soldOffer("BMW", "320d", 10, 30, "18000"));
+        repository.save(activeOffer("Audi", "A4", "15000"));
+
+        List<ActiveCarRawProjection> result = repository.findActiveOffers(filter("BMW", "320d"));
+
+        assertEquals(1, result.size());
+        assertEquals(new BigDecimal("19000"), result.getFirst().getLastPrice());
+    }
+
+    @Test
+    void findActiveOffers_appliesSameOptionalFilters() {
+        repository.save(baseOffer("BMW", "320d").engine("diesel").gearbox("manual")
+                .isForSale(true).listingCreatedAt(LocalDate.now().minusDays(5)).build());
+        repository.save(baseOffer("BMW", "320d").engine("petrol").gearbox("automatic")
+                .isForSale(true).listingCreatedAt(LocalDate.now().minusDays(5)).build());
+
+        var dieselFilter = CarOfferFilterQuery.builder()
+                .make("BMW").model("320d").engine("diesel").build();
+
+        List<ActiveCarRawProjection> result = repository.findActiveOffers(dieselFilter);
+
+        assertEquals(1, result.size());
+        assertEquals("diesel", result.getFirst().getEngine());
+    }
+
+    // ── findDashboardOverview ────────────────────────────────────────────────
+
+    @Test
+    void dashboardOverview_aggregatesActivesAndValidSoldsPerGeneration() {
+        // 2 actives asking 20000/22000
+        repository.save(activeOffer("BMW", "320d", "20000"));
+        repository.save(activeOffer("BMW", "320d", "22000"));
+        // 3 valid solds: 10, 20, 30 days to sell; prices 15000/16000/17000
+        repository.save(soldOffer("BMW", "320d", 10, 10, "15000"));
+        repository.save(soldOffer("BMW", "320d", 10, 20, "16000"));
+        repository.save(soldOffer("BMW", "320d", 10, 30, "17000"));
+        // excluded: outside window, repost junk, no generation
+        repository.save(soldOffer("BMW", "320d", 91, 50, "9000"));
+        repository.save(soldOffer("BMW", "320d", 10, 1, "9000"));
+        CarOfferEntity noGeneration = soldOffer("BMW", "320d", 10, 40, "9000");
+        noGeneration.setComputedGeneration(null);
+        repository.save(noGeneration);
+
+        List<DashboardOverviewProjection> result = repository.findDashboardOverview();
+
+        assertEquals(1, result.size());
+        DashboardOverviewProjection row = result.getFirst();
+        assertEquals("BMW", row.getMake());
+        assertEquals("320d", row.getModel());
+        assertEquals("G01", row.getComputedGeneration());
+        assertEquals(2L, row.getActiveCount());
+        assertEquals(3L, row.getSoldCount());
+        assertEquals(20.0, row.getDtsMedian());
+        assertEquals(15.0, row.getDtsP25());
+        assertEquals(25.0, row.getDtsP75());
+        assertEquals(0, new BigDecimal("16000").compareTo(row.getPriceMedian()));
+        assertEquals(0, new BigDecimal("21000").compareTo(row.getAskingMedian()));
+    }
+
+    @Test
+    void dashboardOverview_windowedSoldPricesExcludeJunkAndOldSales() {
+        // only this row may contribute to price stats
+        repository.save(soldOffer("BMW", "320d", 10, 10, "15000"));
+        // junk lifetime and out-of-window rows must not pollute price percentiles
+        repository.save(soldOffer("BMW", "320d", 10, 0, "99000"));
+        repository.save(soldOffer("BMW", "320d", 120, 50, "99000"));
+
+        DashboardOverviewProjection row = repository.findDashboardOverview().getFirst();
+
+        assertEquals(1L, row.getSoldCount());
+        assertEquals(0, new BigDecimal("15000").compareTo(row.getPriceMedian()));
+    }
+
+    @Test
+    void dashboardOverview_rowWithOnlyActivesHasNullSoldStats() {
+        repository.save(activeOffer("BMW", "320d", "20000"));
+
+        DashboardOverviewProjection row = repository.findDashboardOverview().getFirst();
+
+        assertEquals(1L, row.getActiveCount());
+        assertEquals(0L, row.getSoldCount());
+        assertNull(row.getDtsMedian());
+        assertNull(row.getPriceMedian());
+        assertEquals(0, new BigDecimal("20000").compareTo(row.getAskingMedian()));
+    }
+
+    @Test
+    void dashboardOverview_dropsConfigsWithNeitherActivesNorRecentValidSolds() {
+        repository.save(soldOffer("BMW", "320d", 120, 50, "18000")); // only an old sale
+
+        assertEquals(0, repository.findDashboardOverview().size());
+    }
+
+    @Test
+    void dashboardOverview_rowWithOnlySoldsHasNullAskingMedian() {
+        repository.save(soldOffer("BMW", "320d", 10, 10, "15000"));
+
+        DashboardOverviewProjection row = repository.findDashboardOverview().getFirst();
+
+        assertEquals(0L, row.getActiveCount());
+        assertNull(row.getAskingMedian());
     }
 }

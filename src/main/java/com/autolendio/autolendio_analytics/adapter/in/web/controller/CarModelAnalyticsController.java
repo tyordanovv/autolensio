@@ -38,6 +38,8 @@ public class CarModelAnalyticsController {
             @RequestParam(required = false) Integer minKm,
             @RequestParam(required = false) Integer maxKm,
             @RequestParam(required = false) String fuel,
+            @RequestParam(required = false) String gearbox,
+            @RequestParam(required = false) Boolean allWheelDrive,
             @AuthenticationPrincipal CustomUserDetails userDetails
     ) {
         String userId = userDetails.getUserId();
@@ -55,7 +57,7 @@ public class CarModelAnalyticsController {
                 minPs, maxPs,
                 effectiveMinYear, effectiveMaxYear,
                 minKm, maxKm,
-                fuel
+                fuel, gearbox, allWheelDrive
         );
 
         CarModelAnalyticsResponse response = analyticsQueryService.getModelAnalytics(

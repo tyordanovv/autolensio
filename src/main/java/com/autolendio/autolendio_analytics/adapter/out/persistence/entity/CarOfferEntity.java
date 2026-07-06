@@ -77,6 +77,11 @@ public class CarOfferEntity {
     @Column(name = "is_for_sale")
     private Boolean isForSale;
 
+    // Set by the scraper when is_for_sale flips true->false, cleared on revive.
+    // The analytics app never writes this column.
+    @Column(name = "delisted_at")
+    private LocalDate delistedAt;
+
     @Builder.Default
     @Convert(converter = JsonMapConverter.class)
     @Column(name = "car_extras", columnDefinition = "jsonb")

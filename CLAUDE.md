@@ -34,7 +34,7 @@ HTTP → adapter/in/web/controller → application/service → domain → adapte
 ```
 
 - **`domain/`** — Pure Java. Domain models with inner `record` value objects (e.g. `User.UserId`, `User.Email`), port interfaces in `port/in/` (use case contracts) and `port/out/` (repository contracts), and domain exceptions.
-- **`application/`** — Use case implementations, DTOs (commands, views, queries), mappers. `ModelAnalyticsQueryService` fires 4 sub-queries in parallel via `CompletableFuture`.
+- **`application/`** — Use case implementations, DTOs (commands, views, queries), mappers. `ModelAnalyticsQueryService` fetches raw sold + active offers once, then `SoldCarAnalyticsCalculator` derives all per-slice stats in Java. Every stats block is built through `ConfigStatsFactory`, which applies the confidence policy and the RED⇒null gating (see CHANGES.md).
 - **`adapter/in/web/`** — REST controllers, request/response DTOs, security classes (`CustomUserDetails`, `CustomUserDetailsService`).
 - **`adapter/out/persistence/`** — JPA entities, Spring Data repositories, port implementations, and JPA projections for native SQL result mapping.
 - **`infrastructure/`** — JWT (`JwtTokenProvider`, `JwtAuthenticationFilter`), `SecurityConfig`, `CacheConfig`, `GlobalExceptionHandler`.
@@ -53,6 +53,7 @@ HTTP → adapter/in/web/controller → application/service → domain → adapte
 - Flyway manages schema. Migrations in `src/main/resources/db/migration/`, schema: `public`.
 - `car_offers.prices` is a `JSONB` column storing a JSON array of price snapshots. Queries use `prices->-1->>'price'` for the latest price. Two custom JPA converters handle JSONB: `JsonMapConverter` and `PriceHistoryJsonConverter`.
 - All analytics SQL lives in `CarOfferAnalyticsRepository` as `@Query` native queries with JPA projection interfaces in `adapter/out/persistence/projection/`.
+- `car_offers.delisted_at` is the sell/delist date (set once by the scraper on the true→false flip, cleared on revive). All sold-side analytics window on it (90 days) with a ≥2-day lifetime guard; `updated_at` must never be used for day math — it is a generic audit column.
 
 ### Subscription enforcement
 
@@ -60,7 +61,7 @@ HTTP → adapter/in/web/controller → application/service → domain → adapte
 
 ### Caching
 
-In-memory `ConcurrentMapCacheManager` (no TTL) with 4 caches: `fuelGearboxStats`, `priceVelocity`, `mileageVelocity`, `soldUnitsTrend`. Cache key: `make:model:filterHashCode`.
+In-memory `ConcurrentMapCacheManager` (no TTL) with 2 caches on the raw-offer queries: `soldRawOffersV2` and `activeRawOffersV2`. Cache key: `CarOfferFilterQuery.cacheKey()` — a canonical string over all filter fields (never `hashCode()`).
 
 ## Key configuration
 

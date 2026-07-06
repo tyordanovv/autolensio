@@ -1,6 +1,7 @@
 package com.autolendio.autolendio_analytics.adapter.out.persistence.adapter.caroffer;
 
 import com.autolendio.autolendio_analytics.adapter.out.persistence.repository.CarOfferAnalyticsRepository;
+import com.autolendio.autolendio_analytics.application.dto.model.ActiveCarRaw;
 import com.autolendio.autolendio_analytics.application.dto.model.CarOfferFilterQuery;
 import com.autolendio.autolendio_analytics.application.dto.model.SoldCarRaw;
 import com.autolendio.autolendio_analytics.domain.port.out.CarOfferModelAnalyticsQueryPort;
@@ -11,6 +12,12 @@ import org.springframework.stereotype.Component;
 
 import java.util.List;
 
+/**
+ * Cache regions are V2 on purpose: the V1 region cached pre-refactor semantics
+ * (no delist window, no lifetime guard) under a collision-prone hashCode() key.
+ * The region rename guarantees no pre-refactor entry survives deployment; the
+ * canonical {@link CarOfferFilterQuery#cacheKey()} covers every filter field.
+ */
 @Component
 @RequiredArgsConstructor
 @Slf4j
@@ -18,8 +25,8 @@ public class CarOfferModelAnalyticsAdapter implements CarOfferModelAnalyticsQuer
     private final CarOfferAnalyticsRepository repository;
 
     @Override
-    @Cacheable(value = "soldRawOffers",
-            key = "#filter.make + ':' + #filter.model + ':' + #filter.hashCode()",
+    @Cacheable(value = "soldRawOffersV2",
+            key = "#filter.cacheKey()",
             unless = "#result == null or #result.isEmpty()")
     public List<SoldCarRaw> findSoldOffers(CarOfferFilterQuery filter) {
         log.debug("Fetching sold offers for filter: {}", filter);
@@ -32,6 +39,23 @@ public class CarOfferModelAnalyticsAdapter implements CarOfferModelAnalyticsQuer
                         p.getLastPrice(),
                         p.getListingCreatedAt(),
                         p.getSoldDate()
+                ))
+                .toList();
+    }
+
+    @Override
+    @Cacheable(value = "activeRawOffersV2",
+            key = "#filter.cacheKey()",
+            unless = "#result == null or #result.isEmpty()")
+    public List<ActiveCarRaw> findActiveOffers(CarOfferFilterQuery filter) {
+        log.debug("Fetching active offers for filter: {}", filter);
+        return repository.findActiveOffers(filter)
+                .stream()
+                .map(p -> new ActiveCarRaw(
+                        p.getEngine(),
+                        p.getGearbox(),
+                        p.getKm(),
+                        p.getLastPrice()
                 ))
                 .toList();
     }

@@ -18,7 +18,9 @@ public record ModelAnalyticsQuery(
         @Min(1900) @Max(9999) Integer maxYear,
         @Min(0) @Max(1_000_000) Integer minKm,
         @Min(0) @Max(1_000_000) Integer maxKm,
-        String fuel
+        String fuel,
+        String gearbox,
+        Boolean allWheelDrive
 ) {
     public ModelAnalyticsQuery {
         if (minPs != null && maxPs != null && minPs > maxPs)
@@ -47,7 +49,9 @@ public record ModelAnalyticsQuery(
                 maxYear != null ? maxYear.toString() : "",
                 minKm != null ? minKm.toString() : "",
                 maxKm != null ? maxKm.toString() : "",
-                fuel != null ? fuel : ""
+                fuel != null ? fuel : "",
+                gearbox != null ? gearbox : "",
+                allWheelDrive != null ? allWheelDrive.toString() : ""
         );
 
         try {
@@ -71,6 +75,8 @@ public record ModelAnalyticsQuery(
                 .minKm(minKm)
                 .maxKm(maxKm)
                 .engine(fuel)
+                .gearbox(gearbox)
+                .allWheelDrive(allWheelDrive)
                 .build();
     }
 }

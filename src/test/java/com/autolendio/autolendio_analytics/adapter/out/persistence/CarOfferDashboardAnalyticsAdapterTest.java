@@ -1,13 +1,9 @@
 package com.autolendio.autolendio_analytics.adapter.out.persistence;
 
 import com.autolendio.autolendio_analytics.adapter.out.persistence.adapter.caroffer.CarOfferDashboardAnalyticsAdapter;
-import com.autolendio.autolendio_analytics.adapter.out.persistence.projection.dashboard.Activity90dProjection;
-import com.autolendio.autolendio_analytics.adapter.out.persistence.projection.dashboard.PriceDistributionProjection;
-import com.autolendio.autolendio_analytics.adapter.out.persistence.projection.dashboard.SoldPerformanceProjection;
+import com.autolendio.autolendio_analytics.adapter.out.persistence.projection.dashboard.DashboardOverviewProjection;
 import com.autolendio.autolendio_analytics.adapter.out.persistence.repository.CarOfferAnalyticsRepository;
-import com.autolendio.autolendio_analytics.application.dto.dashboard.Activity90dView;
-import com.autolendio.autolendio_analytics.application.dto.dashboard.PriceDistributionView;
-import com.autolendio.autolendio_analytics.application.dto.dashboard.SoldPerformanceView;
+import com.autolendio.autolendio_analytics.application.dto.dashboard.DashboardOverviewRow;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -19,6 +15,7 @@ import java.math.BigDecimal;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 
 @ExtendWith(MockitoExtension.class)
 class CarOfferDashboardAnalyticsAdapterTest {
@@ -30,70 +27,56 @@ class CarOfferDashboardAnalyticsAdapterTest {
     private CarOfferDashboardAnalyticsAdapter adapter;
 
     @Test
-    void shouldMapSoldPerformanceProjectionToView() {
-        SoldPerformanceProjection projection = Mockito.mock(SoldPerformanceProjection.class);
+    void mapsProjectionAndRoundsInterpolatedDaysToWholeDays() {
+        DashboardOverviewProjection projection = Mockito.mock(DashboardOverviewProjection.class);
         Mockito.when(projection.getMake()).thenReturn("BMW");
         Mockito.when(projection.getModel()).thenReturn("320d");
         Mockito.when(projection.getComputedGeneration()).thenReturn("G01");
-        Mockito.when(projection.getSoldUnits()).thenReturn(10L);
-        Mockito.when(projection.getAvgDaysToSell()).thenReturn(15);
+        Mockito.when(projection.getActiveCount()).thenReturn(12L);
+        Mockito.when(projection.getSoldCount()).thenReturn(20L);
+        Mockito.when(projection.getDtsMedian()).thenReturn(19.5);
+        Mockito.when(projection.getDtsP25()).thenReturn(10.25);
+        Mockito.when(projection.getDtsP75()).thenReturn(33.75);
+        Mockito.when(projection.getPriceP25()).thenReturn(new BigDecimal("18000"));
+        Mockito.when(projection.getPriceMedian()).thenReturn(new BigDecimal("20000"));
+        Mockito.when(projection.getPriceP75()).thenReturn(new BigDecimal("22000"));
+        Mockito.when(projection.getAskingMedian()).thenReturn(new BigDecimal("21000"));
 
-        Mockito.when(repository.findSoldPerformance()).thenReturn(List.of(projection));
+        Mockito.when(repository.findDashboardOverview()).thenReturn(List.of(projection));
 
-        List<SoldPerformanceView> result = adapter.getSoldPerformance();
+        List<DashboardOverviewRow> result = adapter.getDashboardOverview();
 
-        assertEquals(1, result.size(), "Should return one SoldPerformanceView");
-        SoldPerformanceView view = result.getFirst();
-        assertEquals("BMW", view.make());
-        assertEquals("320d", view.model());
-        assertEquals("G01", view.computedGeneration());
-        assertEquals(10, view.soldUnits());
-        assertEquals(15, view.avgDaysToSell());
+        assertEquals(1, result.size());
+        DashboardOverviewRow row = result.getFirst();
+        assertEquals("BMW", row.make());
+        assertEquals("320d", row.model());
+        assertEquals("G01", row.computedGeneration());
+        assertEquals(12L, row.activeCount());
+        assertEquals(20L, row.soldCount());
+        assertEquals(20, row.dtsMedian());
+        assertEquals(10, row.dtsP25());
+        assertEquals(34, row.dtsP75());
+        assertEquals(new BigDecimal("20000"), row.priceMedian());
+        assertEquals(new BigDecimal("21000"), row.askingMedian());
     }
 
     @Test
-    void shouldMapActivity90dProjectionToView() {
-        Activity90dProjection projection = Mockito.mock(Activity90dProjection.class);
+    void keepsNullAggregatesNullAndDefaultsNullCountsToZero() {
+        DashboardOverviewProjection projection = Mockito.mock(DashboardOverviewProjection.class);
         Mockito.when(projection.getMake()).thenReturn("Audi");
         Mockito.when(projection.getModel()).thenReturn("A4");
         Mockito.when(projection.getComputedGeneration()).thenReturn("B9");
-        Mockito.when(projection.getActive()).thenReturn(20L);
-        Mockito.when(projection.getSoldLast90d()).thenReturn(5L);
+        Mockito.when(projection.getActiveCount()).thenReturn(3L);
+        Mockito.when(projection.getSoldCount()).thenReturn(null);
+        Mockito.when(projection.getDtsMedian()).thenReturn(null);
 
-        Mockito.when(repository.findActivityLast90Days()).thenReturn(List.of(projection));
+        Mockito.when(repository.findDashboardOverview()).thenReturn(List.of(projection));
 
-        List<Activity90dView> result = adapter.getActivityLast90Days();
+        DashboardOverviewRow row = adapter.getDashboardOverview().getFirst();
 
-        assertEquals(1, result.size());
-        Activity90dView view = result.getFirst();
-        assertEquals("Audi", view.make());
-        assertEquals("A4", view.model());
-        assertEquals("B9", view.computedGeneration());
-        assertEquals(20L, view.active());
-        assertEquals(5L, view.soldLast90d());
-    }
-
-    @Test
-    void shouldMapPriceDistributionProjectionToView() {
-        PriceDistributionProjection projection = Mockito.mock(PriceDistributionProjection.class);
-        Mockito.when(projection.getMake()).thenReturn("Mercedes");
-        Mockito.when(projection.getModel()).thenReturn("C-Class");
-        Mockito.when(projection.getComputedGeneration()).thenReturn("W206");
-        Mockito.when(projection.getP25()).thenReturn(new BigDecimal("20000"));
-        Mockito.when(projection.getMedian()).thenReturn(new BigDecimal("25000"));
-        Mockito.when(projection.getP75()).thenReturn(new BigDecimal("30000"));
-
-        Mockito.when(repository.findPriceDistribution()).thenReturn(List.of(projection));
-
-        List<PriceDistributionView> result = adapter.getPriceDistribution();
-
-        assertEquals(1, result.size());
-        PriceDistributionView view = result.getFirst();
-        assertEquals("Mercedes", view.make());
-        assertEquals("C-Class", view.model());
-        assertEquals("W206", view.computedGeneration());
-        assertEquals(new BigDecimal("20000"), view.p25());
-        assertEquals(new BigDecimal("25000"), view.median());
-        assertEquals(new BigDecimal("30000"), view.p75());
+        assertEquals(3L, row.activeCount());
+        assertEquals(0L, row.soldCount());
+        assertNull(row.dtsMedian());
+        assertNull(row.priceMedian());
     }
 }

@@ -1,12 +1,12 @@
 package com.autolendio.autolendio_analytics.application.service;
 
-import com.autolendio.autolendio_analytics.application.dto.dashboard.Activity90dView;
-import com.autolendio.autolendio_analytics.application.dto.dashboard.PriceDistributionView;
-import com.autolendio.autolendio_analytics.application.dto.dashboard.SoldPerformanceView;
+import com.autolendio.autolendio_analytics.application.dto.dashboard.DashboardOverviewRow;
+import com.autolendio.autolendio_analytics.application.dto.dashboard.DashboardRowView;
+import com.autolendio.autolendio_analytics.domain.model.analytics.Confidence;
 import com.autolendio.autolendio_analytics.domain.port.out.CarOfferDashboardAnalyticsQueryPort;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -14,7 +14,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import java.math.BigDecimal;
 import java.util.List;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.*;
 
 @ExtendWith(MockitoExtension.class)
 class DashboardQueryServiceTest {
@@ -22,56 +22,81 @@ class DashboardQueryServiceTest {
     @Mock
     private CarOfferDashboardAnalyticsQueryPort analyticsQueryPort;
 
-    @InjectMocks
     private DashboardQueryService service;
 
-    @Test
-    void shouldReturnSoldPerformance() {
-        SoldPerformanceView view = new SoldPerformanceView("BMW", "320d", "G01", 10, 15);
-        Mockito.when(analyticsQueryPort.getSoldPerformance()).thenReturn(List.of(view));
+    @BeforeEach
+    void setUp() {
+        // trap thresholds: >= 10 actives and dtsMedian > 45
+        service = new DashboardQueryService(
+                analyticsQueryPort, new ConfigStatsFactory(5, 15, 5, 15), 10, 45);
+    }
 
-        List<SoldPerformanceView> result = service.getSoldPerformance();
-
-        assertEquals(1, result.size());
-        SoldPerformanceView first = result.getFirst();
-        assertEquals("BMW", first.make());
-        assertEquals("320d", first.model());
-        assertEquals("G01", first.computedGeneration());
-        assertEquals(10, first.soldUnits());
-        assertEquals(15, first.avgDaysToSell());
+    private DashboardOverviewRow row(long activeCount, long soldCount, Integer dtsMedian) {
+        return new DashboardOverviewRow("BMW", "320d", "G01",
+                activeCount, soldCount,
+                dtsMedian, dtsMedian != null ? dtsMedian - 10 : null, dtsMedian != null ? dtsMedian + 10 : null,
+                new BigDecimal("18000"), new BigDecimal("20000"), new BigDecimal("22000"),
+                new BigDecimal("21000"));
     }
 
     @Test
-    void shouldReturnActivityLast90Days() {
-        Activity90dView view = new Activity90dView("Audi", "A4", "B9", 20, 5);
-        Mockito.when(analyticsQueryPort.getActivityLast90Days()).thenReturn(List.of(view));
+    void mapsRowThroughStatsFactory() {
+        Mockito.when(analyticsQueryPort.getDashboardOverview()).thenReturn(List.of(row(12, 20, 30)));
 
-        List<Activity90dView> result = service.getActivityLast90Days();
+        List<DashboardRowView> result = service.getOverview();
 
         assertEquals(1, result.size());
-        Activity90dView first = result.getFirst();
-        assertEquals("Audi", first.make());
-        assertEquals("A4", first.model());
-        assertEquals("B9", first.computedGeneration());
-        assertEquals(20L, first.active());
-        assertEquals(5L, first.soldLast90d());
+        DashboardRowView view = result.getFirst();
+        assertEquals("BMW", view.make());
+        assertEquals("320d", view.model());
+        assertEquals("G01", view.computedGeneration());
+        assertEquals(20, view.stats().soldCount());
+        assertEquals(12, view.stats().activeCount());
+        assertEquals(30, view.stats().dtsMedian());
+        assertEquals(Confidence.GREEN, view.stats().dtsConfidence());
+        assertEquals(new BigDecimal("20000"), view.stats().priceMedian());
+        assertEquals(5, view.stats().askingGapPct()); // 21000 vs 20000
     }
 
     @Test
-    void shouldReturnPriceDistribution() {
-        PriceDistributionView view = new PriceDistributionView("Mercedes", "C-Class", "W206",
-                new BigDecimal("20000"), new BigDecimal("25000"), new BigDecimal("30000"));
-        Mockito.when(analyticsQueryPort.getPriceDistribution()).thenReturn(List.of(view));
+    void redVelocityRowSerializesWithNullDtsButKeepsCounts() {
+        Mockito.when(analyticsQueryPort.getDashboardOverview()).thenReturn(List.of(row(12, 3, 30)));
 
-        List<PriceDistributionView> result = service.getPriceDistribution();
+        DashboardRowView view = service.getOverview().getFirst();
 
-        assertEquals(1, result.size());
-        PriceDistributionView first = result.getFirst();
-        assertEquals("Mercedes", first.make());
-        assertEquals("C-Class", first.model());
-        assertEquals("W206", first.computedGeneration());
-        assertEquals(new BigDecimal("20000"), first.p25());
-        assertEquals(new BigDecimal("25000"), first.median());
-        assertEquals(new BigDecimal("30000"), first.p75());
+        assertEquals(3, view.stats().soldCount());
+        assertEquals(Confidence.RED, view.stats().dtsConfidence());
+        assertNull(view.stats().dtsMedian());
+        assertNull(view.stats().dtsP25());
+        assertNull(view.stats().dtsP75());
+    }
+
+    @Test
+    void flagsInventoryTrapWhenActivesHighAndMedianSlow() {
+        Mockito.when(analyticsQueryPort.getDashboardOverview()).thenReturn(List.of(row(10, 20, 46)));
+
+        assertTrue(service.getOverview().getFirst().inventoryTrap());
+    }
+
+    @Test
+    void noTrapWhenActivesBelowThreshold() {
+        Mockito.when(analyticsQueryPort.getDashboardOverview()).thenReturn(List.of(row(9, 20, 60)));
+
+        assertFalse(service.getOverview().getFirst().inventoryTrap());
+    }
+
+    @Test
+    void noTrapWhenMedianAtOrBelowThreshold() {
+        Mockito.when(analyticsQueryPort.getDashboardOverview()).thenReturn(List.of(row(15, 20, 45)));
+
+        assertFalse(service.getOverview().getFirst().inventoryTrap());
+    }
+
+    @Test
+    void noTrapWhenVelocityIsRedEvenIfRawMedianSlow() {
+        // 3 solds → RED → dtsMedian gated to null → an indefensible number can't flag a trap
+        Mockito.when(analyticsQueryPort.getDashboardOverview()).thenReturn(List.of(row(30, 3, 90)));
+
+        assertFalse(service.getOverview().getFirst().inventoryTrap());
     }
 }

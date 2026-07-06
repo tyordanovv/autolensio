@@ -1,97 +1,106 @@
 package com.autolendio.autolendio_analytics.adapter.out.persistence.repository;
 
 import com.autolendio.autolendio_analytics.adapter.out.persistence.entity.CarOfferEntity;
-import com.autolendio.autolendio_analytics.adapter.out.persistence.projection.dashboard.Activity90dProjection;
-import com.autolendio.autolendio_analytics.adapter.out.persistence.projection.dashboard.PriceDistributionProjection;
-import com.autolendio.autolendio_analytics.adapter.out.persistence.projection.dashboard.SoldPerformanceProjection;
-import com.autolendio.autolendio_analytics.adapter.out.persistence.projection.model.InventoryTrapProjection;
+import com.autolendio.autolendio_analytics.adapter.out.persistence.projection.dashboard.DashboardOverviewProjection;
+import com.autolendio.autolendio_analytics.adapter.out.persistence.projection.model.ActiveCarRawProjection;
 import com.autolendio.autolendio_analytics.adapter.out.persistence.projection.model.SoldCarRawProjection;
 import com.autolendio.autolendio_analytics.application.dto.model.CarOfferFilterQuery;
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 import java.util.List;
 
+/**
+ * All analytics SQL. Shared statistical-honesty rules (see CHANGES.md):
+ * <ul>
+ *   <li>sold-side aggregates are windowed on {@code delisted_at} (last 90 days), never on
+ *       listing date — windowing on listing date drops slow sellers and biases
+ *       days-to-sell down</li>
+ *   <li>sold rows must have lived ≥ 2 days ({@code delisted_at - listing_created_at >= 2}):
+ *       dealers delete-and-repost listings to bump them, and a 0–1 day "sale" is almost
+ *       never a real sale. Full repost dedup is a future task; this guard is the placeholder.</li>
+ *   <li>{@code listing_created_at IS NOT NULL} everywhere, so row counts and day
+ *       computations describe the same population</li>
+ *   <li>days-to-sell comes only from sold listings; active listings supply price context
+ *       (asking median) and are never staleness-filtered on updated_at — the scraper's
+ *       NOOP path leaves updated_at untouched for stable-priced actives, while
+ *       is_for_sale itself is refreshed on every successful daily scrape</li>
+ * </ul>
+ */
 @Repository
 public interface CarOfferAnalyticsRepository extends JpaRepository<CarOfferEntity, Long> {
-    Page<CarOfferEntity> findByAllWheelDriveIsNull(Pageable pageable);
 
+    /**
+     * Backfills all_wheel_drive from car_extras ("4x4" in any top-level array value,
+     * case-insensitive) for one batch of unprocessed rows.
+     * <p>
+     * Deliberately a native bulk UPDATE and not an entity save: this job also touches
+     * sold rows, and a JPA save would bump {@code updated_at} via {@code @UpdateTimestamp},
+     * silently moving the historical delist approximation used by the delisted_at backfill.
+     */
+    @Modifying
+    @Query(value = """
+        UPDATE car_offers
+        SET all_wheel_drive = EXISTS (
+            SELECT 1
+            FROM jsonb_each(car_offers.car_extras) e
+            CROSS JOIN LATERAL jsonb_array_elements_text(e.value) v(val)
+            WHERE jsonb_typeof(e.value) = 'array'
+              AND LOWER(v.val) = '4x4'
+        )
+        WHERE id IN (
+            SELECT id FROM car_offers WHERE all_wheel_drive IS NULL LIMIT :batchSize
+        )
+        """, nativeQuery = true)
+    int standardizeAllWheelDriveBatch(@Param("batchSize") int batchSize);
+
+    /**
+     * One row per (make, model, computed_generation) — the single source for every
+     * dashboard list (fastest sellers, inventory traps, volume leaders, price overview
+     * are all frontend sorts/filters of this result).
+     */
     @Query(value = """
         SELECT
           make,
           model,
           computed_generation AS computedGeneration,
-          COUNT(*) AS soldUnits,
-          ROUND(AVG(updated_at::date - listing_created_at)) AS avgDaysToSell
-        FROM car_offers
-        WHERE is_for_sale = false
-          AND listing_created_at IS NOT NULL
-          AND computed_generation IS NOT NULL
-        GROUP BY make, model, computed_generation
-        HAVING COUNT(*) >= 5
-        ORDER BY avgDaysToSell
-        """,
-            nativeQuery = true)
-    List<SoldPerformanceProjection> findSoldPerformance();
-
-    @Query(value = """
-        SELECT
-          make,
-          model,
-          computed_generation AS computedGeneration,
-          SUM(CASE WHEN is_for_sale THEN 1 ELSE 0 END) AS active,
-          SUM(CASE WHEN NOT is_for_sale THEN 1 ELSE 0 END) AS soldLast90d
-        FROM car_offers
-        WHERE listing_created_at >= CURRENT_DATE - INTERVAL '90 days'
-          AND computed_generation IS NOT NULL
-        GROUP BY make, model, computed_generation
-        """,
-            nativeQuery = true)
-    List<Activity90dProjection> findActivityLast90Days();
-
-    @Query(value = """
-        SELECT
-          make,
-          model,
-          computed_generation AS computedGeneration,
-          PERCENTILE_CONT(0.25) WITHIN GROUP (ORDER BY price) AS p25,
-          PERCENTILE_CONT(0.5)  WITHIN GROUP (ORDER BY price) AS median,
-          PERCENTILE_CONT(0.75) WITHIN GROUP (ORDER BY price) AS p75
+          COUNT(*) FILTER (WHERE is_active) AS activeCount,
+          COUNT(*) FILTER (WHERE sold_valid) AS soldCount,
+          PERCENTILE_CONT(0.5)  WITHIN GROUP (ORDER BY days_to_sell) FILTER (WHERE sold_valid) AS dtsMedian,
+          PERCENTILE_CONT(0.25) WITHIN GROUP (ORDER BY days_to_sell) FILTER (WHERE sold_valid) AS dtsP25,
+          PERCENTILE_CONT(0.75) WITHIN GROUP (ORDER BY days_to_sell) FILTER (WHERE sold_valid) AS dtsP75,
+          PERCENTILE_CONT(0.25) WITHIN GROUP (ORDER BY last_price) FILTER (WHERE sold_valid) AS priceP25,
+          PERCENTILE_CONT(0.5)  WITHIN GROUP (ORDER BY last_price) FILTER (WHERE sold_valid) AS priceMedian,
+          PERCENTILE_CONT(0.75) WITHIN GROUP (ORDER BY last_price) FILTER (WHERE sold_valid) AS priceP75,
+          PERCENTILE_CONT(0.5)  WITHIN GROUP (ORDER BY last_price) FILTER (WHERE is_active) AS askingMedian
         FROM (
           SELECT
             make,
             model,
             computed_generation,
-            (prices->-1->>'price')::NUMERIC AS price
+            COALESCE(is_for_sale, false) AS is_active,
+            (NOT COALESCE(is_for_sale, true)
+              AND delisted_at >= CURRENT_DATE - INTERVAL '90 days'
+              AND (delisted_at - listing_created_at) >= 2) AS sold_valid,
+            (delisted_at - listing_created_at) AS days_to_sell,
+            (prices->-1->>'price')::NUMERIC AS last_price
           FROM car_offers
-          WHERE is_for_sale = false
-            AND prices IS NOT NULL
-            AND jsonb_array_length(prices) > 0
-            AND computed_generation IS NOT NULL
+          WHERE computed_generation IS NOT NULL
+            AND listing_created_at IS NOT NULL
         ) t
         GROUP BY make, model, computed_generation
-        """,
-            nativeQuery = true)
-    List<PriceDistributionProjection> findPriceDistribution();
-
-    @Query(value = """
-        SELECT
-          make,
-          model,
-          computed_generation AS computedGeneration,
-          COUNT(*) FILTER (WHERE is_for_sale) AS active,
-          ROUND(AVG(updated_at::date - listing_created_at)) FILTER (WHERE NOT is_for_sale) AS avgDaysToSell
-        FROM car_offers
-        GROUP BY make, model, computed_generation
-        HAVING COUNT(*) FILTER (WHERE is_for_sale) >= 10
-           AND AVG(updated_at::date - listing_created_at) FILTER (WHERE NOT is_for_sale) > 45
+        HAVING COUNT(*) FILTER (WHERE is_active) > 0
+            OR COUNT(*) FILTER (WHERE sold_valid) > 0
         """, nativeQuery = true)
-    List<InventoryTrapProjection> findInventoryTraps();
+    List<DashboardOverviewProjection> findDashboardOverview();
 
+    /**
+     * Sold offers for the detail page. Same 90-day delist window and ≥2-day lifetime
+     * guard as the dashboard, so both surfaces describe the same population.
+     */
     @Query(value = """
         SELECT
             co.engine,
@@ -99,7 +108,7 @@ public interface CarOfferAnalyticsRepository extends JpaRepository<CarOfferEntit
             co.km,
             (co.prices->-1->>'price')::NUMERIC AS lastPrice,
             co.listing_created_at AS listingCreatedAt,
-            co.updated_at::date AS soldDate
+            co.delisted_at AS soldDate
         FROM car_offers co
         WHERE co.make = :#{#filter.make}
           AND co.model = :#{#filter.model}
@@ -111,7 +120,41 @@ public interface CarOfferAnalyticsRepository extends JpaRepository<CarOfferEntit
           AND (CAST(:#{#filter.minKm} AS INTEGER) IS NULL OR co.km >= :#{#filter.minKm})
           AND (CAST(:#{#filter.maxKm} AS INTEGER) IS NULL OR co.km <= :#{#filter.maxKm})
           AND (CAST(:#{#filter.engine} AS TEXT) IS NULL OR co.engine = :#{#filter.engine})
+          AND (CAST(:#{#filter.gearbox} AS TEXT) IS NULL OR co.gearbox = :#{#filter.gearbox})
+          AND (CAST(:#{#filter.allWheelDrive} AS BOOLEAN) IS NULL OR co.all_wheel_drive = :#{#filter.allWheelDrive})
           AND co.is_for_sale = false
+          AND co.listing_created_at IS NOT NULL
+          AND co.delisted_at >= CURRENT_DATE - INTERVAL '90 days'
+          AND (co.delisted_at - co.listing_created_at) >= 2
         """, nativeQuery = true)
     List<SoldCarRawProjection> findSoldOffers(@Param("filter") CarOfferFilterQuery filter);
+
+    /**
+     * Active offers matching the same filter — price context (asking prices) and active
+     * counts only; never feeds days-to-sell. Active = current by definition, so no time
+     * window; see class javadoc for why there is no updated_at staleness filter.
+     */
+    @Query(value = """
+        SELECT
+            co.engine,
+            co.gearbox,
+            co.km,
+            (co.prices->-1->>'price')::NUMERIC AS lastPrice
+        FROM car_offers co
+        WHERE co.make = :#{#filter.make}
+          AND co.model = :#{#filter.model}
+          AND (CAST(:#{#filter.generation} AS TEXT) IS NULL OR co.computed_generation = :#{#filter.generation})
+          AND (CAST(:#{#filter.minPs} AS INTEGER) IS NULL OR co.ps >= :#{#filter.minPs})
+          AND (CAST(:#{#filter.maxPs} AS INTEGER) IS NULL OR co.ps <= :#{#filter.maxPs})
+          AND (CAST(:#{#filter.minYear} AS INTEGER) IS NULL OR co.computed_year >= :#{#filter.minYear})
+          AND (CAST(:#{#filter.maxYear} AS INTEGER) IS NULL OR co.computed_year <= :#{#filter.maxYear})
+          AND (CAST(:#{#filter.minKm} AS INTEGER) IS NULL OR co.km >= :#{#filter.minKm})
+          AND (CAST(:#{#filter.maxKm} AS INTEGER) IS NULL OR co.km <= :#{#filter.maxKm})
+          AND (CAST(:#{#filter.engine} AS TEXT) IS NULL OR co.engine = :#{#filter.engine})
+          AND (CAST(:#{#filter.gearbox} AS TEXT) IS NULL OR co.gearbox = :#{#filter.gearbox})
+          AND (CAST(:#{#filter.allWheelDrive} AS BOOLEAN) IS NULL OR co.all_wheel_drive = :#{#filter.allWheelDrive})
+          AND co.is_for_sale = true
+          AND co.listing_created_at IS NOT NULL
+        """, nativeQuery = true)
+    List<ActiveCarRawProjection> findActiveOffers(@Param("filter") CarOfferFilterQuery filter);
 }

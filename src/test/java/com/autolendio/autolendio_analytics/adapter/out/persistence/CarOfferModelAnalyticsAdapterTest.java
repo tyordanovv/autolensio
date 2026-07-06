@@ -1,8 +1,10 @@
 package com.autolendio.autolendio_analytics.adapter.out.persistence;
 
 import com.autolendio.autolendio_analytics.adapter.out.persistence.adapter.caroffer.CarOfferModelAnalyticsAdapter;
+import com.autolendio.autolendio_analytics.adapter.out.persistence.projection.model.ActiveCarRawProjection;
 import com.autolendio.autolendio_analytics.adapter.out.persistence.projection.model.SoldCarRawProjection;
 import com.autolendio.autolendio_analytics.adapter.out.persistence.repository.CarOfferAnalyticsRepository;
+import com.autolendio.autolendio_analytics.application.dto.model.ActiveCarRaw;
 import com.autolendio.autolendio_analytics.application.dto.model.CarOfferFilterQuery;
 import com.autolendio.autolendio_analytics.application.dto.model.SoldCarRaw;
 import org.junit.jupiter.api.Test;
@@ -84,5 +86,27 @@ class CarOfferModelAnalyticsAdapterTest {
         Mockito.when(repository.findSoldOffers(filter)).thenReturn(List.of());
 
         assertTrue(adapter.findSoldOffers(filter).isEmpty());
+    }
+
+    @Test
+    void findActiveOffers_mapsProjectionToRecord() {
+        var filter = CarOfferFilterQuery.builder().make("BMW").model("320d").build();
+
+        ActiveCarRawProjection projection = Mockito.mock(ActiveCarRawProjection.class);
+        Mockito.when(projection.getEngine()).thenReturn("diesel");
+        Mockito.when(projection.getGearbox()).thenReturn("automatic");
+        Mockito.when(projection.getKm()).thenReturn(60000);
+        Mockito.when(projection.getLastPrice()).thenReturn(new BigDecimal("21000"));
+
+        Mockito.when(repository.findActiveOffers(filter)).thenReturn(List.of(projection));
+
+        List<ActiveCarRaw> result = adapter.findActiveOffers(filter);
+
+        assertEquals(1, result.size());
+        ActiveCarRaw raw = result.getFirst();
+        assertEquals("diesel", raw.engine());
+        assertEquals("automatic", raw.gearbox());
+        assertEquals(60000, raw.km());
+        assertEquals(new BigDecimal("21000"), raw.lastPrice());
     }
 }

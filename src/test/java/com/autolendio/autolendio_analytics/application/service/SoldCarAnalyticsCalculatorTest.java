@@ -1,220 +1,323 @@
 package com.autolendio.autolendio_analytics.application.service;
 
 import com.autolendio.autolendio_analytics.application.dto.model.*;
+import com.autolendio.autolendio_analytics.domain.model.analytics.Confidence;
+import com.autolendio.autolendio_analytics.domain.model.analytics.ConfigStatsView;
 import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
 
 class SoldCarAnalyticsCalculatorTest {
 
-    private final SoldCarAnalyticsCalculator calculator = new SoldCarAnalyticsCalculator();
+    private final SoldCarAnalyticsCalculator calculator =
+            new SoldCarAnalyticsCalculator(new ConfigStatsFactory(5, 15, 5, 15));
 
-    private static final LocalDate SOLD = LocalDate.of(2024, 6, 1);
+    private static final LocalDate SOLD = LocalDate.of(2024, 6, 3); // a Monday
 
-    private SoldCarRaw row(String engine, String gearbox, Integer km, BigDecimal price, int daysToSell) {
-        LocalDate created = daysToSell > 0 ? SOLD.minusDays(daysToSell) : null;
-        return new SoldCarRaw(engine, gearbox, km, price, created, SOLD);
+    private SoldCarRaw sold(String engine, String gearbox, Integer km, BigDecimal price, int daysToSell) {
+        return new SoldCarRaw(engine, gearbox, km, price, SOLD.minusDays(daysToSell), SOLD);
     }
 
-    // ── fuelGearboxStats ────────────────────────────────────────────────────
-
-    @Test
-    void fuelGearboxStats_groupsAndSortsDescByCount() {
-        var rows = List.of(
-                row("Diesel", "Manual", 80000, new BigDecimal("15000"), 20),
-                row("Diesel", "Manual", 90000, new BigDecimal("17000"), 10),
-                row("Petrol", "Auto",   50000, new BigDecimal("25000"), 30)
-        );
-
-        List<FuelGearboxStatsView> result = calculator.fuelGearboxStats(rows);
-
-        assertEquals(2, result.size());
-        assertEquals("Diesel",  result.get(0).fuelType());
-        assertEquals("Manual",  result.get(0).gearbox());
-        assertEquals(2L,        result.get(0).listingsCount());
-        assertEquals("Petrol",  result.get(1).fuelType());
-        assertEquals(1L,        result.get(1).listingsCount());
+    private SoldCarRaw soldOnDay(LocalDate soldDate, int daysToSell) {
+        return new SoldCarRaw("Diesel", "Manual", 80000, new BigDecimal("10000"),
+                soldDate.minusDays(daysToSell), soldDate);
     }
 
-    @Test
-    void fuelGearboxStats_roundsAvgPrice() {
-        var rows = List.of(
-                row("Diesel", "Manual", 80000, new BigDecimal("10000"), 10),
-                row("Diesel", "Manual", 90000, new BigDecimal("10001"), 10)
-        );
-
-        List<FuelGearboxStatsView> result = calculator.fuelGearboxStats(rows);
-
-        // avg = 10000.5 → rounded to 10001 (Math.round)
-        assertEquals(new BigDecimal("10001"), result.getFirst().avgPrice());
+    private ActiveCarRaw active(String engine, String gearbox, BigDecimal price) {
+        return new ActiveCarRaw(engine, gearbox, 80000, price);
     }
 
+    /** n sold diesel/manual rows with the given days-to-sell values, price 10000. */
+    private List<SoldCarRaw> soldWithDays(int... days) {
+        List<SoldCarRaw> rows = new ArrayList<>();
+        for (int d : days) {
+            rows.add(sold("Diesel", "Manual", 80000, new BigDecimal("10000"), d));
+        }
+        return rows;
+    }
+
+    // ── median over right-skewed data ────────────────────────────────
+
     @Test
-    void fuelGearboxStats_rounds1DecimalForAvgDays() {
-        var rows = List.of(
-                row("Diesel", "Manual", 80000, new BigDecimal("10000"), 10),
-                row("Diesel", "Manual", 90000, new BigDecimal("10000"), 11)
-        );
+    void overallStats_reportsMedianNotMeanOnRightSkewedSample() {
+        // days: 5,6,7,8,9,10,11,12,13,120 → mean 20.1, median 9.5 → 10
+        var rows = soldWithDays(5, 6, 7, 8, 9, 10, 11, 12, 13, 120);
 
-        List<FuelGearboxStatsView> result = calculator.fuelGearboxStats(rows);
+        ConfigStatsView stats = calculator.overallStats(rows, List.of());
 
-        // avg days = (10 + 11) / 2 = 10.5
-        assertEquals(10.5, result.getFirst().avgDaysOnMarket());
+        assertEquals(10, stats.dtsMedian());   // ~median; nowhere near the mean of 20
+        assertTrue(stats.dtsMedian() < 15, "median must not be dragged up by the outlier");
+        assertEquals(7, stats.dtsP25());
+        assertEquals(12, stats.dtsP75());
     }
 
     @Test
-    void fuelGearboxStats_treatsNullEngineAsUnknown() {
-        var rows = List.of(
-                row(null, "Manual", 80000, new BigDecimal("10000"), 10)
-        );
+    void overallStats_priceUsesPercentilesNotMean() {
+        // prices: 9 × 10000 + 1 × 100000 → mean 19000, median 10000
+        var rows = new ArrayList<>(soldWithDays(10, 10, 10, 10, 10, 10, 10, 10, 10));
+        rows.add(sold("Diesel", "Manual", 80000, new BigDecimal("100000"), 10));
 
-        List<FuelGearboxStatsView> result = calculator.fuelGearboxStats(rows);
+        ConfigStatsView stats = calculator.overallStats(rows, List.of());
+
+        assertEquals(new BigDecimal("10000"), stats.priceMedian());
+    }
+
+    // ── RED gating ───────────────────────────────────────────────────
+
+    @Test
+    void overallStats_redGatesDtsOnThreeRowGroup() {
+        ConfigStatsView stats = calculator.overallStats(soldWithDays(5, 10, 15), List.of());
+
+        assertEquals(3, stats.soldCount());
+        assertEquals(Confidence.RED, stats.dtsConfidence());
+        assertNull(stats.dtsMedian());
+        assertNull(stats.dtsP25());
+        assertNull(stats.dtsP75());
+    }
+
+    @Test
+    void overallStats_emptyGroupIsRedWithNulls() {
+        ConfigStatsView stats = calculator.overallStats(List.of(), List.of());
+
+        assertEquals(0, stats.soldCount());
+        assertEquals(0, stats.activeCount());
+        assertEquals(Confidence.RED, stats.dtsConfidence());
+        assertEquals(Confidence.RED, stats.priceConfidence());
+        assertNull(stats.dtsMedian());
+        assertNull(stats.priceMedian());
+        assertNull(stats.askingMedian());
+    }
+
+    // ── null listingCreatedAt exclusion consistency ──────────────────
+
+    @Test
+    void overallStats_rowsWithNullListingDateAreExcludedFromCountsAndDays() {
+        var rows = new ArrayList<>(soldWithDays(10, 10, 10, 10, 10, 10));
+        rows.add(new SoldCarRaw("Diesel", "Manual", 80000, new BigDecimal("10000"), null, SOLD));
+
+        ConfigStatsView stats = calculator.overallStats(rows, List.of());
+
+        // the null-date row must not inflate soldCount while being absent from day stats
+        assertEquals(6, stats.soldCount());
+        assertEquals(10, stats.dtsMedian());
+    }
+
+    // ── asking gap wiring ────────────────────────────────────────────
+
+    @Test
+    void overallStats_computesAskingGapFromActiveMedian() {
+        var soldRows = soldWithDays(10, 10, 10, 10, 10, 10);          // sold median 10000
+        var activeRows = List.of(
+                active("Diesel", "Manual", new BigDecimal("11000")),
+                active("Diesel", "Manual", new BigDecimal("11000")),
+                active("Diesel", "Manual", new BigDecimal("11000")));  // asking median 11000
+
+        ConfigStatsView stats = calculator.overallStats(soldRows, activeRows);
+
+        assertEquals(new BigDecimal("11000"), stats.askingMedian());
+        assertEquals(10, stats.askingGapPct());
+    }
+
+    @Test
+    void overallStats_gapIsNullWithoutActives() {
+        ConfigStatsView stats = calculator.overallStats(soldWithDays(10, 10, 10, 10, 10, 10), List.of());
+        assertNull(stats.askingGapPct());
+    }
+
+    @Test
+    void overallStats_gapIsNullWithoutSolds() {
+        var activeRows = List.of(
+                active("Diesel", "Manual", new BigDecimal("11000")),
+                active("Diesel", "Manual", new BigDecimal("11000")),
+                active("Diesel", "Manual", new BigDecimal("11000")),
+                active("Diesel", "Manual", new BigDecimal("11000")),
+                active("Diesel", "Manual", new BigDecimal("11000")));
+
+        ConfigStatsView stats = calculator.overallStats(List.of(), activeRows);
+
+        assertEquals(new BigDecimal("11000"), stats.askingMedian());
+        assertNull(stats.askingGapPct());
+    }
+
+    // ── fuelGearboxStats ─────────────────────────────────────────────
+
+    @Test
+    void fuelGearboxStats_matchesSoldAndActiveByGroupAndSortsByTotalCount() {
+        var soldRows = List.of(
+                sold("Diesel", "Manual", 80000, new BigDecimal("15000"), 20),
+                sold("Diesel", "Manual", 90000, new BigDecimal("17000"), 10),
+                sold("Petrol", "Auto",   50000, new BigDecimal("25000"), 30));
+        var activeRows = List.of(
+                active("Diesel", "Manual", new BigDecimal("18000")),
+                active("Electric", "Auto", new BigDecimal("30000")));
+
+        List<FuelGearboxStatsView> result = calculator.fuelGearboxStats(soldRows, activeRows);
+
+        assertEquals(3, result.size());
+        FuelGearboxStatsView diesel = result.getFirst();
+        assertEquals("Diesel", diesel.fuelType());
+        assertEquals("Manual", diesel.gearbox());
+        assertEquals(2, diesel.stats().soldCount());
+        assertEquals(1, diesel.stats().activeCount());
+        assertEquals(new BigDecimal("18000"), diesel.stats().askingMedian());
+
+        // active-only group still appears (price context) with zero solds
+        FuelGearboxStatsView electric = result.stream()
+                .filter(v -> v.fuelType().equals("Electric")).findFirst().orElseThrow();
+        assertEquals(0, electric.stats().soldCount());
+        assertEquals(1, electric.stats().activeCount());
+        assertEquals(Confidence.RED, electric.stats().dtsConfidence());
+    }
+
+    @Test
+    void fuelGearboxStats_nullEngineAndGearboxBecomeUnknown() {
+        var soldRows = List.of(sold(null, null, 80000, new BigDecimal("15000"), 20));
+
+        List<FuelGearboxStatsView> result = calculator.fuelGearboxStats(soldRows, List.of());
 
         assertEquals("unknown", result.getFirst().fuelType());
+        assertEquals("unknown", result.getFirst().gearbox());
     }
 
+    // ── velocity buckets ─────────────────────────────────────────────
+
     @Test
-    void fuelGearboxStats_excludesRowsWithNullPrice() {
+    void velocityByPriceBucket_redBucketHasNullMedianButKeepsCount() {
+        // 3 sales in 8-9k → below threshold 5 → RED, null median
         var rows = List.of(
-                row("Diesel", "Manual", 80000, null, 10),
-                row("Petrol", "Auto",   50000, new BigDecimal("20000"), 10)
-        );
-
-        List<FuelGearboxStatsView> result = calculator.fuelGearboxStats(rows);
-
-        assertEquals(1, result.size());
-        assertEquals("Petrol", result.getFirst().fuelType());
-    }
-
-    @Test
-    void fuelGearboxStats_excludesNullListingDateFromAvgDays() {
-        // one row has no listingCreatedAt → does not count toward avgDays
-        var withDate    = new SoldCarRaw("Diesel", "Manual", 80000, new BigDecimal("10000"), SOLD.minusDays(20), SOLD);
-        var withoutDate = new SoldCarRaw("Diesel", "Manual", 90000, new BigDecimal("10000"), null, SOLD);
-
-        List<FuelGearboxStatsView> result = calculator.fuelGearboxStats(List.of(withDate, withoutDate));
-
-        // avgDays should be based only on the row that has a date
-        assertEquals(20.0, result.getFirst().avgDaysOnMarket());
-    }
-
-    // ── velocityByPriceBucket ───────────────────────────────────────────────
-
-    @Test
-    void velocityByPriceBucket_bucketBoundary_below2k() {
-        var rows = List.of(row("D", "M", 0, new BigDecimal("1999"), 10));
-        assertEquals("0-2k", calculator.velocityByPriceBucket(rows).getFirst().priceBucket());
-    }
-
-    @Test
-    void velocityByPriceBucket_bucketBoundary_exactly2k() {
-        var rows = List.of(row("D", "M", 0, new BigDecimal("2000"), 10));
-        assertEquals("2-3k", calculator.velocityByPriceBucket(rows).getFirst().priceBucket());
-    }
-
-    @Test
-    void velocityByPriceBucket_above50k() {
-        var rows = List.of(row("D", "M", 0, new BigDecimal("55000"), 10));
-        assertEquals("50k+", calculator.velocityByPriceBucket(rows).getFirst().priceBucket());
-    }
-
-    @Test
-    void velocityByPriceBucket_sortsByAvgDaysAsc() {
-        var rows = List.of(
-                row("D", "M", 0, new BigDecimal("5500"),  30),
-                row("D", "M", 0, new BigDecimal("5800"),  30),
-                row("D", "M", 0, new BigDecimal("11000"), 10)
-        );
+                sold("Diesel", "Manual", 80000, new BigDecimal("8500"), 5),
+                sold("Diesel", "Manual", 80000, new BigDecimal("8600"), 6),
+                sold("Diesel", "Manual", 80000, new BigDecimal("8700"), 7));
 
         List<PriceVelocityView> result = calculator.velocityByPriceBucket(rows);
 
-        // "10-12k" avgDays=10 before "5-6k" avgDays=30
-        assertEquals("10-12k", result.get(0).priceBucket());
-        assertEquals("5-6k",   result.get(1).priceBucket());
+        assertEquals(1, result.size());
+        PriceVelocityView bucket = result.getFirst();
+        assertEquals("8-9k", bucket.priceBucket());
+        assertEquals(3, bucket.soldUnits());
+        assertEquals(Confidence.RED, bucket.confidence());
+        assertNull(bucket.dtsMedian());
     }
 
     @Test
-    void velocityByPriceBucket_excludesNullPrice() {
-        var rows = List.of(
-                row("D", "M", 0, null, 10),
-                row("D", "M", 0, new BigDecimal("5000"), 10)
-        );
+    void velocityByPriceBucket_oneSaleBucketNeverRanksAboveThickBucket() {
+        var rows = new ArrayList<SoldCarRaw>();
+        // 20 sales in 10-12k, median 30 days → GREEN but slower
+        for (int i = 0; i < 20; i++) {
+            rows.add(sold("Diesel", "Manual", 80000, new BigDecimal("11000"), 30));
+        }
+        // 1 lightning-fast sale in 8-9k → RED
+        rows.add(sold("Diesel", "Manual", 80000, new BigDecimal("8500"), 2));
 
-        assertEquals(1, calculator.velocityByPriceBucket(rows).size());
-    }
+        List<PriceVelocityView> result = calculator.velocityByPriceBucket(rows);
 
-    // ── velocityByMileage ───────────────────────────────────────────────────
-
-    @Test
-    void velocityByMileage_bucketBoundary_below10k() {
-        var rows = List.of(row("D", "M", 9999, new BigDecimal("5000"), 10));
-        assertEquals("0-10k", calculator.velocityByMileage(rows).getFirst().mileageRange());
-    }
-
-    @Test
-    void velocityByMileage_bucketBoundary_exactly10k() {
-        var rows = List.of(row("D", "M", 10000, new BigDecimal("5000"), 10));
-        assertEquals("10-20k", calculator.velocityByMileage(rows).getFirst().mileageRange());
+        assertEquals("10-12k", result.getFirst().priceBucket());
+        assertEquals(Confidence.GREEN, result.getFirst().confidence());
+        assertEquals("8-9k", result.getLast().priceBucket());
+        assertEquals(Confidence.RED, result.getLast().confidence());
     }
 
     @Test
-    void velocityByMileage_above250k() {
-        var rows = List.of(row("D", "M", 300000, new BigDecimal("5000"), 10));
-        assertEquals("250k+", calculator.velocityByMileage(rows).getFirst().mileageRange());
-    }
-
-    @Test
-    void velocityByMileage_sortsByAvgDaysAsc() {
-        var rows = List.of(
-                row("D", "M", 50000,  new BigDecimal("5000"), 60),
-                row("D", "M", 50000,  new BigDecimal("5000"), 60),
-                row("D", "M", 200000, new BigDecimal("3000"), 15)
-        );
+    void velocityByMileage_sortsByConfidenceThenMedian() {
+        var rows = new ArrayList<SoldCarRaw>();
+        for (int i = 0; i < 6; i++) {
+            rows.add(sold("Diesel", "Manual", 95000, new BigDecimal("10000"), 40)); // AMBER, slow
+        }
+        for (int i = 0; i < 16; i++) {
+            rows.add(sold("Diesel", "Manual", 45000, new BigDecimal("10000"), 35)); // GREEN, slower than amber
+        }
 
         List<MileageVelocityView> result = calculator.velocityByMileage(rows);
 
-        assertEquals("180-200k", result.get(0).mileageRange());
-        assertEquals("40-50k",   result.get(1).mileageRange());
+        // GREEN outranks AMBER even with a higher median
+        assertEquals("40-50k", result.getFirst().mileageRange());
+        assertEquals(Confidence.GREEN, result.getFirst().confidence());
+        assertEquals(35, result.getFirst().dtsMedian());
+        assertEquals("90-100k", result.getLast().mileageRange());
+        assertEquals(Confidence.AMBER, result.getLast().confidence());
+    }
+
+    // ── sweet spot ───────────────────────────────────────────────────
+
+    @Test
+    void priceSweetSpot_picksLowestMedianAmongQualifyingBuckets() {
+        var rows = new ArrayList<SoldCarRaw>();
+        for (int i = 0; i < 6; i++) {
+            rows.add(sold("Diesel", "Manual", 80000, new BigDecimal("8500"), 12)); // 8-9k, median 12
+        }
+        for (int i = 0; i < 8; i++) {
+            rows.add(sold("Diesel", "Manual", 80000, new BigDecimal("11000"), 25)); // 10-12k, median 25
+        }
+
+        SweetSpotView sweetSpot = calculator.priceSweetSpot(calculator.velocityByPriceBucket(rows));
+
+        assertNotNull(sweetSpot);
+        assertEquals("8-9k", sweetSpot.bucket());
+        assertEquals(12, sweetSpot.dtsMedian());
+        assertEquals(6, sweetSpot.soldUnits());
     }
 
     @Test
-    void velocityByMileage_excludesNullKm() {
+    void priceSweetSpot_neverSelectsBucketUnderSampleThreshold() {
+        var rows = new ArrayList<SoldCarRaw>();
+        // fastest bucket has only 2 sales → must be ignored
+        rows.add(sold("Diesel", "Manual", 80000, new BigDecimal("5500"), 1));
+        rows.add(sold("Diesel", "Manual", 80000, new BigDecimal("5500"), 2));
+        for (int i = 0; i < 6; i++) {
+            rows.add(sold("Diesel", "Manual", 80000, new BigDecimal("8500"), 20));
+        }
+
+        SweetSpotView sweetSpot = calculator.priceSweetSpot(calculator.velocityByPriceBucket(rows));
+
+        assertNotNull(sweetSpot);
+        assertEquals("8-9k", sweetSpot.bucket());
+    }
+
+    @Test
+    void priceSweetSpot_isNullWhenNoBucketQualifies() {
         var rows = List.of(
-                new SoldCarRaw("D", "M", null, new BigDecimal("5000"), SOLD.minusDays(10), SOLD),
-                row("D", "M", 50000, new BigDecimal("5000"), 10)
-        );
+                sold("Diesel", "Manual", 80000, new BigDecimal("8500"), 5),
+                sold("Diesel", "Manual", 80000, new BigDecimal("11000"), 6));
 
-        assertEquals(1, calculator.velocityByMileage(rows).size());
+        assertNull(calculator.priceSweetSpot(calculator.velocityByPriceBucket(rows)));
     }
 
-    // ── soldUnitsTrend ──────────────────────────────────────────────────────
+    @Test
+    void mileageSweetSpot_worksOverMileageBuckets() {
+        var rows = new ArrayList<SoldCarRaw>();
+        for (int i = 0; i < 6; i++) {
+            rows.add(sold("Diesel", "Manual", 95000, new BigDecimal("10000"), 15));
+        }
+
+        SweetSpotView sweetSpot = calculator.mileageSweetSpot(calculator.velocityByMileage(rows));
+
+        assertNotNull(sweetSpot);
+        assertEquals("90-100k", sweetSpot.bucket());
+        assertEquals(15, sweetSpot.dtsMedian());
+    }
+
+    // ── weekly trend ─────────────────────────────────────────────────
 
     @Test
-    void soldUnitsTrend_groupsByDateAndSortsAsc() {
-        LocalDate d1 = LocalDate.of(2024, 1, 1);
-        LocalDate d2 = LocalDate.of(2024, 1, 10);
-
+    void soldUnitsWeeklyTrend_groupsByIsoWeekStart() {
+        LocalDate monday = LocalDate.of(2024, 6, 3);
         var rows = List.of(
-                new SoldCarRaw("D", "M", 50000, new BigDecimal("5000"), d1.minusDays(20), d1),
-                new SoldCarRaw("D", "M", 60000, new BigDecimal("6000"), d1.minusDays(15), d1),
-                new SoldCarRaw("P", "A", 30000, new BigDecimal("8000"), d2.minusDays(10), d2)
-        );
+                soldOnDay(monday, 10),               // week of Jun 3
+                soldOnDay(monday.plusDays(2), 10),   // same week (Wednesday)
+                soldOnDay(monday.plusDays(6), 10),   // same week (Sunday)
+                soldOnDay(monday.plusDays(7), 10));  // next week (Monday)
 
-        List<SoldUnitsTrendView> result = calculator.soldUnitsTrend(rows);
+        List<SoldUnitsWeeklyView> trend = calculator.soldUnitsWeeklyTrend(rows);
 
-        assertEquals(2, result.size());
-        assertEquals(d1, result.get(0).date());
-        assertEquals(2L, result.get(0).soldUnits());
-        assertEquals(d2, result.get(1).date());
-        assertEquals(1L, result.get(1).soldUnits());
-    }
-
-    @Test
-    void soldUnitsTrend_emptyInput_returnsEmpty() {
-        assertTrue(calculator.soldUnitsTrend(List.of()).isEmpty());
+        assertEquals(2, trend.size());
+        assertEquals(monday, trend.get(0).weekStart());
+        assertEquals(3, trend.get(0).soldUnits());
+        assertEquals(monday.plusWeeks(1), trend.get(1).weekStart());
+        assertEquals(1, trend.get(1).soldUnits());
     }
 }

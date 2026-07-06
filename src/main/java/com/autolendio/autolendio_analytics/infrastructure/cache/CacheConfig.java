@@ -12,6 +12,8 @@ public class CacheConfig {
 
     @Bean
     public CacheManager cacheManager() {
-        return new ConcurrentMapCacheManager("soldRawOffers");
+        // V2 regions: renamed with the data-correctness refactor so no pre-refactor
+        // entry (old window/guard semantics, hashCode()-based keys) survives deployment
+        return new ConcurrentMapCacheManager("soldRawOffersV2", "activeRawOffersV2");
     }
 }

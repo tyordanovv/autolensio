@@ -1,8 +1,6 @@
 package com.autolendio.autolendio_analytics.adapter.in.web.controller;
 
-import com.autolendio.autolendio_analytics.application.dto.dashboard.Activity90dView;
-import com.autolendio.autolendio_analytics.application.dto.dashboard.PriceDistributionView;
-import com.autolendio.autolendio_analytics.application.dto.dashboard.SoldPerformanceView;
+import com.autolendio.autolendio_analytics.application.dto.dashboard.DashboardRowView;
 import com.autolendio.autolendio_analytics.application.service.DashboardQueryService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.*;
@@ -16,18 +14,13 @@ public class DashboardController {
 
     private final DashboardQueryService dashboardQueryService;
 
-    @GetMapping("/sold-performance")
-    public List<SoldPerformanceView> soldPerformance() {
-        return dashboardQueryService.getSoldPerformance();
-    }
-
-    @GetMapping("/activity-90d")
-    public List<Activity90dView> activityLast90Days() {
-        return dashboardQueryService.getActivityLast90Days();
-    }
-
-    @GetMapping("/price-distribution")
-    public List<PriceDistributionView> priceDistribution() {
-        return dashboardQueryService.getPriceDistribution();
+    /**
+     * Single dashboard endpoint. Replaces /sold-performance, /activity-90d and
+     * /price-distribution — all dashboard lists are client-side sorts/filters of
+     * this response (see CHANGES.md).
+     */
+    @GetMapping("/overview")
+    public List<DashboardRowView> overview() {
+        return dashboardQueryService.getOverview();
     }
 }

@@ -1,13 +1,17 @@
 package com.autolendio.autolendio_analytics.application.service;
 
 import com.autolendio.autolendio_analytics.adapter.in.web.dto.response.CarModelAnalyticsResponse;
+import com.autolendio.autolendio_analytics.application.dto.model.MileageVelocityView;
 import com.autolendio.autolendio_analytics.application.dto.model.ModelAnalyticsQuery;
+import com.autolendio.autolendio_analytics.application.dto.model.PriceVelocityView;
 import com.autolendio.autolendio_analytics.domain.exception.UsageLimitExceededException;
 import com.autolendio.autolendio_analytics.domain.port.out.CarOfferModelAnalyticsQueryPort;
 import com.autolendio.autolendio_analytics.domain.model.UserSubscriptionPlan;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
+
+import java.util.List;
 
 @Service
 @RequiredArgsConstructor
@@ -28,7 +32,11 @@ public class ModelAnalyticsQueryService {
         var filter = query.toCarOfferFilterQuery();
 
         try {
-            var rawOffers = analyticsQueryPort.findSoldOffers(filter);
+            var soldOffers = analyticsQueryPort.findSoldOffers(filter);
+            var activeOffers = analyticsQueryPort.findActiveOffers(filter);
+
+            List<PriceVelocityView> velocityByPrice = calculator.velocityByPriceBucket(soldOffers);
+            List<MileageVelocityView> velocityByMileage = calculator.velocityByMileage(soldOffers);
 
             return new CarModelAnalyticsResponse(
                     query.make(),
@@ -36,10 +44,13 @@ public class ModelAnalyticsQueryService {
                     query.generation(),
                     query.minYear(),
                     query.maxYear(),
-                    calculator.fuelGearboxStats(rawOffers),
-                    calculator.velocityByPriceBucket(rawOffers),
-                    calculator.velocityByMileage(rawOffers),
-                    calculator.soldUnitsTrend(rawOffers)
+                    calculator.overallStats(soldOffers, activeOffers),
+                    calculator.priceSweetSpot(velocityByPrice),
+                    calculator.mileageSweetSpot(velocityByMileage),
+                    calculator.fuelGearboxStats(soldOffers, activeOffers),
+                    velocityByPrice,
+                    velocityByMileage,
+                    calculator.soldUnitsWeeklyTrend(soldOffers)
             );
         } catch (Exception e) {
             log.error("Analytics query failed for user={} make={} model={}",

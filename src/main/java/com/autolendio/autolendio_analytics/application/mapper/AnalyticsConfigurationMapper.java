@@ -18,7 +18,10 @@ public class AnalyticsConfigurationMapper {
                 config.getMaxYear(),
                 config.getMinKm(),
                 config.getMaxKm(),
-                config.getFuel()
+                config.getFuel(),
+                // saved configurations don't store gearbox / all-wheel-drive filters (yet)
+                null,
+                null
         );
     }
 }
