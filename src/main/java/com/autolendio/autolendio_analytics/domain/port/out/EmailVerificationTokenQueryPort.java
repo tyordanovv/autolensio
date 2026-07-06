@@ -6,4 +6,5 @@ import java.util.Optional;
 
 public interface EmailVerificationTokenQueryPort {
     Optional<EmailVerificationToken> findByToken(String token);
+    Optional<EmailVerificationToken> findLatestByUserId(String userId);
 }

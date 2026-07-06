@@ -7,4 +7,5 @@ import java.util.Optional;
 
 public interface EmailVerificationTokenJpaRepository extends JpaRepository<EmailVerificationTokenEntity, String> {
     Optional<EmailVerificationTokenEntity> findByToken(String token);
+    Optional<EmailVerificationTokenEntity> findFirstByUserIdOrderByCreatedAtDesc(String userId);
 }

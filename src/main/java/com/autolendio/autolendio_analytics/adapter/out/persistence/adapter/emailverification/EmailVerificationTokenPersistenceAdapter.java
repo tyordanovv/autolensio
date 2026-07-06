@@ -27,4 +27,10 @@ public class EmailVerificationTokenPersistenceAdapter
         return repository.findByToken(token)
                 .map(EmailVerificationTokenEntityMapper::toDomain);
     }
+
+    @Override
+    public Optional<EmailVerificationToken> findLatestByUserId(String userId) {
+        return repository.findFirstByUserIdOrderByCreatedAtDesc(userId)
+                .map(EmailVerificationTokenEntityMapper::toDomain);
+    }
 }
