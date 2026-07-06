@@ -57,7 +57,8 @@ export const bg = {
   stats: {
     typicalPrice: 'Типична цена: {{median}} € ({{p25}}–{{p75}})',
     sellTime: 'Продава се за ~{{dtsMedian}} дни ({{p25}}–{{p75}})',
-    notEnoughVelocityData: 'Няма достатъчно данни за скорост на продажба',
+    notEnoughVelocityData: 'Няма достатъчно данни за времето за продажба',
+    notEnoughPriceData: 'Няма достатъчно данни за цената',
     confidenceTooltip: 'Базирано на {{soldCount}} продадени коли',
     askingGap: 'Обявите искат средно {{pct}}% повече, отколкото се плаща реално',
     sweetSpotPrice: 'Най-бързо се продават коли на цена {{bucket}} (~{{dtsMedian}} дни)',
@@ -81,7 +82,6 @@ export const bg = {
     makeSearch: 'Търси марка...',
     modelSearch: 'Търси модел...',
     viewAnalytics: 'Виж анализ',
-    switchCar: 'Смени модел',
     noResults: 'Няма резултати',
   },
   analytics: {
@@ -93,6 +93,10 @@ export const bg = {
     dataNotice: 'Данните са актуални и отразяват пазарната активност от последните 3 месеца.',
   },
   analyticsDetail: {
+    backToAnalytics: 'Към анализите',
+    confidenceHigh: 'Достатъчно данни',
+    confidenceMedium: 'Ограничени данни',
+    confidenceLow: 'Няма достатъчно данни',
     fuelGearboxStats: 'Гориво и скоростна кутия',
     fuel: 'Гориво',
     gearbox: 'Кутия',

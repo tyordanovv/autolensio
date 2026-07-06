@@ -58,6 +58,7 @@ export const en = {
     typicalPrice: 'Typical price: €{{median}} ({{p25}}–{{p75}})',
     sellTime: 'Sells in ~{{dtsMedian}} days ({{p25}}–{{p75}})',
     notEnoughVelocityData: 'Not enough data on sell speed',
+    notEnoughPriceData: 'Not enough data on price',
     confidenceTooltip: 'Based on {{soldCount}} sold cars',
     askingGap: 'Listings ask {{pct}}% more on average than what buyers actually pay',
     sweetSpotPrice: 'Cars priced at {{bucket}} sell fastest (~{{dtsMedian}} days)',
@@ -81,7 +82,6 @@ export const en = {
     makeSearch: 'Search make...',
     modelSearch: 'Search model...',
     viewAnalytics: 'View Analytics',
-    switchCar: 'Switch car',
     noResults: 'No results',
   },
   analytics: {
@@ -93,6 +93,10 @@ export const en = {
     dataNotice: 'Data is up to date and reflects the last 3 months of market activity.',
   },
   analyticsDetail: {
+    backToAnalytics: 'Back to Analytics',
+    confidenceHigh: 'Enough data',
+    confidenceMedium: 'Limited data',
+    confidenceLow: 'Not enough data',
     fuelGearboxStats: 'Fuel & Gearbox Stats',
     fuel: 'Fuel',
     gearbox: 'Gearbox',

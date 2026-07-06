@@ -1,7 +1,6 @@
 import { useState, useCallback } from 'react';
 import { useParams, Link, useNavigate, useLocation } from 'react-router-dom';
 import DashboardLayout from '@/components/layout/DashboardLayout';
-import CarPicker from '@/components/dashboard/CarPicker';
 import ConfidenceDot from '@/components/dashboard/ConfidenceDot';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { useCarDetail, useCreateAnalyticsConfiguration } from '@/hooks/useDashboard';
@@ -10,7 +9,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { ArrowLeft, Fuel, Gauge, TrendingUp, Calendar, SlidersHorizontal, X, RefreshCw, HelpCircle, Bookmark } from 'lucide-react';
+import { ArrowLeft, Fuel, Gauge, TrendingUp, Calendar, SlidersHorizontal, X, HelpCircle, Bookmark } from 'lucide-react';
 import { toast } from 'sonner';
 import { useTranslation } from 'react-i18next';
 import { Tooltip as UITooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
@@ -29,6 +28,31 @@ const CONFIDENCE_COLOR: Record<Confidence, string> = {
   RED: 'hsl(0 84% 60%)',
 };
 
+const withChartValue = <T extends { dtsMedian: number | null }>(items: T[]): (T & { chartValue: number })[] => {
+  const max = items.reduce((m, d) => Math.max(m, d.dtsMedian ?? 0), 0);
+  const stub = max > 0 ? Math.max(max * 0.08, 1) : 1;
+  return items.map(d => ({ ...d, chartValue: d.dtsMedian ?? stub }));
+};
+
+const VelocityTooltip = ({ active, payload, label }: { active?: boolean; payload?: { payload: { dtsMedian: number | null } }[]; label?: string }) => {
+  const { t } = useTranslation();
+  if (!active || !payload?.length) return null;
+  const { dtsMedian } = payload[0].payload;
+  return (
+    <div
+      className="rounded-lg px-3 py-2 text-xs shadow-md"
+      style={{ backgroundColor: 'hsl(222 47% 8%)', border: '1px solid hsl(217 33% 17%)' }}
+    >
+      <p className="font-medium mb-1" style={{ color: 'hsl(210 40% 98%)' }}>{label}</p>
+      {dtsMedian != null ? (
+        <p style={{ color: 'hsl(210 40% 98%)' }}>~{dtsMedian} {t('dashboard.days')}</p>
+      ) : (
+        <p style={{ color: CONFIDENCE_COLOR.RED }}>{t('stats.notEnoughVelocityData')}</p>
+      )}
+    </div>
+  );
+};
+
 const InfoTooltip = ({ content }: { content: string }) => (
   <TooltipProvider>
     <UITooltip>
@@ -42,6 +66,26 @@ const InfoTooltip = ({ content }: { content: string }) => (
   </TooltipProvider>
 );
 
+const ConfidenceLegend = () => {
+  const { t } = useTranslation();
+  return (
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground mt-2 ml-7">
+      <span className="flex items-center gap-1.5">
+        <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: CONFIDENCE_COLOR.GREEN }} />
+        {t('analyticsDetail.confidenceHigh')}
+      </span>
+      <span className="flex items-center gap-1.5">
+        <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: CONFIDENCE_COLOR.AMBER }} />
+        {t('analyticsDetail.confidenceMedium')}
+      </span>
+      <span className="flex items-center gap-1.5">
+        <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: CONFIDENCE_COLOR.RED }} />
+        {t('analyticsDetail.confidenceLow')}
+      </span>
+    </div>
+  );
+};
+
 const AnalyticsDetail = () => {
   const { t } = useTranslation();
   const navigate = useNavigate();
@@ -51,7 +95,6 @@ const AnalyticsDetail = () => {
   const stateFilters = (location.state as { filters?: CarDetailFilters } | null)?.filters ?? {};
   const [filters, setFilters] = useState<CarDetailFilters>(stateFilters);
   const [draft, setDraft] = useState<CarDetailFilters>(stateFilters);
-  const [switchOpen, setSwitchOpen] = useState(false);
   const [saveOpen, setSaveOpen] = useState(false);
   const [configName, setConfigName] = useState('');
   const createConfig = useCreateAnalyticsConfiguration();
@@ -123,11 +166,11 @@ const AnalyticsDetail = () => {
             <Button
               variant="outline"
               size="sm"
-              onClick={() => setSwitchOpen(true)}
+              onClick={() => navigate('/analytics')}
               className="h-9 px-4 bg-background/50 border-border/60 hover:bg-accent/10"
             >
-              <RefreshCw className="w-4 h-4 mr-2" />
-              {t('carPicker.switchCar')}
+              <ArrowLeft className="w-4 h-4 mr-2" />
+              {t('analyticsDetail.backToAnalytics')}
             </Button>
             <Button
               variant="outline"
@@ -167,24 +210,6 @@ const AnalyticsDetail = () => {
                     {createConfig.isPending ? t('savedConfigs.saving') : t('savedConfigs.save')}
                   </Button>
                 </div>
-              </div>
-            </DialogContent>
-          </Dialog>
-          <Dialog open={switchOpen} onOpenChange={setSwitchOpen}>
-            <DialogContent className="max-w-3xl">
-              <DialogHeader>
-                <DialogTitle>{t('carPicker.switchCar')}</DialogTitle>
-              </DialogHeader>
-              <div className="pt-2">
-                <CarPicker
-                  defaultMake={decodeURIComponent(make)}
-                  defaultModel={decodeURIComponent(model)}
-                  defaultGeneration={decodeURIComponent(generation)}
-                  onSelect={(m, mod, gen) => {
-                    setSwitchOpen(false);
-                    navigate(`/analytics/${encodeURIComponent(m)}/${encodeURIComponent(mod)}/${encodeURIComponent(gen)}`);
-                  }}
-                />
               </div>
             </DialogContent>
           </Dialog>
@@ -311,13 +336,19 @@ const AnalyticsDetail = () => {
             <div className="card-glass p-4 sm:p-6 animate-fade-in space-y-3">
               <div className="flex items-start gap-2">
                 <ConfidenceDot confidence={data.stats.priceConfidence} soldCount={data.stats.soldCount} />
-                <p className="text-sm sm:text-base text-foreground">
-                  {t('stats.typicalPrice', {
-                    median: data.stats.priceMedian.toLocaleString(),
-                    p25: data.stats.priceP25.toLocaleString(),
-                    p75: data.stats.priceP75.toLocaleString(),
-                  })}
-                </p>
+                {data.stats.priceMedian != null && data.stats.priceP25 != null && data.stats.priceP75 != null ? (
+                  <p className="text-sm sm:text-base text-foreground">
+                    {t('stats.typicalPrice', {
+                      median: data.stats.priceMedian.toLocaleString(),
+                      p25: data.stats.priceP25.toLocaleString(),
+                      p75: data.stats.priceP75.toLocaleString(),
+                    })}
+                  </p>
+                ) : (
+                  <p className="text-sm sm:text-base text-muted-foreground">
+                    {t('stats.notEnoughPriceData')}
+                  </p>
+                )}
               </div>
               <div className="flex items-start gap-2">
                 <ConfidenceDot confidence={data.stats.dtsConfidence} soldCount={data.stats.soldCount} />
@@ -365,7 +396,11 @@ const AnalyticsDetail = () => {
                         <td className="py-2 sm:py-3 px-3 sm:px-4 text-foreground">{t(`fuel.${s.fuelType?.toLowerCase()}`, { defaultValue: s.fuelType })}</td>
                         <td className="py-2 sm:py-3 px-3 sm:px-4 text-foreground capitalize">{s.gearbox}</td>
                         <td className="py-2 sm:py-3 px-3 sm:px-4 text-right text-foreground">{s.stats.soldCount}</td>
-                        <td className="py-2 sm:py-3 px-3 sm:px-4 text-right text-foreground">€{s.stats.priceMedian.toLocaleString()}</td>
+                        <td className="py-2 sm:py-3 px-3 sm:px-4 text-right text-foreground">
+                          {s.stats.priceMedian != null ? `€${s.stats.priceMedian.toLocaleString()}` : (
+                            <span className="text-muted-foreground text-xs">{t('stats.notEnoughPriceData')}</span>
+                          )}
+                        </td>
                         <td className="py-2 sm:py-3 px-3 sm:px-4 text-right text-foreground">
                           <div className="flex items-center justify-end gap-2">
                             {s.stats.dtsMedian != null ? (
@@ -393,6 +428,7 @@ const AnalyticsDetail = () => {
                     <InfoTooltip content={t('analyticsDetail.velocityByPriceInfo')} />
                   </div>
                   <p className="text-xs text-muted-foreground mt-1 ml-7">{t('analyticsDetail.velocityByPriceDesc')}</p>
+                  <ConfidenceLegend />
                   {data.priceSweetSpot && (
                     <p className="text-xs text-primary mt-2 ml-7">
                       ★ {t('stats.sweetSpotPrice', { bucket: data.priceSweetSpot.bucket, dtsMedian: data.priceSweetSpot.dtsMedian })}
@@ -405,14 +441,14 @@ const AnalyticsDetail = () => {
                   </div>
                 ) : (
                   <ResponsiveContainer width="100%" height={250}>
-                    <BarChart data={data.velocityByPrice}>
+                    <BarChart data={withChartValue(data.velocityByPrice)}>
                       <CartesianGrid strokeDasharray="3 3" stroke="hsl(217 33% 17%)" />
                       <XAxis dataKey="priceBucket" tick={{ fill: 'hsl(215 20% 55%)', fontSize: 10 }} angle={-45} textAnchor="end" height={60} />
                       <YAxis tick={{ fill: 'hsl(215 20% 55%)', fontSize: 10 }} width={35} />
-                      <Tooltip contentStyle={{ backgroundColor: 'hsl(222 47% 8%)', border: '1px solid hsl(217 33% 17%)', borderRadius: '8px', color: 'hsl(210 40% 98%)' }} />
-                      <Bar dataKey="dtsMedian" name={t('analyticsDetail.avgDays')} radius={[4, 4, 0, 0]}>
-                        {data.velocityByPrice.map((entry, i) => (
-                          <Cell key={i} fill={CONFIDENCE_COLOR[entry.confidence]} />
+                      <Tooltip content={<VelocityTooltip />} />
+                      <Bar dataKey="chartValue" name={t('analyticsDetail.avgDays')} radius={[4, 4, 0, 0]}>
+                        {withChartValue(data.velocityByPrice).map((entry, i) => (
+                          <Cell key={i} fill={CONFIDENCE_COLOR[entry.confidence]} fillOpacity={entry.dtsMedian == null ? 0.55 : 1} />
                         ))}
                       </Bar>
                     </BarChart>
@@ -429,6 +465,7 @@ const AnalyticsDetail = () => {
                     <InfoTooltip content={t('analyticsDetail.velocityByMileageInfo')} />
                   </div>
                   <p className="text-xs text-muted-foreground mt-1 ml-7">{t('analyticsDetail.velocityByMileageDesc')}</p>
+                  <ConfidenceLegend />
                   {data.mileageSweetSpot && (
                     <p className="text-xs text-primary mt-2 ml-7">
                       ★ {t('stats.sweetSpotMileage', { bucket: data.mileageSweetSpot.bucket, dtsMedian: data.mileageSweetSpot.dtsMedian })}
@@ -441,14 +478,14 @@ const AnalyticsDetail = () => {
                   </div>
                 ) : (
                   <ResponsiveContainer width="100%" height={250}>
-                    <BarChart data={data.velocityByMileage}>
+                    <BarChart data={withChartValue(data.velocityByMileage)}>
                       <CartesianGrid strokeDasharray="3 3" stroke="hsl(217 33% 17%)" />
                       <XAxis dataKey="mileageRange" tick={{ fill: 'hsl(215 20% 55%)', fontSize: 10 }} angle={-45} textAnchor="end" height={60} />
                       <YAxis tick={{ fill: 'hsl(215 20% 55%)', fontSize: 10 }} width={35} />
-                      <Tooltip contentStyle={{ backgroundColor: 'hsl(222 47% 8%)', border: '1px solid hsl(217 33% 17%)', borderRadius: '8px', color: 'hsl(210 40% 98%)' }} />
-                      <Bar dataKey="dtsMedian" name={t('analyticsDetail.avgDays')} radius={[4, 4, 0, 0]}>
-                        {data.velocityByMileage.map((entry, i) => (
-                          <Cell key={i} fill={CONFIDENCE_COLOR[entry.confidence]} />
+                      <Tooltip content={<VelocityTooltip />} />
+                      <Bar dataKey="chartValue" name={t('analyticsDetail.avgDays')} radius={[4, 4, 0, 0]}>
+                        {withChartValue(data.velocityByMileage).map((entry, i) => (
+                          <Cell key={i} fill={CONFIDENCE_COLOR[entry.confidence]} fillOpacity={entry.dtsMedian == null ? 0.55 : 1} />
                         ))}
                       </Bar>
                     </BarChart>
