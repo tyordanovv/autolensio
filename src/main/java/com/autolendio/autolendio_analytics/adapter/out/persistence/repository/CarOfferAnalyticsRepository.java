@@ -69,6 +69,7 @@ public interface CarOfferAnalyticsRepository extends JpaRepository<CarOfferEntit
         WITH canonical_make AS (
             SELECT DISTINCT ON (LOWER(make)) make AS canonical_make, LOWER(make) AS make_lower
             FROM car_generations
+            ORDER BY LOWER(make), make
         ),
         mismatched AS (
             SELECT co.id, cm.canonical_make
@@ -83,6 +84,37 @@ public interface CarOfferAnalyticsRepository extends JpaRepository<CarOfferEntit
         WHERE car_offers.id = mismatched.id
         """, nativeQuery = true)
     int standardizeMakeCasingBatch(@Param("batchSize") int batchSize);
+
+    /**
+     * Rewrites car_offers.model to match car_generations' canonical casing for the same
+     * (make, model) pair (e.g. an endpoints.txt correction after initial scraping leaves
+     * older rows on the stale casing, since the scraper's upsert never rewrites model on
+     * existing rows). Same duplicate-dashboard-row / broken-detail-page mechanism as
+     * standardizeMakeCasingBatch, one column over.
+     */
+    @Modifying
+    @Query(value = """
+        WITH canonical_model AS (
+            SELECT DISTINCT ON (LOWER(make), LOWER(model))
+                make AS canonical_make, model AS canonical_model,
+                LOWER(make) AS make_lower, LOWER(model) AS model_lower
+            FROM car_generations
+            ORDER BY LOWER(make), LOWER(model), model
+        ),
+        mismatched AS (
+            SELECT co.id, cm.canonical_model
+            FROM car_offers co
+            JOIN canonical_model cm
+                ON LOWER(co.make) = cm.make_lower AND LOWER(co.model) = cm.model_lower
+            WHERE co.model <> cm.canonical_model
+            LIMIT :batchSize
+        )
+        UPDATE car_offers
+        SET model = mismatched.canonical_model
+        FROM mismatched
+        WHERE car_offers.id = mismatched.id
+        """, nativeQuery = true)
+    int standardizeModelCasingBatch(@Param("batchSize") int batchSize);
 
     /**
      * One row per (make, model, computed_generation) — the single source for every

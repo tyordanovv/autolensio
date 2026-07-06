@@ -83,4 +83,36 @@ class CarDataStandardizationServiceTest {
 
         verify(standardizationPort, times(1)).standardizeMakeCasing(CarDataStandardizationService.BATCH_SIZE);
     }
+
+    @Test
+    void shouldStopAfterFirstModelCasingBatchWhenFewerRowsThanBatchSizeAreProcessed() {
+        when(standardizationPort.standardizeModelCasing(CarDataStandardizationService.BATCH_SIZE))
+                .thenReturn(3);
+
+        service.standardizeModelCasing();
+
+        verify(standardizationPort, times(1)).standardizeModelCasing(CarDataStandardizationService.BATCH_SIZE);
+    }
+
+    @Test
+    void shouldKeepFetchingModelCasingBatchesUntilLastBatchIsPartial() {
+        when(standardizationPort.standardizeModelCasing(CarDataStandardizationService.BATCH_SIZE))
+                .thenReturn(CarDataStandardizationService.BATCH_SIZE)
+                .thenReturn(CarDataStandardizationService.BATCH_SIZE)
+                .thenReturn(120);
+
+        service.standardizeModelCasing();
+
+        verify(standardizationPort, times(3)).standardizeModelCasing(CarDataStandardizationService.BATCH_SIZE);
+    }
+
+    @Test
+    void shouldStopImmediatelyWhenNoModelCasingToProcess() {
+        when(standardizationPort.standardizeModelCasing(CarDataStandardizationService.BATCH_SIZE))
+                .thenReturn(0);
+
+        service.standardizeModelCasing();
+
+        verify(standardizationPort, times(1)).standardizeModelCasing(CarDataStandardizationService.BATCH_SIZE);
+    }
 }

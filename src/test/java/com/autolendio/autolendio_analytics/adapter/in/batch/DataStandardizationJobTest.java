@@ -31,4 +31,11 @@ class DataStandardizationJobTest {
 
         verify(standardizeCarDataUseCase).standardizeMakeCasing();
     }
+
+    @Test
+    void shouldTriggerModelCasingStandardizationOnRun() {
+        job.run();
+
+        verify(standardizeCarDataUseCase).standardizeModelCasing();
+    }
 }

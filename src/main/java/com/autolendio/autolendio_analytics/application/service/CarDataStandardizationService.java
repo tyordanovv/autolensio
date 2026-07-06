@@ -38,4 +38,16 @@ public class CarDataStandardizationService implements StandardizeCarDataUseCase 
         } while (updatedInBatch == BATCH_SIZE);
         log.info("Finished make casing standardization, {} car offers updated", totalUpdated);
     }
+
+    @Override
+    public void standardizeModelCasing() {
+        log.info("Starting model casing standardization");
+        int totalUpdated = 0;
+        int updatedInBatch;
+        do {
+            updatedInBatch = standardizationPort.standardizeModelCasing(BATCH_SIZE);
+            totalUpdated += updatedInBatch;
+        } while (updatedInBatch == BATCH_SIZE);
+        log.info("Finished model casing standardization, {} car offers updated", totalUpdated);
+    }
 }

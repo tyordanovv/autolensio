@@ -25,4 +25,10 @@ public class CarOfferStandardizationAdapter implements CarOfferStandardizationPo
     public int standardizeMakeCasing(int batchSize) {
         return repository.standardizeMakeCasingBatch(batchSize);
     }
+
+    @Override
+    @Transactional
+    public int standardizeModelCasing(int batchSize) {
+        return repository.standardizeModelCasingBatch(batchSize);
+    }
 }

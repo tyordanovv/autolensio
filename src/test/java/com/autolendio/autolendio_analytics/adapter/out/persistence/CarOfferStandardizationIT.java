@@ -66,10 +66,14 @@ class CarOfferStandardizationIT {
     }
 
     private CarOfferEntity saveOffer(String platformId, String make, Map<String, Object> carExtras) {
+        return saveOffer(platformId, make, "X5", carExtras);
+    }
+
+    private CarOfferEntity saveOffer(String platformId, String make, String model, Map<String, Object> carExtras) {
         CarOfferEntity entity = CarOfferEntity.builder()
                 .platformId(platformId)
                 .make(make)
-                .model("X5")
+                .model(model)
                 .carExtras(carExtras)
                 .prices(List.of())
                 .isForSale(false)
@@ -78,9 +82,13 @@ class CarOfferStandardizationIT {
     }
 
     private void saveGeneration(String make) {
+        saveGeneration(make, "X5");
+    }
+
+    private void saveGeneration(String make, String model) {
         CarGenerationEntity entity = CarGenerationEntity.builder()
                 .make(make)
-                .model("X5")
+                .model(model)
                 .generationName("G1")
                 .build();
         em.persist(entity);
@@ -245,5 +253,61 @@ class CarOfferStandardizationIT {
         assertEquals(2, adapter.standardizeMakeCasing(2));
         em.clear();
         assertEquals(1, adapter.standardizeMakeCasing(2));
+    }
+
+    @Test
+    void rewritesModelToMatchCanonicalCasingForSameMake() {
+        saveGeneration("Honda", "Civic");
+        Long id = saveOffer("P1", "Honda", "civic", new HashMap<>()).getId();
+
+        int updated = adapter.standardizeModelCasing(500);
+
+        assertEquals(1, updated);
+        assertEquals("Civic", reload(id).getModel());
+    }
+
+    @Test
+    void leavesAlreadyCanonicalModelUntouched() {
+        saveGeneration("Honda", "Civic");
+        Long id = saveOffer("P1", "Honda", "Civic", new HashMap<>()).getId();
+
+        int updated = adapter.standardizeModelCasing(500);
+
+        assertEquals(0, updated);
+        assertEquals("Civic", reload(id).getModel());
+    }
+
+    @Test
+    void doesNotCrossMakesWhenMatchingCanonicalModel() {
+        // same model text under a different make must not borrow that make's casing
+        saveGeneration("Honda", "Civic");
+        Long id = saveOffer("P1", "Toyota", "civic", new HashMap<>()).getId();
+
+        int updated = adapter.standardizeModelCasing(500);
+
+        assertEquals(0, updated);
+        assertEquals("civic", reload(id).getModel());
+    }
+
+    @Test
+    void skipsAlreadyStandardizedModelsAndReturnsZeroWhenDone() {
+        saveGeneration("Honda", "Civic");
+        saveOffer("P1", "Honda", "civic", new HashMap<>());
+
+        assertEquals(1, adapter.standardizeModelCasing(500));
+        em.clear();
+        assertEquals(0, adapter.standardizeModelCasing(500));
+    }
+
+    @Test
+    void respectsBatchSizeForModelCasing() {
+        saveGeneration("Honda", "Civic");
+        saveOffer("P1", "Honda", "civic", new HashMap<>());
+        saveOffer("P2", "Honda", "civic", new HashMap<>());
+        saveOffer("P3", "Honda", "civic", new HashMap<>());
+
+        assertEquals(2, adapter.standardizeModelCasing(2));
+        em.clear();
+        assertEquals(1, adapter.standardizeModelCasing(2));
     }
 }

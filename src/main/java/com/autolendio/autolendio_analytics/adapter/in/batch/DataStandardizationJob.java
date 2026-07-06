@@ -18,5 +18,6 @@ public class DataStandardizationJob {
         log.info("DataStandardizationJob triggered");
         standardizeCarDataUseCase.standardizeAllWheelDrive();
         standardizeCarDataUseCase.standardizeMakeCasing();
+        standardizeCarDataUseCase.standardizeModelCasing();
     }
 }
