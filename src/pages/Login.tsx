@@ -1,11 +1,12 @@
 import { useState } from 'react';
 import { useNavigate, useLocation, Link } from 'react-router-dom';
-import { useAuth } from '@/contexts/AuthContext';
+import { useAuth, AuthApiError } from '@/contexts/AuthContext';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Loader2, AlertCircle, Mail, Lock, User } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { toast } from 'sonner';
 
 const Login = () => {
   const { t } = useTranslation();
@@ -15,6 +16,7 @@ const Login = () => {
   const [firstName, setFirstName] = useState('');
   const [lastName, setLastName] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const [emailNotVerified, setEmailNotVerified] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const { login, register, isAuthenticated } = useAuth();
@@ -30,17 +32,23 @@ const Login = () => {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
+    setEmailNotVerified(false);
     setIsSubmitting(true);
 
     try {
       if (isRegister) {
         await register({ email, password, firstName, lastName });
+        toast.info(t('login.verifyEmailNotice'), { duration: 8000 });
       } else {
         await login({ email, password });
       }
       navigate(from, { replace: true });
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'An unexpected error occurred');
+      if (err instanceof AuthApiError && err.code === 'EMAIL_NOT_VERIFIED') {
+        setEmailNotVerified(true);
+      } else {
+        setError(err instanceof Error ? err.message : 'An unexpected error occurred');
+      }
     } finally {
       setIsSubmitting(false);
     }
@@ -65,6 +73,13 @@ const Login = () => {
               <div className="flex items-start gap-3 p-4 rounded-lg bg-destructive/10 border border-destructive/20 text-destructive animate-fade-in">
                 <AlertCircle className="w-5 h-5 flex-shrink-0 mt-0.5" />
                 <div className="text-sm">{error}</div>
+              </div>
+            )}
+
+            {emailNotVerified && (
+              <div className="flex items-start gap-3 p-4 rounded-lg bg-primary/10 border border-primary/20 text-foreground animate-fade-in">
+                <Mail className="w-5 h-5 flex-shrink-0 mt-0.5" style={{ color: '#1a56db' }} />
+                <div className="text-sm">{t('login.emailNotVerifiedNotice')}</div>
               </div>
             )}
 
@@ -129,7 +144,7 @@ const Login = () => {
           <div className="mt-6 text-center">
             <button
               type="button"
-              onClick={() => { setIsRegister(!isRegister); setError(null); }}
+              onClick={() => { setIsRegister(!isRegister); setError(null); setEmailNotVerified(false); }}
               className="text-sm text-primary hover:text-primary/80 transition-colors"
             >
               {isRegister ? t('login.alreadyHaveAccount') : t('login.noAccount')}

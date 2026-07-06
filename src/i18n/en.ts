@@ -151,6 +151,17 @@ export const en = {
     noAccount: "Don't have an account? Register",
     secureAuth: 'Secure authentication powered by your backend',
     forgotPassword: 'Forgot password?',
+    verifyEmailNotice: 'Account created! Check your email to verify your account.',
+    emailNotVerifiedNotice: "Your email isn't verified yet. We've just sent a new verification link to your inbox.",
+  },
+  verifyEmail: {
+    title: 'Verify Email',
+    verifying: 'Verifying your email…',
+    success: 'Your email has been verified!',
+    redirecting: 'Redirecting you to the dashboard…',
+    failed: 'Verification failed',
+    failedDesc: 'This verification link is invalid or has expired. Try signing in with your email and password — we\'ll send you a new link automatically.',
+    backToLogin: 'Back to sign in',
   },
   forgotPassword: {
     title: 'Forgot Password',

@@ -12,6 +12,7 @@ import AnalyticsDetail from "./pages/AnalyticsDetail";
 import Login from "./pages/Login";
 import ForgotPassword from "./pages/ForgotPassword";
 import ResetPassword from "./pages/ResetPassword";
+import VerifyEmail from "./pages/VerifyEmail";
 import Details from "./pages/Details";
 import Profile from "./pages/Profile";
 import SavedConfigs from "./pages/SavedConfigs";
@@ -32,6 +33,7 @@ const App = () => (
             <Route path="/login" element={<Login />} />
             <Route path="/forgot-password" element={<ForgotPassword />} />
             <Route path="/reset-password" element={<ResetPassword />} />
+            <Route path="/verify-email" element={<VerifyEmail />} />
             <Route
               path="/"
               element={

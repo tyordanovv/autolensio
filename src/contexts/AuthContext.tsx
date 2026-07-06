@@ -5,6 +5,7 @@ import { API_ROOT } from '@/lib/config';
 
 const API_LOGIN_URL = `${API_ROOT}/auth/login`;
 const API_REGISTER_URL = `${API_ROOT}/auth/register`;
+const API_VERIFY_EMAIL_URL = `${API_ROOT}/auth/verify-email`;
 
 interface AuthContextType {
   user: User | null;
@@ -13,6 +14,7 @@ interface AuthContextType {
   isLoading: boolean;
   login: (credentials: AuthenticateUserRequest) => Promise<void>;
   register: (credentials: RegisterUserRequest) => Promise<void>;
+  verifyEmail: (token: string) => Promise<void>;
   logout: () => void;
 }
 
@@ -29,14 +31,24 @@ const clearStoredAuth = () => {
 // Global logout handler – set by AuthProvider so authFetch can trigger it
 let globalLogout: (() => void) | null = null;
 
+export class AuthApiError extends Error {
+  code?: string;
+  constructor(message: string, code?: string) {
+    super(message);
+    this.code = code;
+  }
+}
+
 const handleAuthResponse = async (response: Response): Promise<AuthResponse> => {
   if (!response.ok) {
     let message = 'Authentication failed';
+    let code: string | undefined;
     try {
       const errorData: ErrorResponse = await response.json();
       message = errorData.message || errorData.error || message;
+      code = errorData.error;
     } catch {}
-    throw new Error(message);
+    throw new AuthApiError(message, code);
   }
   return response.json();
 };
@@ -103,8 +115,18 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setUser(user);
   }, []);
 
+  const verifyEmail = useCallback(async (verificationToken: string) => {
+    const response = await fetch(`${API_VERIFY_EMAIL_URL}?token=${encodeURIComponent(verificationToken)}`, {
+      headers: { 'ngrok-skip-browser-warning': 'true' },
+    });
+    const authResponse = await handleAuthResponse(response);
+    const { token, user } = persistAuth(authResponse);
+    setToken(token);
+    setUser(user);
+  }, []);
+
   return (
-    <AuthContext.Provider value={{ user, token, isAuthenticated: !!token, isLoading, login, register, logout }}>
+    <AuthContext.Provider value={{ user, token, isAuthenticated: !!token, isLoading, login, register, verifyEmail, logout }}>
       {children}
     </AuthContext.Provider>
   );
