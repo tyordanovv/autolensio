@@ -51,4 +51,36 @@ class CarDataStandardizationServiceTest {
 
         verify(standardizationPort, times(1)).standardizeAllWheelDrive(CarDataStandardizationService.BATCH_SIZE);
     }
+
+    @Test
+    void shouldStopAfterFirstMakeCasingBatchWhenFewerRowsThanBatchSizeAreProcessed() {
+        when(standardizationPort.standardizeMakeCasing(CarDataStandardizationService.BATCH_SIZE))
+                .thenReturn(3);
+
+        service.standardizeMakeCasing();
+
+        verify(standardizationPort, times(1)).standardizeMakeCasing(CarDataStandardizationService.BATCH_SIZE);
+    }
+
+    @Test
+    void shouldKeepFetchingMakeCasingBatchesUntilLastBatchIsPartial() {
+        when(standardizationPort.standardizeMakeCasing(CarDataStandardizationService.BATCH_SIZE))
+                .thenReturn(CarDataStandardizationService.BATCH_SIZE)
+                .thenReturn(CarDataStandardizationService.BATCH_SIZE)
+                .thenReturn(120);
+
+        service.standardizeMakeCasing();
+
+        verify(standardizationPort, times(3)).standardizeMakeCasing(CarDataStandardizationService.BATCH_SIZE);
+    }
+
+    @Test
+    void shouldStopImmediatelyWhenNoMakeCasingToProcess() {
+        when(standardizationPort.standardizeMakeCasing(CarDataStandardizationService.BATCH_SIZE))
+                .thenReturn(0);
+
+        service.standardizeMakeCasing();
+
+        verify(standardizationPort, times(1)).standardizeMakeCasing(CarDataStandardizationService.BATCH_SIZE);
+    }
 }

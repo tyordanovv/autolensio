@@ -24,4 +24,11 @@ class DataStandardizationJobTest {
 
         verify(standardizeCarDataUseCase).standardizeAllWheelDrive();
     }
+
+    @Test
+    void shouldTriggerMakeCasingStandardizationOnRun() {
+        job.run();
+
+        verify(standardizeCarDataUseCase).standardizeMakeCasing();
+    }
 }

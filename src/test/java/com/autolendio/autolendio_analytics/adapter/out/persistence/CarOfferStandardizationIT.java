@@ -1,6 +1,7 @@
 package com.autolendio.autolendio_analytics.adapter.out.persistence;
 
 import com.autolendio.autolendio_analytics.adapter.out.persistence.adapter.caroffer.CarOfferStandardizationAdapter;
+import com.autolendio.autolendio_analytics.adapter.out.persistence.entity.CarGenerationEntity;
 import com.autolendio.autolendio_analytics.adapter.out.persistence.entity.CarOfferEntity;
 import com.autolendio.autolendio_analytics.adapter.out.persistence.repository.CarOfferAnalyticsRepository;
 import jakarta.persistence.EntityManager;
@@ -57,18 +58,33 @@ class CarOfferStandardizationIT {
     @BeforeEach
     void cleanUp() {
         repository.deleteAll();
+        em.createQuery("DELETE FROM CarGenerationEntity").executeUpdate();
     }
 
     private CarOfferEntity saveOffer(String platformId, Map<String, Object> carExtras) {
+        return saveOffer(platformId, "BMW", carExtras);
+    }
+
+    private CarOfferEntity saveOffer(String platformId, String make, Map<String, Object> carExtras) {
         CarOfferEntity entity = CarOfferEntity.builder()
                 .platformId(platformId)
-                .make("BMW")
+                .make(make)
                 .model("X5")
                 .carExtras(carExtras)
                 .prices(List.of())
                 .isForSale(false)
                 .build();
         return repository.saveAndFlush(entity);
+    }
+
+    private void saveGeneration(String make) {
+        CarGenerationEntity entity = CarGenerationEntity.builder()
+                .make(make)
+                .model("X5")
+                .generationName("G1")
+                .build();
+        em.persist(entity);
+        em.flush();
     }
 
     private CarOfferEntity reload(Long id) {
@@ -175,5 +191,59 @@ class CarOfferStandardizationIT {
         assertEquals(2, adapter.standardizeAllWheelDrive(2));
         em.clear();
         assertEquals(1, adapter.standardizeAllWheelDrive(2));
+    }
+
+    @Test
+    void rewritesMakeToMatchCanonicalCasing() {
+        saveGeneration("Honda");
+        Long id = saveOffer("P1", "honda", new HashMap<>()).getId();
+
+        int updated = adapter.standardizeMakeCasing(500);
+
+        assertEquals(1, updated);
+        assertEquals("Honda", reload(id).getMake());
+    }
+
+    @Test
+    void leavesAlreadyCanonicalMakeUntouched() {
+        saveGeneration("Honda");
+        Long id = saveOffer("P1", "Honda", new HashMap<>()).getId();
+
+        int updated = adapter.standardizeMakeCasing(500);
+
+        assertEquals(0, updated);
+        assertEquals("Honda", reload(id).getMake());
+    }
+
+    @Test
+    void leavesMakeUntouchedWhenNoCanonicalGenerationExists() {
+        Long id = saveOffer("P1", "honda", new HashMap<>()).getId();
+
+        int updated = adapter.standardizeMakeCasing(500);
+
+        assertEquals(0, updated);
+        assertEquals("honda", reload(id).getMake());
+    }
+
+    @Test
+    void skipsAlreadyStandardizedMakesAndReturnsZeroWhenDone() {
+        saveGeneration("Honda");
+        saveOffer("P1", "honda", new HashMap<>());
+
+        assertEquals(1, adapter.standardizeMakeCasing(500));
+        em.clear();
+        assertEquals(0, adapter.standardizeMakeCasing(500));
+    }
+
+    @Test
+    void respectsBatchSizeForMakeCasing() {
+        saveGeneration("Honda");
+        saveOffer("P1", "honda", new HashMap<>());
+        saveOffer("P2", "honda", new HashMap<>());
+        saveOffer("P3", "honda", new HashMap<>());
+
+        assertEquals(2, adapter.standardizeMakeCasing(2));
+        em.clear();
+        assertEquals(1, adapter.standardizeMakeCasing(2));
     }
 }

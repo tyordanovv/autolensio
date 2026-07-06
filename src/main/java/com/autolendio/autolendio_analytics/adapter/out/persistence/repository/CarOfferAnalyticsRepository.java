@@ -58,6 +58,33 @@ public interface CarOfferAnalyticsRepository extends JpaRepository<CarOfferEntit
     int standardizeAllWheelDriveBatch(@Param("batchSize") int batchSize);
 
     /**
+     * Rewrites car_offers.make to match car_generations' canonical casing (e.g. scraper
+     * "honda" -> "Honda"). The scraper is inconsistent about make casing, which both splits
+     * a single make into duplicate dashboard rows (GROUP BY make is case-sensitive) and
+     * breaks the generation detail page (car_generations validates the path in canonical
+     * case, but the offer lookup then misses differently-cased rows entirely).
+     */
+    @Modifying
+    @Query(value = """
+        WITH canonical_make AS (
+            SELECT DISTINCT ON (LOWER(make)) make AS canonical_make, LOWER(make) AS make_lower
+            FROM car_generations
+        ),
+        mismatched AS (
+            SELECT co.id, cm.canonical_make
+            FROM car_offers co
+            JOIN canonical_make cm ON LOWER(co.make) = cm.make_lower
+            WHERE co.make <> cm.canonical_make
+            LIMIT :batchSize
+        )
+        UPDATE car_offers
+        SET make = mismatched.canonical_make
+        FROM mismatched
+        WHERE car_offers.id = mismatched.id
+        """, nativeQuery = true)
+    int standardizeMakeCasingBatch(@Param("batchSize") int batchSize);
+
+    /**
      * One row per (make, model, computed_generation) — the single source for every
      * dashboard list (fastest sellers, inventory traps, volume leaders, price overview
      * are all frontend sorts/filters of this result).

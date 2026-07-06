@@ -19,4 +19,10 @@ public class CarOfferStandardizationAdapter implements CarOfferStandardizationPo
     public int standardizeAllWheelDrive(int batchSize) {
         return repository.standardizeAllWheelDriveBatch(batchSize);
     }
+
+    @Override
+    @Transactional
+    public int standardizeMakeCasing(int batchSize) {
+        return repository.standardizeMakeCasingBatch(batchSize);
+    }
 }
