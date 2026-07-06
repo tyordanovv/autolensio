@@ -1,4 +1,4 @@
--- Same class of bug as V14 (F22/F23): these generation_name values were entered
+-- Same class of bug as V17 (F22/F23): these generation_name values were entered
 -- with a literal slash instead of the hyphen convention used everywhere else
 -- (e.g. F32-F33-F36, G30-G31-G38), which breaks the generation detail page URL.
 UPDATE car_generations SET generation_name = 'BM-BN'
