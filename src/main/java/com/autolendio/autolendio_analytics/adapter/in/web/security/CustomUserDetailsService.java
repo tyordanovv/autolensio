@@ -60,7 +60,7 @@ public class CustomUserDetailsService implements UserDetailsService {
         authorities.add(new SimpleGrantedAuthority("ROLE_USER"));
         authorities.add(new SimpleGrantedAuthority("PLAN_" + plan.getPlanType().name()));
 
-        if (isAdmin(user.getEmail().value())) {
+        if (securityProperties.isAdmin(user.getEmail().value())) {
             authorities.add(new SimpleGrantedAuthority("ROLE_ADMIN"));
         }
 
@@ -76,11 +76,4 @@ public class CustomUserDetailsService implements UserDetailsService {
                 .build();
     }
 
-    private boolean isAdmin(String email) {
-        return securityProperties.adminEmails() != null &&
-                securityProperties.adminEmails()
-                        .stream()
-                        .map(String::toLowerCase)
-                        .anyMatch(admin -> admin.equals(email.toLowerCase()));
-    }
 }

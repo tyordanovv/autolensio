@@ -42,7 +42,7 @@ HTTP → adapter/in/web/controller → application/service → domain → adapte
 ### Security
 
 - Stateless JWT auth, HMAC-SHA. Token has 1-hour expiry by default.
-- Public endpoints: `/api/auth/**`, `/actuator/health`, `OPTIONS /**`.
+- Public endpoints: `/api/auth/**`, `GET /api/public/email-tracking/**` (email open-tracking pixel), `/actuator/health`, `OPTIONS /**`.
 - Every request validates JWT and reloads `CustomUserDetails` (user + plan from DB).
 - Authorities: `ROLE_USER`, `PLAN_<type>` (FREE/BASIC/PREMIUM/ENTERPRISE), `ROLE_ADMIN` (for emails in `security.admin-emails`).
 - CORS allows all origins; credentials disabled.
@@ -78,3 +78,5 @@ Production overrides in `application-prod.yml` — the placeholder `<HOST>/<PORT
 | `CarModelAnalyticsController` | `/api/cars` | Required |
 | `AnalyticsConfigurationController` | `/api/analytics-configurations` | Required |
 | `CarGenerationController` | `/api/v1/car-generations` | Required |
+| `AdminEmailController` | `/api/admin/emails` | Admin only |
+| `EmailTrackingController` | `/api/public/email-tracking` | Public (tracking pixel) |

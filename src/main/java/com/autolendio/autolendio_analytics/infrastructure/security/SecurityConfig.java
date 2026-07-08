@@ -43,6 +43,8 @@ public class SecurityConfig {
                         // change-password requires a valid JWT even though it shares /api/auth/**
                         .requestMatchers(HttpMethod.POST, "/api/auth/change-password").authenticated()
                         .requestMatchers("/api/auth/**").permitAll()
+                        // Tracking pixel is fetched anonymously by email clients
+                        .requestMatchers(HttpMethod.GET, "/api/public/email-tracking/**").permitAll()
                         .requestMatchers("/actuator/health").permitAll()
                         .requestMatchers("/ws/**").permitAll()
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()

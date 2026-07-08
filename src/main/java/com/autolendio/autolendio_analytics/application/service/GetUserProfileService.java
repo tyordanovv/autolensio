@@ -7,6 +7,7 @@ import com.autolendio.autolendio_analytics.domain.port.in.GetUserProfileUseCase;
 import com.autolendio.autolendio_analytics.domain.port.out.UserQueryPort;
 import com.autolendio.autolendio_analytics.domain.port.out.UserSubscriptionPlanQueryPort;
 import com.autolendio.autolendio_analytics.infrastructure.exception.NotFoundException;
+import com.autolendio.autolendio_analytics.infrastructure.security.SecurityProperties;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -20,6 +21,7 @@ public class GetUserProfileService implements GetUserProfileUseCase {
 
     private final UserQueryPort userQueryPort;
     private final UserSubscriptionPlanQueryPort planQueryPort;
+    private final SecurityProperties securityProperties;
 
     @Override
     public UserProfileView getProfile(String userId, UserSubscriptionPlan subscriptionPlan) {
@@ -54,7 +56,8 @@ public class GetUserProfileService implements GetUserProfileUseCase {
                 user.getLastLoginAt(),
                 plan.getPlanType(),
                 plan.getModelLimitPerMonth(),
-                plan.getQueryLimitPerMonth()
+                plan.getQueryLimitPerMonth(),
+                securityProperties.isAdmin(user.getEmail().value())
         );
     }
 

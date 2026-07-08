@@ -22,6 +22,11 @@ public class SmtpEmailAdapter implements EmailNotificationPort {
     @Async
     @Override
     public void send(EmailMessage message) {
+        sendSync(message);
+    }
+
+    @Override
+    public void sendSync(EmailMessage message) {
         try {
             MimeMessage mime = mailSender.createMimeMessage();
             MimeMessageHelper helper = new MimeMessageHelper(mime, "UTF-8");

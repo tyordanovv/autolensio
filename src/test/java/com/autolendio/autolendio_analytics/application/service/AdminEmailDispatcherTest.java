@@ -1,0 +1,105 @@
+package com.autolendio.autolendio_analytics.application.service;
+
+import com.autolendio.autolendio_analytics.domain.model.AdminEmailRecipient;
+import com.autolendio.autolendio_analytics.domain.model.EmailMessage;
+import com.autolendio.autolendio_analytics.domain.port.out.AdminEmailCommandPort;
+import com.autolendio.autolendio_analytics.domain.port.out.AdminEmailQueryPort;
+import com.autolendio.autolendio_analytics.domain.port.out.EmailNotificationPort;
+import com.autolendio.autolendio_analytics.infrastructure.app.AppProperties;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+
+import java.time.Instant;
+import java.util.List;
+
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.*;
+
+@ExtendWith(MockitoExtension.class)
+class AdminEmailDispatcherTest {
+
+    @Mock private EmailNotificationPort emailNotificationPort;
+    @Mock private AdminEmailCommandPort commandPort;
+    @Mock private AdminEmailQueryPort queryPort;
+    @Mock private AppProperties appProperties;
+
+    @InjectMocks private AdminEmailDispatcher dispatcher;
+
+    private AdminEmailRecipient recipient(String id, String email, String token) {
+        return AdminEmailRecipient.builder()
+                .id(id)
+                .adminEmailId("e-1")
+                .userId("u-" + id)
+                .recipientEmail(email)
+                .status(AdminEmailRecipient.DeliveryStatus.PENDING)
+                .trackingToken(token)
+                .build();
+    }
+
+    @Test
+    void shouldMarkRecipientsSentAndEmbedTrackingPixel() {
+        when(appProperties.apiBaseUrl()).thenReturn("http://localhost:8081");
+        when(queryPort.findPendingRecipients("e-1")).thenReturn(List.of(
+                recipient("r-1", "a@example.com", "tok1")));
+
+        dispatcher.dispatch("e-1", "Hello", "<p>Hi</p>");
+
+        ArgumentCaptor<EmailMessage> captor = ArgumentCaptor.forClass(EmailMessage.class);
+        verify(emailNotificationPort).sendSync(captor.capture());
+        EmailMessage sent = captor.getValue();
+        assertEquals("a@example.com", sent.to());
+        assertEquals("Hello", sent.subject());
+        assertTrue(sent.htmlBody().contains("http://localhost:8081/api/public/email-tracking/tok1"));
+
+        verify(commandPort).markRecipientSent(eq("r-1"), any(Instant.class));
+        verify(commandPort, never()).markRecipientFailed(anyString(), any(), anyString());
+    }
+
+    @Test
+    void shouldMarkFailedAndContinueWithRemainingRecipients() {
+        when(appProperties.apiBaseUrl()).thenReturn("http://localhost:8081");
+        when(queryPort.findPendingRecipients("e-1")).thenReturn(List.of(
+                recipient("r-1", "a@example.com", "tok1"),
+                recipient("r-2", "b@example.com", "tok2"),
+                recipient("r-3", "c@example.com", "tok3")));
+        doAnswer(inv -> {
+            EmailMessage msg = inv.getArgument(0);
+            if (msg.to().equals("b@example.com")) {
+                throw new RuntimeException("Email delivery failed");
+            }
+            return null;
+        }).when(emailNotificationPort).sendSync(any(EmailMessage.class));
+
+        dispatcher.dispatch("e-1", "Hello", "<p>Hi</p>");
+
+        verify(commandPort).markRecipientSent(eq("r-1"), any(Instant.class));
+        verify(commandPort).markRecipientFailed(eq("r-2"), any(Instant.class), eq("Email delivery failed"));
+        verify(commandPort).markRecipientSent(eq("r-3"), any(Instant.class));
+    }
+
+    @Test
+    void shouldInsertPixelBeforeClosingBodyTagCaseInsensitive() {
+        String html = "<html><BODY><p>Hi</p></BODY></html>";
+
+        String result = AdminEmailDispatcher.appendTrackingPixel(html, "http://x/t/tok");
+
+        assertTrue(result.contains("<img src=\"http://x/t/tok\""));
+        assertTrue(result.indexOf("<img") < result.toLowerCase().indexOf("</body>"));
+    }
+
+    @Test
+    void shouldAppendPixelWhenNoBodyTag() {
+        String result = AdminEmailDispatcher.appendTrackingPixel("<p>Hi</p>", "http://x/t/tok");
+
+        assertTrue(result.startsWith("<p>Hi</p>"));
+        assertTrue(result.endsWith("style=\"border:0;height:1px;width:1px;\">"));
+        assertTrue(result.contains("http://x/t/tok"));
+    }
+}

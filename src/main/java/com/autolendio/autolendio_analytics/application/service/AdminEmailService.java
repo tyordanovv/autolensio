@@ -1,0 +1,145 @@
+package com.autolendio.autolendio_analytics.application.service;
+
+import com.autolendio.autolendio_analytics.application.dto.adminemail.AdminEmailHistoryView;
+import com.autolendio.autolendio_analytics.application.dto.adminemail.SendAdminEmailCommand;
+import com.autolendio.autolendio_analytics.application.dto.adminemail.SendAdminEmailResult;
+import com.autolendio.autolendio_analytics.domain.model.AdminEmail;
+import com.autolendio.autolendio_analytics.domain.model.AdminEmailRecipient;
+import com.autolendio.autolendio_analytics.domain.model.User;
+import com.autolendio.autolendio_analytics.domain.port.in.AdminEmailUseCase;
+import com.autolendio.autolendio_analytics.domain.port.in.TrackEmailOpenUseCase;
+import com.autolendio.autolendio_analytics.domain.port.out.AdminEmailCommandPort;
+import com.autolendio.autolendio_analytics.domain.port.out.AdminEmailQueryPort;
+import com.autolendio.autolendio_analytics.domain.port.out.UserQueryPort;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.stereotype.Service;
+
+import java.time.Instant;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
+
+@Service
+@RequiredArgsConstructor
+@Slf4j
+public class AdminEmailService implements AdminEmailUseCase, TrackEmailOpenUseCase {
+
+    private final UserQueryPort userQueryPort;
+    private final AdminEmailCommandPort commandPort;
+    private final AdminEmailQueryPort queryPort;
+    private final AdminEmailDispatcher dispatcher;
+
+    @Override
+    public SendAdminEmailResult send(SendAdminEmailCommand command) {
+        List<User> recipients = resolveRecipients(command);
+
+        AdminEmail email = AdminEmail.create(
+                command.subject(), command.htmlBody(), command.sentByUserId());
+        List<AdminEmailRecipient> recipientRows = recipients.stream()
+                .map(user -> AdminEmailRecipient.create(
+                        email.getId(), user.getId().value(), user.getEmail().value()))
+                .toList();
+
+        commandPort.saveEmailWithRecipients(email, recipientRows);
+        log.info("Admin {} queued email '{}' to {} recipients",
+                command.sentByUserId(), command.subject(), recipientRows.size());
+
+        dispatcher.dispatch(email.getId(), command.subject(), command.htmlBody());
+
+        return new SendAdminEmailResult(email.getId(), recipientRows.size());
+    }
+
+    private List<User> resolveRecipients(SendAdminEmailCommand command) {
+        boolean hasExplicitIds = command.recipientUserIds() != null && !command.recipientUserIds().isEmpty();
+        if (hasExplicitIds == command.sendToAllActive()) {
+            throw new IllegalArgumentException(
+                    "Provide either recipientUserIds or sendToAllActive, not both or neither");
+        }
+
+        if (command.sendToAllActive()) {
+            List<User> active = userQueryPort.findAll().stream()
+                    .filter(User::isActive)
+                    .toList();
+            if (active.isEmpty()) {
+                throw new IllegalArgumentException("No active users to send to");
+            }
+            return active;
+        }
+
+        Set<String> requestedIds = new HashSet<>(command.recipientUserIds());
+        List<User> users = userQueryPort.findAll().stream()
+                .filter(user -> requestedIds.contains(user.getId().value()))
+                .toList();
+
+        Set<String> foundIds = users.stream()
+                .map(user -> user.getId().value())
+                .collect(Collectors.toSet());
+        Set<String> unknown = new HashSet<>(requestedIds);
+        unknown.removeAll(foundIds);
+        if (!unknown.isEmpty()) {
+            throw new IllegalArgumentException("Unknown user ids: " + String.join(", ", unknown));
+        }
+        return users;
+    }
+
+    @Override
+    public List<AdminEmailHistoryView> getHistory() {
+        List<AdminEmail> emails = queryPort.findAllOrderByCreatedAtDesc();
+        if (emails.isEmpty()) {
+            return List.of();
+        }
+
+        Map<String, List<AdminEmailRecipient>> recipientsByEmailId = queryPort
+                .findRecipientsByEmailIds(emails.stream().map(AdminEmail::getId).toList())
+                .stream()
+                .collect(Collectors.groupingBy(AdminEmailRecipient::getAdminEmailId));
+
+        Map<String, String> emailByUserId = userQueryPort.findAll().stream()
+                .collect(Collectors.toMap(
+                        user -> user.getId().value(),
+                        user -> user.getEmail().value(),
+                        (first, second) -> first));
+
+        return emails.stream()
+                .map(email -> toHistoryView(email, recipientsByEmailId, emailByUserId))
+                .toList();
+    }
+
+    private AdminEmailHistoryView toHistoryView(
+            AdminEmail email,
+            Map<String, List<AdminEmailRecipient>> recipientsByEmailId,
+            Map<String, String> emailByUserId
+    ) {
+        List<AdminEmailHistoryView.RecipientView> recipientViews = recipientsByEmailId
+                .getOrDefault(email.getId(), List.of())
+                .stream()
+                .map(recipient -> AdminEmailHistoryView.RecipientView.builder()
+                        .userId(recipient.getUserId())
+                        .email(recipient.getRecipientEmail())
+                        .status(recipient.getStatus())
+                        .errorMessage(recipient.getErrorMessage())
+                        .sentAt(recipient.getSentAt())
+                        .openedAt(recipient.getOpenedAt())
+                        .build())
+                .toList();
+
+        return AdminEmailHistoryView.builder()
+                .id(email.getId())
+                .subject(email.getSubject())
+                .bodyHtml(email.getBodyHtml())
+                .sentByUserId(email.getSentByUserId())
+                .senderEmail(emailByUserId.get(email.getSentByUserId()))
+                .createdAt(email.getCreatedAt())
+                .recipients(recipientViews)
+                .build();
+    }
+
+    @Override
+    public void trackOpen(String trackingToken) {
+        // Silently ignores unknown tokens — never reveal token validity to anonymous callers.
+        commandPort.markOpenedIfFirst(trackingToken, Instant.now());
+    }
+}

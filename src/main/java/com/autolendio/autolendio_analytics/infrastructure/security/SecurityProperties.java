@@ -8,4 +8,8 @@ import java.util.Set;
 public record SecurityProperties(
         Set<String> adminEmails
 ) {
+    public boolean isAdmin(String email) {
+        return adminEmails != null && email != null &&
+                adminEmails.stream().anyMatch(admin -> admin.equalsIgnoreCase(email));
+    }
 }

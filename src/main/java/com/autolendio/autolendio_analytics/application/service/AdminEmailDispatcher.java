@@ -1,0 +1,85 @@
+package com.autolendio.autolendio_analytics.application.service;
+
+import com.autolendio.autolendio_analytics.domain.model.AdminEmailRecipient;
+import com.autolendio.autolendio_analytics.domain.model.EmailMessage;
+import com.autolendio.autolendio_analytics.domain.port.out.AdminEmailCommandPort;
+import com.autolendio.autolendio_analytics.domain.port.out.AdminEmailQueryPort;
+import com.autolendio.autolendio_analytics.domain.port.out.EmailNotificationPort;
+import com.autolendio.autolendio_analytics.infrastructure.app.AppProperties;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.scheduling.annotation.Async;
+import org.springframework.stereotype.Component;
+
+import java.time.Instant;
+import java.util.List;
+
+/**
+ * Sends an admin email batch on an async thread, recording per-recipient outcome.
+ * Kept as a separate bean from AdminEmailService because @Async self-invocation
+ * would bypass the Spring proxy.
+ */
+@Component
+@RequiredArgsConstructor
+@Slf4j
+public class AdminEmailDispatcher {
+
+    private static final int MAX_ERROR_MESSAGE_LENGTH = 500;
+
+    private final EmailNotificationPort emailNotificationPort;
+    private final AdminEmailCommandPort commandPort;
+    private final AdminEmailQueryPort queryPort;
+    private final AppProperties appProperties;
+
+    // No @Transactional here: never hold a transaction across SMTP calls.
+    // Each markRecipient* call commits on its own, so history reflects live progress.
+    @Async
+    public void dispatch(String emailId, String subject, String htmlBody) {
+        List<AdminEmailRecipient> pending = queryPort.findPendingRecipients(emailId);
+        log.info("Dispatching admin email {} to {} recipients", emailId, pending.size());
+
+        for (AdminEmailRecipient recipient : pending) {
+            String body = appendTrackingPixel(htmlBody, trackingPixelUrl(recipient.getTrackingToken()));
+            try {
+                emailNotificationPort.sendSync(
+                        new EmailMessage(recipient.getRecipientEmail(), subject, body));
+                commandPort.markRecipientSent(recipient.getId(), Instant.now());
+            } catch (Exception e) {
+                log.warn("Admin email {} failed for recipient {} ({})",
+                        emailId, recipient.getId(), recipient.getRecipientEmail(), e);
+                commandPort.markRecipientFailed(recipient.getId(), Instant.now(),
+                        truncate(failureMessage(e), MAX_ERROR_MESSAGE_LENGTH));
+            }
+        }
+        log.info("Finished dispatching admin email {}", emailId);
+    }
+
+    private String trackingPixelUrl(String trackingToken) {
+        return appProperties.apiBaseUrl() + "/api/public/email-tracking/" + trackingToken;
+    }
+
+    static String appendTrackingPixel(String htmlBody, String pixelUrl) {
+        String pixelTag = "<img src=\"" + pixelUrl
+                + "\" width=\"1\" height=\"1\" alt=\"\" style=\"border:0;height:1px;width:1px;\">";
+        int bodyClose = htmlBody.toLowerCase().lastIndexOf("</body>");
+        if (bodyClose >= 0) {
+            return htmlBody.substring(0, bodyClose) + pixelTag + htmlBody.substring(bodyClose);
+        }
+        return htmlBody + pixelTag;
+    }
+
+    // SmtpEmailAdapter wraps SMTP errors in a generic RuntimeException; the cause carries the detail.
+    private static String failureMessage(Exception e) {
+        if (e.getCause() != null && e.getCause().getMessage() != null) {
+            return e.getMessage() + ": " + e.getCause().getMessage();
+        }
+        return e.getMessage();
+    }
+
+    private static String truncate(String value, int maxLength) {
+        if (value == null) {
+            return null;
+        }
+        return value.length() <= maxLength ? value : value.substring(0, maxLength);
+    }
+}

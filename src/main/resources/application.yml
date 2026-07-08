@@ -56,6 +56,8 @@ logging:
 
 app:
   frontend-url: ${APP_FRONTEND_URL:http://localhost:3000}
+  # Public base URL of this API — used to build email tracking-pixel links
+  api-base-url: ${APP_API_BASE_URL:http://localhost:8081}
 
   jwt:
     secret: ${JWT_SECRET}

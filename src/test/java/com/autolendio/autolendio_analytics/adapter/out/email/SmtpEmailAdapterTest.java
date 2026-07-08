@@ -42,6 +42,30 @@ class SmtpEmailAdapterTest {
     }
 
     @Test
+    void shouldSendSynchronouslyViaSendSync() {
+        when(mailSender.createMimeMessage()).thenReturn(blankMime());
+        when(mailProperties.fromAddress()).thenReturn("noreply@autolensio.com");
+        when(mailProperties.fromName()).thenReturn("Autolensio");
+
+        adapter.sendSync(new EmailMessage("to@example.com", "Subject", "<p>Body</p>"));
+
+        verify(mailSender).send(any(MimeMessage.class));
+    }
+
+    @Test
+    void shouldWrapSendSyncFailureInRuntimeException() {
+        when(mailSender.createMimeMessage()).thenReturn(blankMime());
+        when(mailProperties.fromAddress()).thenReturn("noreply@autolensio.com");
+        when(mailProperties.fromName()).thenReturn("Autolensio");
+        doThrow(new MailSendException("SMTP error")).when(mailSender).send(any(MimeMessage.class));
+
+        RuntimeException ex = assertThrows(RuntimeException.class,
+                () -> adapter.sendSync(new EmailMessage("to@example.com", "Subject", "<p>Body</p>")));
+
+        assertEquals("Email delivery failed", ex.getMessage());
+    }
+
+    @Test
     void shouldWrapMailExceptionInRuntimeException() {
         when(mailSender.createMimeMessage()).thenReturn(blankMime());
         when(mailProperties.fromAddress()).thenReturn("noreply@autolensio.com");

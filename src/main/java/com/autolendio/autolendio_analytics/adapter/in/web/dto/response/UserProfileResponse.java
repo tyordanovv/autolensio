@@ -19,7 +19,8 @@ public record UserProfileResponse(
         Instant lastLoginAt,
         UserSubscriptionPlan.PlanType planType,
         int modelLimitPerMonth,
-        int queryLimitPerMonth
+        int queryLimitPerMonth,
+        boolean isAdmin
 ) {
     public static UserProfileResponse from(UserProfileView view) {
         return UserProfileResponse.builder()
@@ -32,6 +33,7 @@ public record UserProfileResponse(
                 .planType(view.planType())
                 .modelLimitPerMonth(view.modelLimitPerMonth())
                 .queryLimitPerMonth(view.queryLimitPerMonth())
+                .isAdmin(view.isAdmin())
                 .build();
     }
 }

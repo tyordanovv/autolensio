@@ -13,5 +13,6 @@ public record UserProfileView(
         Instant lastLoginAt,
         UserSubscriptionPlan.PlanType planType,
         int modelLimitPerMonth,
-        int queryLimitPerMonth
+        int queryLimitPerMonth,
+        boolean isAdmin
 ) {}

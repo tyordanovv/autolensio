@@ -47,7 +47,11 @@ public class RateLimitFilter extends OncePerRequestFilter {
     protected boolean shouldNotFilter(HttpServletRequest request) {
         String method = request.getMethod();
         String path = request.getRequestURI();
-        return "OPTIONS".equalsIgnoreCase(method) || path.startsWith("/actuator");
+        // Email-tracking pixels arrive in bursts from shared proxy IPs (Gmail/Apple image
+        // proxies) — rate limiting them would silently drop open events for bulk sends.
+        return "OPTIONS".equalsIgnoreCase(method)
+                || path.startsWith("/actuator")
+                || path.startsWith("/api/public/email-tracking/");
     }
 
     @Override

@@ -1,5 +1,6 @@
 app:
   frontend-url: https://dashboard.autolensio.com
+  api-base-url: <PUBLIC_API_URL>
 
 spring:
   flyway:
