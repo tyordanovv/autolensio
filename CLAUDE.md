@@ -54,6 +54,7 @@ HTTP → adapter/in/web/controller → application/service → domain → adapte
 - `car_offers.prices` is a `JSONB` column storing a JSON array of price snapshots. Queries use `prices->-1->>'price'` for the latest price. Two custom JPA converters handle JSONB: `JsonMapConverter` and `PriceHistoryJsonConverter`.
 - All analytics SQL lives in `CarOfferAnalyticsRepository` as `@Query` native queries with JPA projection interfaces in `adapter/out/persistence/projection/`.
 - `car_offers.delisted_at` is the sell/delist date (set once by the scraper on the true→false flip, cleared on revive). All sold-side analytics window on it (90 days) with a ≥2-day lifetime guard; `updated_at` must never be used for day math — it is a generic audit column.
+- `scrape_endpoints` (V21) replaces the scraper's old `endpoints.txt` file — one row per (url, make, model) the scraper polls. Managed via `ScrapeEndpointController` (`/api/admin/scrape-endpoints`, admin only); the scraper reads it directly (`PostgresDB.fetch_scrape_endpoints()` in the scraper repo). Kept as a separate table from `car_generations` rather than merged into it — the two have different cardinality (one scrape URL per model vs. one row per generation), so merging would mean duplicating the URL across every generation row of a multi-generation model.
 
 ### Subscription enforcement
 
@@ -79,4 +80,5 @@ Production overrides in `application-prod.yml` — the placeholder `<HOST>/<PORT
 | `AnalyticsConfigurationController` | `/api/analytics-configurations` | Required |
 | `CarGenerationController` | `/api/v1/car-generations` | Required |
 | `AdminEmailController` | `/api/admin/emails` | Admin only |
+| `ScrapeEndpointController` | `/api/admin/scrape-endpoints` | Admin only |
 | `EmailTrackingController` | `/api/public/email-tracking` | Public (tracking pixel) |
