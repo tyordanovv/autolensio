@@ -26,6 +26,7 @@ const Login = ({ initialRegister = false }: { initialRegister?: boolean }) => {
   const [dealershipName, setDealershipName] = useState('');
   const [dealershipCity, setDealershipCity] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string> | null>(null);
   const [emailNotVerified, setEmailNotVerified] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -41,8 +42,26 @@ const Login = ({ initialRegister = false }: { initialRegister?: boolean }) => {
 
   const resetMessages = () => {
     setError(null);
+    setFieldErrors(null);
     setEmailNotVerified(false);
   };
+
+  // Human-readable label for a backend validation field key
+  const fieldLabel = (field: string): string => {
+    const labels: Record<string, string> = {
+      email: t('login.email'),
+      password: t('login.password'),
+      firstName: t('login.firstName'),
+      lastName: t('login.lastName'),
+      phone: t('login.phone'),
+      dealershipName: t('login.dealershipName'),
+      dealershipCity: t('login.dealershipCity'),
+      dealershipInfoComplete: t('login.dealershipStep'),
+    };
+    return labels[field] ?? field;
+  };
+
+  const STEP2_FIELDS = ['dealershipName', 'dealershipCity', 'dealershipInfoComplete', 'officialDealer'];
 
   const switchMode = (register: boolean) => {
     setIsRegister(register);
@@ -82,6 +101,18 @@ const Login = ({ initialRegister = false }: { initialRegister?: boolean }) => {
     } catch (err) {
       if (err instanceof AuthApiError && err.code === 'EMAIL_NOT_VERIFIED') {
         setEmailNotVerified(true);
+      } else if (err instanceof AuthApiError) {
+        setError(err.message);
+        setFieldErrors(err.fieldErrors ?? null);
+        if (isRegister) {
+          // Return to the step that contains the offending fields
+          const keys = Object.keys(err.fieldErrors ?? {});
+          const onlyStep2 = keys.length > 0 && keys.every((k) => STEP2_FIELDS.includes(k));
+          setStep(onlyStep2 ? 2 : 1);
+        }
+      } else if (err instanceof TypeError) {
+        // fetch() rejects with TypeError when the server is unreachable
+        setError(t('login.networkError'));
       } else {
         setError(err instanceof Error ? err.message : 'An unexpected error occurred');
         if (isRegister) setStep(1);
@@ -151,7 +182,18 @@ const Login = ({ initialRegister = false }: { initialRegister?: boolean }) => {
                 {error && (
                   <div className="flex items-start gap-3 p-4 rounded-lg bg-destructive/10 border border-destructive/20 text-destructive animate-fade-in">
                     <AlertCircle className="w-5 h-5 flex-shrink-0 mt-0.5" />
-                    <div className="text-sm">{error}</div>
+                    <div className="text-sm">
+                      <div>{error}</div>
+                      {fieldErrors && (
+                        <ul className="mt-2 space-y-1 list-disc list-inside">
+                          {Object.entries(fieldErrors).map(([field, message]) => (
+                            <li key={field}>
+                              <span className="font-medium">{fieldLabel(field)}:</span> {message}
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    </div>
                   </div>
                 )}
 

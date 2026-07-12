@@ -33,21 +33,28 @@ let globalLogout: (() => void) | null = null;
 
 export class AuthApiError extends Error {
   code?: string;
-  constructor(message: string, code?: string) {
+  fieldErrors?: Record<string, string>;
+  constructor(message: string, code?: string, fieldErrors?: Record<string, string>) {
     super(message);
     this.code = code;
+    this.fieldErrors = fieldErrors;
   }
 }
 
 const extractAuthError = async (response: Response, fallback: string): Promise<AuthApiError> => {
   let message = fallback;
   let code: string | undefined;
+  let fieldErrors: Record<string, string> | undefined;
   try {
     const errorData: ErrorResponse = await response.json();
     message = errorData.message || errorData.error || message;
     code = errorData.error;
+    const errors = errorData.details?.errors;
+    if (errors && typeof errors === 'object' && Object.keys(errors).length > 0) {
+      fieldErrors = errors;
+    }
   } catch {}
-  return new AuthApiError(message, code);
+  return new AuthApiError(message, code, fieldErrors);
 };
 
 const handleAuthResponse = async (response: Response): Promise<AuthResponse> => {

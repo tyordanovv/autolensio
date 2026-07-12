@@ -27,7 +27,8 @@ export interface ErrorResponse {
   error: string;
   message: string;
   timestamp: string;
-  details?: Record<string, string>;
+  // Validation failures carry per-field messages under details.errors
+  details?: { errors?: Record<string, string> } & Record<string, unknown>;
 }
 
 export interface User {

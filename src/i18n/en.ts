@@ -169,6 +169,7 @@ export const en = {
     country: 'Country',
     countryBulgaria: 'Bulgaria',
     countryFixedNote: 'Autolensio is currently available in Bulgaria only.',
+    networkError: 'Cannot reach the server. Check your connection and try again.',
     registeredTitle: 'Check your inbox',
     registeredText: 'We sent a verification link to {{email}}. Open it to activate your account, then sign in.',
     goToSignIn: 'Go to sign in',

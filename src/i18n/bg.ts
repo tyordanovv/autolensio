@@ -169,6 +169,7 @@ export const bg = {
     country: 'Държава',
     countryBulgaria: 'България',
     countryFixedNote: 'В момента Autolensio е достъпна само за България.',
+    networkError: 'Няма връзка със сървъра. Проверете интернет връзката си и опитайте отново.',
     registeredTitle: 'Проверете пощата си',
     registeredText: 'Изпратихме линк за потвърждение на {{email}}. Отворете го, за да активирате акаунта си, и след това влезте.',
     goToSignIn: 'Към входа',
