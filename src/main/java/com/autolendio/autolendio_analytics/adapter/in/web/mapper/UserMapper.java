@@ -16,6 +16,11 @@ public class UserMapper {
                 .firstName(entity.getFirstName())
                 .lastName(entity.getLastName())
                 .passwordHash(new User.PasswordHash(entity.getPasswordHash()))
+                .phone(entity.getPhone())
+                .country(entity.getCountry())
+                .officialDealer(entity.isOfficialDealer())
+                .dealershipName(entity.getDealershipName())
+                .dealershipCity(entity.getDealershipCity())
                 .emailVerified(entity.isEmailVerified())
                 .isActive(entity.isActive())
                 .createdAt(entity.getCreatedAt())
@@ -33,6 +38,11 @@ public class UserMapper {
         entity.setFirstName(domain.getFirstName());
         entity.setLastName(domain.getLastName());
         entity.setPasswordHash(domain.getPasswordHash().value());
+        entity.setPhone(domain.getPhone());
+        entity.setCountry(domain.getCountry() != null ? domain.getCountry() : User.DEFAULT_COUNTRY);
+        entity.setOfficialDealer(domain.isOfficialDealer());
+        entity.setDealershipName(domain.getDealershipName());
+        entity.setDealershipCity(domain.getDealershipCity());
         entity.setEmailVerified(domain.isEmailVerified());
         entity.setActive(domain.isActive());
         entity.setCreatedAt(domain.getCreatedAt());

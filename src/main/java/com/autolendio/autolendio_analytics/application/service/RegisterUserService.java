@@ -31,7 +31,11 @@ public class RegisterUserService implements RegisterUserUseCase {
                 command.email(),
                 passwordEncoder.encode(command.password()),
                 command.firstName(),
-                command.lastName()
+                command.lastName(),
+                command.phone(),
+                command.officialDealer(),
+                command.officialDealer() ? command.dealershipName() : null,
+                command.officialDealer() ? command.dealershipCity() : null
         );
 
         User savedUser = userQueryPort.save(user);

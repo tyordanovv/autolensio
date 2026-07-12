@@ -35,6 +35,21 @@ public class UserEntity {
     @Column(name = "password_hash", nullable = false)
     private String passwordHash;
 
+    @Column(name = "phone", length = 30)
+    private String phone;
+
+    @Column(name = "country", nullable = false, length = 2)
+    private String country;
+
+    @Column(name = "is_official_dealer", nullable = false)
+    private boolean officialDealer;
+
+    @Column(name = "dealership_name")
+    private String dealershipName;
+
+    @Column(name = "dealership_city", length = 100)
+    private String dealershipCity;
+
     @Column(name = "email_verified", nullable = false)
     private boolean emailVerified;
 

@@ -8,26 +8,47 @@ import java.time.Instant;
 import java.util.UUID;
 
 @Getter
-@Builder
+@Builder(toBuilder = true)
 public class User {
+
+    /** The platform currently operates in Bulgaria only — every registration is stamped BG. */
+    public static final String DEFAULT_COUNTRY = "BG";
+
     private final UserId id;
     private final Email email;
     private final String firstName;
     private final String lastName;
     private final PasswordHash passwordHash;
+    private final String phone;
+    private final String country;
+    private final boolean officialDealer;
+    private final String dealershipName;
+    private final String dealershipCity;
     private final boolean emailVerified;
     private final boolean isActive;
     private final Instant createdAt;
     private final Instant updatedAt;
     private final Instant lastLoginAt;
 
-    public static User create(String email, String passwordHash, String firstName, String lastName) {
+    public static User create(String email,
+                              String passwordHash,
+                              String firstName,
+                              String lastName,
+                              String phone,
+                              boolean officialDealer,
+                              String dealershipName,
+                              String dealershipCity) {
         return User.builder()
                 .id(UserId.generate())
                 .email(new Email(email))
                 .firstName(firstName)
                 .lastName(lastName)
                 .passwordHash(new PasswordHash(passwordHash))
+                .phone(phone)
+                .country(DEFAULT_COUNTRY)
+                .officialDealer(officialDealer)
+                .dealershipName(dealershipName)
+                .dealershipCity(dealershipCity)
                 .emailVerified(false)
                 .isActive(false)
                 .createdAt(Instant.now())
@@ -41,46 +62,22 @@ public class User {
     }
 
     public User withNewPassword(String newPasswordHash) {
-        return User.builder()
-                .id(this.id)
-                .email(this.email)
-                .firstName(this.firstName)
-                .lastName(this.lastName)
+        return toBuilder()
                 .passwordHash(new PasswordHash(newPasswordHash))
-                .emailVerified(this.emailVerified)
-                .isActive(this.isActive)
-                .createdAt(this.createdAt)
                 .updatedAt(Instant.now())
-                .lastLoginAt(this.lastLoginAt)
                 .build();
     }
 
     public User withEmailVerified() {
-        return User.builder()
-                .id(this.id)
-                .email(this.email)
-                .firstName(this.firstName)
-                .lastName(this.lastName)
-                .passwordHash(this.passwordHash)
+        return toBuilder()
                 .emailVerified(true)
                 .isActive(true)
-                .createdAt(this.createdAt)
                 .updatedAt(Instant.now())
-                .lastLoginAt(this.lastLoginAt)
                 .build();
     }
 
     public User withLastLogin() {
-        return User.builder()
-                .id(this.id)
-                .email(this.email)
-                .firstName(this.firstName)
-                .lastName(this.lastName)
-                .passwordHash(this.passwordHash)
-                .emailVerified(this.emailVerified)
-                .isActive(this.isActive)
-                .createdAt(this.createdAt)
-                .updatedAt(this.updatedAt)
+        return toBuilder()
                 .lastLoginAt(Instant.now())
                 .build();
     }
