@@ -38,3 +38,9 @@ application-local.yml
 .vscode/
 
 .env
+
+### Local DB dumps and captured logs ###
+/carliquidity_dump.sql
+/javaapp_logs.txt
+/javaapp_trace.txt
+/scraper_logs.txt
