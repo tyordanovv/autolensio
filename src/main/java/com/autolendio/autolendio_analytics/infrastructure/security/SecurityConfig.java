@@ -45,6 +45,10 @@ public class SecurityConfig {
                         .requestMatchers("/api/auth/**").permitAll()
                         // Tracking pixel is fetched anonymously by email clients
                         .requestMatchers(HttpMethod.GET, "/api/public/email-tracking/**").permitAll()
+                        // Landing-page valuation form (lead capture) — IP rate limit applies
+                        .requestMatchers(HttpMethod.POST, "/api/public/consumer-reports/**").permitAll()
+                        // Catalog is public so the landing-page form can build its make/model/generation selects
+                        .requestMatchers(HttpMethod.GET, "/api/v1/car-generations").permitAll()
                         .requestMatchers("/actuator/health").permitAll()
                         .requestMatchers("/ws/**").permitAll()
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()

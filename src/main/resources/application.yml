@@ -67,6 +67,13 @@ app:
   mail:
     from-address: ${MAIL_FROM_ADDRESS:info@autolensio.com}
     from-name: ${MAIL_FROM_NAME:Autolensio}
+    # Publicly reachable URL of the brand logo shown in report emails.
+    # Empty -> emails render a styled "Autolensio" text header instead.
+    logo-url: ${MAIL_LOGO_URL:}
+
+  consumer-report:
+    # Marketing site linked from the consumer report emails
+    site-url: ${CONSUMER_SITE_URL:https://autolensio.com}
 
   rate-limit:
     ip:

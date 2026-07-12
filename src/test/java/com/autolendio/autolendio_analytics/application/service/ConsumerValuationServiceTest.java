@@ -1,0 +1,173 @@
+package com.autolendio.autolendio_analytics.application.service;
+
+import com.autolendio.autolendio_analytics.application.dto.consumer.SellValuationCommand;
+import com.autolendio.autolendio_analytics.application.dto.model.CarOfferFilterQuery;
+import com.autolendio.autolendio_analytics.application.email.ConsumerReportEmailTemplates;
+import com.autolendio.autolendio_analytics.domain.model.ConsumerLead;
+import com.autolendio.autolendio_analytics.domain.model.EmailMessage;
+import com.autolendio.autolendio_analytics.domain.port.out.CarOfferModelAnalyticsQueryPort;
+import com.autolendio.autolendio_analytics.domain.port.out.ConsumerLeadCommandPort;
+import com.autolendio.autolendio_analytics.domain.port.out.ConsumerLeadQueryPort;
+import com.autolendio.autolendio_analytics.domain.port.out.EmailNotificationPort;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
+import java.util.List;
+import java.util.Optional;
+
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.*;
+
+@ExtendWith(MockitoExtension.class)
+class ConsumerValuationServiceTest {
+
+    @Mock private ConsumerLeadQueryPort leadQueryPort;
+    @Mock private ConsumerLeadCommandPort leadCommandPort;
+    @Mock private CarOfferModelAnalyticsQueryPort analyticsQueryPort;
+    @Mock private EmailNotificationPort emailPort;
+
+    private ConsumerValuationService service;
+
+    private final SellValuationCommand command = new SellValuationCommand(
+            "client@example.com", "+359881234567",
+            "BMW", "3 Series", "F30", "diesel", false, 2016, 180_000);
+
+    @BeforeEach
+    void setUp() {
+        service = new ConsumerValuationService(
+                leadQueryPort,
+                leadCommandPort,
+                analyticsQueryPort,
+                new SoldCarAnalyticsCalculator(new ConfigStatsFactory(5, 15, 5, 15)),
+                new ConsumerReportEmailTemplates("", "https://autolensio.com"),
+                emailPort);
+    }
+
+    @Test
+    void firstRequestSavesLeadWithCountOneAndSendsReport() {
+        when(leadQueryPort.find(anyString(), any())).thenReturn(Optional.empty());
+        when(analyticsQueryPort.findSoldOffers(any())).thenReturn(List.of());
+        when(analyticsQueryPort.findActiveOffers(any())).thenReturn(List.of());
+
+        service.requestSellValuation(command);
+
+        ArgumentCaptor<ConsumerLead> leadCaptor = ArgumentCaptor.forClass(ConsumerLead.class);
+        verify(leadCommandPort).save(leadCaptor.capture());
+        ConsumerLead lead = leadCaptor.getValue();
+        assertEquals("client@example.com", lead.getEmail());
+        assertEquals(ConsumerLead.Intent.SELL, lead.getIntent());
+        assertEquals(1, lead.getRequestCount());
+        assertEquals("BMW", lead.getMake());
+
+        ArgumentCaptor<EmailMessage> emailCaptor = ArgumentCaptor.forClass(EmailMessage.class);
+        verify(emailPort).send(emailCaptor.capture());
+        assertEquals("client@example.com", emailCaptor.getValue().to());
+    }
+
+    @Test
+    void repeatWithinCooldownUpdatesLeadButSkipsEmail() {
+        when(leadQueryPort.find("client@example.com", ConsumerLead.Intent.SELL))
+                .thenReturn(Optional.of(existingLead(Instant.now().minus(5, ChronoUnit.MINUTES), 2)));
+
+        service.requestSellValuation(command);
+
+        ArgumentCaptor<ConsumerLead> leadCaptor = ArgumentCaptor.forClass(ConsumerLead.class);
+        verify(leadCommandPort).save(leadCaptor.capture());
+        assertEquals(3, leadCaptor.getValue().getRequestCount());
+
+        verifyNoInteractions(analyticsQueryPort, emailPort);
+    }
+
+    @Test
+    void repeatAfterCooldownSendsReportAgain() {
+        when(leadQueryPort.find("client@example.com", ConsumerLead.Intent.SELL))
+                .thenReturn(Optional.of(existingLead(Instant.now().minus(2, ChronoUnit.HOURS), 1)));
+        when(analyticsQueryPort.findSoldOffers(any())).thenReturn(List.of());
+        when(analyticsQueryPort.findActiveOffers(any())).thenReturn(List.of());
+
+        service.requestSellValuation(command);
+
+        verify(emailPort).send(any(EmailMessage.class));
+    }
+
+    @Test
+    void repeatWithoutPhoneKeepsPreviouslyCapturedPhone() {
+        when(leadQueryPort.find("client@example.com", ConsumerLead.Intent.SELL))
+                .thenReturn(Optional.of(existingLead(Instant.now().minus(2, ChronoUnit.HOURS), 1)));
+        when(analyticsQueryPort.findSoldOffers(any())).thenReturn(List.of());
+        when(analyticsQueryPort.findActiveOffers(any())).thenReturn(List.of());
+
+        SellValuationCommand withoutPhone = new SellValuationCommand(
+                "client@example.com", null,
+                "BMW", "3 Series", "F30", "diesel", false, 2016, 180_000);
+        service.requestSellValuation(withoutPhone);
+
+        ArgumentCaptor<ConsumerLead> leadCaptor = ArgumentCaptor.forClass(ConsumerLead.class);
+        verify(leadCommandPort).save(leadCaptor.capture());
+        assertEquals("+359000000000", leadCaptor.getValue().getPhone());
+    }
+
+    @Test
+    void queriesSpecSliceWithYearAndKmWindowsAndWholeGenerationContext() {
+        when(leadQueryPort.find(anyString(), any())).thenReturn(Optional.empty());
+        when(analyticsQueryPort.findSoldOffers(any())).thenReturn(List.of());
+        when(analyticsQueryPort.findActiveOffers(any())).thenReturn(List.of());
+
+        service.requestSellValuation(command);
+
+        ArgumentCaptor<CarOfferFilterQuery> filterCaptor = ArgumentCaptor.forClass(CarOfferFilterQuery.class);
+        verify(analyticsQueryPort, times(2)).findSoldOffers(filterCaptor.capture());
+
+        CarOfferFilterQuery spec = filterCaptor.getAllValues().get(0);
+        assertEquals(2015, spec.getMinYear());
+        assertEquals(2017, spec.getMaxYear());
+        assertEquals(155_000, spec.getMinKm());
+        assertEquals(205_000, spec.getMaxKm());
+        assertEquals("diesel", spec.getEngine());
+        assertEquals(false, spec.getAllWheelDrive());
+
+        CarOfferFilterQuery generation = filterCaptor.getAllValues().get(1);
+        assertEquals("BMW", generation.getMake());
+        assertNull(generation.getMinYear());
+        assertNull(generation.getEngine());
+    }
+
+    @Test
+    void kmWindowIsClampedAtZeroForLowMileageCars() {
+        when(leadQueryPort.find(anyString(), any())).thenReturn(Optional.empty());
+        when(analyticsQueryPort.findSoldOffers(any())).thenReturn(List.of());
+        when(analyticsQueryPort.findActiveOffers(any())).thenReturn(List.of());
+
+        SellValuationCommand lowKm = new SellValuationCommand(
+                "client@example.com", null,
+                "BMW", "3 Series", "F30", "diesel", false, 2023, 10_000);
+        service.requestSellValuation(lowKm);
+
+        ArgumentCaptor<CarOfferFilterQuery> filterCaptor = ArgumentCaptor.forClass(CarOfferFilterQuery.class);
+        verify(analyticsQueryPort, times(2)).findSoldOffers(filterCaptor.capture());
+        assertEquals(0, filterCaptor.getAllValues().get(0).getMinKm());
+    }
+
+    private static ConsumerLead existingLead(Instant lastRequestedAt, int requestCount) {
+        return ConsumerLead.builder()
+                .email("client@example.com")
+                .intent(ConsumerLead.Intent.SELL)
+                .phone("+359000000000")
+                .make("BMW")
+                .model("3 Series")
+                .generation("F30")
+                .year(2016)
+                .requestCount(requestCount)
+                .createdAt(lastRequestedAt.minus(30, ChronoUnit.DAYS))
+                .lastRequestedAt(lastRequestedAt)
+                .build();
+    }
+}

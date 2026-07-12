@@ -1,0 +1,56 @@
+package com.autolendio.autolendio_analytics.adapter.in.web.dto.request;
+
+import com.autolendio.autolendio_analytics.application.dto.consumer.SellValuationCommand;
+import jakarta.validation.constraints.Email;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
+
+public record SellValuationRequest(
+        @NotBlank(message = "Email is required")
+        @Email(message = "Email must be valid")
+        @Size(max = 255)
+        String email,
+
+        @Size(max = 50)
+        String phone,
+
+        @NotBlank(message = "Make is required")
+        @Size(max = 100)
+        String make,
+
+        @NotBlank(message = "Model is required")
+        @Size(max = 100)
+        String model,
+
+        @NotBlank(message = "Generation is required")
+        @Size(max = 100)
+        String generation,
+
+        @Size(max = 50)
+        String fuel,
+
+        Boolean allWheelDrive,
+
+        @NotNull(message = "Year is required")
+        @Min(1950) @Max(2100)
+        Integer year,
+
+        @Min(0) @Max(2_000_000)
+        Integer km
+) {
+    public SellValuationCommand toCommand() {
+        return new SellValuationCommand(
+                email.trim().toLowerCase(),
+                phone,
+                make.trim(),
+                model.trim(),
+                generation.trim(),
+                fuel != null && !fuel.isBlank() ? fuel.trim() : null,
+                allWheelDrive,
+                year,
+                km);
+    }
+}
