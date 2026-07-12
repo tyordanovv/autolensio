@@ -316,4 +316,8 @@ export const bg = {
     yes: 'Да',
     no: 'Не',
   },
+  session: {
+    expiredTitle: 'Сесията е изтекла',
+    expiredDescription: 'Сесията ви изтече. Моля, влезте отново.',
+  },
 };

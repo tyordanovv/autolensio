@@ -4,6 +4,7 @@ import DashboardLayout from '@/components/layout/DashboardLayout';
 import ConfidenceDot from '@/components/dashboard/ConfidenceDot';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { useCarDetail, useCreateAnalyticsConfiguration } from '@/hooks/useDashboard';
+import { isSessionExpiredError } from '@/contexts/AuthContext';
 import { CarDetailFilters } from '@/services/dashboardApi';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Input } from '@/components/ui/input';
@@ -125,8 +126,10 @@ const AnalyticsDetail = () => {
       toast.success(t('savedConfigs.savedSuccess'));
       setSaveOpen(false);
       setConfigName('');
-    } catch {
-      toast.error(t('savedConfigs.failedToSave'));
+    } catch (err) {
+      if (!isSessionExpiredError(err)) {
+        toast.error(t('savedConfigs.failedToSave'));
+      }
     }
   };
 

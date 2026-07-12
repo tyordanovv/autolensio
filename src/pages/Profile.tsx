@@ -10,7 +10,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { User, CreditCard, Lock } from 'lucide-react';
 import { toast } from 'sonner';
-import { authFetch, getAuthHeaders } from '@/contexts/AuthContext';
+import { authFetch, getAuthHeaders, isSessionExpiredError } from '@/contexts/AuthContext';
 import { API_ROOT } from '@/lib/config';
 
 const PLAN_BADGE_VARIANT: Record<string, 'default' | 'secondary' | 'outline'> = {
@@ -64,7 +64,7 @@ const ChangePasswordCard = () => {
         method: 'POST',
         headers: getAuthHeaders(),
         body: JSON.stringify({ currentPassword, newPassword }),
-      });
+      }, { allowAuthError: true }); // a 401 here means the current password is wrong
       if (!response.ok) {
         let message = t('profile.passwordChangeFailed');
         try {
@@ -79,7 +79,7 @@ const ChangePasswordCard = () => {
       setNewPassword('');
       setConfirmPassword('');
     } catch (err) {
-      if ((err as Error).message !== 'Session expired') {
+      if (!isSessionExpiredError(err)) {
         toast.error(t('profile.passwordChangeFailed'));
       }
     } finally {

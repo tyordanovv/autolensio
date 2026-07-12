@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import DashboardLayout from '@/components/layout/DashboardLayout';
 import { useAnalyticsConfigurations, useDeleteAnalyticsConfiguration } from '@/hooks/useDashboard';
+import { isSessionExpiredError } from '@/contexts/AuthContext';
 import { AnalyticsConfiguration, CarDetailFilters } from '@/services/dashboardApi';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -90,8 +91,10 @@ const SavedConfigs = () => {
     try {
       await deleteMutation.mutateAsync(deleteTarget);
       toast.success(t('savedConfigs.deletedSuccess'));
-    } catch {
-      toast.error(t('savedConfigs.failedToDelete'));
+    } catch (err) {
+      if (!isSessionExpiredError(err)) {
+        toast.error(t('savedConfigs.failedToDelete'));
+      }
     } finally {
       setDeleteTarget(null);
     }
