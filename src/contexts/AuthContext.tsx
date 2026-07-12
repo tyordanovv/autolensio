@@ -1,7 +1,9 @@
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { AuthResponse, User, AuthenticateUserRequest, RegisterUserRequest, ErrorResponse } from '@/types/auth';
 import { toast } from 'sonner';
 import { API_ROOT } from '@/lib/config';
+import i18n from '@/i18n';
 
 const API_LOGIN_URL = `${API_ROOT}/auth/login`;
 const API_REGISTER_URL = `${API_ROOT}/auth/register`;
@@ -30,6 +32,33 @@ const clearStoredAuth = () => {
 
 // Global logout handler – set by AuthProvider so authFetch can trigger it
 let globalLogout: (() => void) | null = null;
+
+/** Thrown by authFetch when the session is no longer valid. Callers should not render this. */
+export class SessionExpiredError extends Error {
+  constructor() {
+    super('Session expired');
+    this.name = 'SessionExpiredError';
+  }
+}
+
+/** True when a rejection came from an expired session, which authFetch has already reported. */
+export const isSessionExpiredError = (error: unknown): boolean => error instanceof SessionExpiredError;
+
+// Several queries can fail with 401 at once; only the first one logs out and toasts.
+let sessionExpiryHandled = false;
+
+const handleSessionExpired = () => {
+  if (sessionExpiryHandled) return;
+  sessionExpiryHandled = true;
+
+  clearStoredAuth();
+  globalLogout?.();
+  toast.error(i18n.t('session.expiredTitle'), {
+    id: 'session-expired',
+    description: i18n.t('session.expiredDescription'),
+    position: 'bottom-center',
+  });
+};
 
 export class AuthApiError extends Error {
   code?: string;
@@ -79,11 +108,21 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [user, setUser] = useState<User | null>(null);
   const [token, setToken] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const queryClient = useQueryClient();
 
   const logout = useCallback(() => {
     clearStoredAuth();
     setToken(null);
     setUser(null);
+    // Drop data and error states of the previous session so nothing stale renders on next login
+    queryClient.clear();
+  }, [queryClient]);
+
+  const startSession = useCallback((authResponse: AuthResponse) => {
+    const { token, user } = persistAuth(authResponse);
+    sessionExpiryHandled = false;
+    setToken(token);
+    setUser(user);
   }, []);
 
   // Register the global logout so authFetch can use it
@@ -96,6 +135,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const storedToken = localStorage.getItem(TOKEN_KEY);
     const storedUser = localStorage.getItem(USER_KEY);
     if (storedToken && storedUser) {
+      sessionExpiryHandled = false;
       setToken(storedToken);
       setUser(JSON.parse(storedUser));
     }
@@ -109,10 +149,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       body: JSON.stringify(credentials),
     });
     const authResponse = await handleAuthResponse(response);
-    const { token, user } = persistAuth(authResponse);
-    setToken(token);
-    setUser(user);
-  }, []);
+    startSession(authResponse);
+  }, [startSession]);
 
   const register = useCallback(async (credentials: RegisterUserRequest) => {
     const response = await fetch(API_REGISTER_URL, {
@@ -132,10 +170,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       headers: { 'ngrok-skip-browser-warning': 'true' },
     });
     const authResponse = await handleAuthResponse(response);
-    const { token, user } = persistAuth(authResponse);
-    setToken(token);
-    setUser(user);
-  }, []);
+    startSession(authResponse);
+  }, [startSession]);
 
   return (
     <AuthContext.Provider value={{ user, token, isAuthenticated: !!token, isLoading, login, register, verifyEmail, logout }}>
@@ -161,29 +197,41 @@ export const getAuthHeaders = (): HeadersInit => {
   };
 };
 
+const isJwtExpiredBody = async (response: Response): Promise<boolean> => {
+  try {
+    const body = await response.clone().json();
+    return body?.error === 'JWT_EXPIRED';
+  } catch {
+    return false;
+  }
+};
+
+interface AuthFetchOptions {
+  /**
+   * Set for endpoints where a 401/403 can mean "the credentials in this request body are wrong"
+   * rather than "the session is dead" (e.g. change-password). Those responses are handed back to
+   * the caller to render inline; an explicit JWT_EXPIRED body still ends the session.
+   */
+  allowAuthError?: boolean;
+}
+
 /**
- * Wrapper around fetch that auto-detects JWT_EXPIRED responses,
- * triggers logout, and shows a toast. Use this for all authenticated API calls.
+ * Wrapper around fetch for authenticated API calls. A 401/403 means the token is missing,
+ * expired or rejected, so it clears the session, shows a single toast and throws
+ * SessionExpiredError — ProtectedRoute then redirects to /login. Callers never receive a
+ * response for those statuses, so no page can render an auth failure as inline content.
  */
-export const authFetch = async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+export const authFetch = async (
+  input: RequestInfo | URL,
+  init?: RequestInit,
+  options?: AuthFetchOptions,
+): Promise<Response> => {
   const response = await fetch(input, init);
 
   if (response.status === 401 || response.status === 403) {
-    try {
-      const cloned = response.clone();
-      const body = await cloned.json();
-      if (body?.error === 'JWT_EXPIRED') {
-        clearStoredAuth();
-        globalLogout?.();
-        toast.error('Session expired', {
-          description: 'Your session has expired. Please log in again.',
-          position: 'bottom-center',
-        });
-        throw new Error('Session expired');
-      }
-    } catch (e) {
-      if ((e as Error).message === 'Session expired') throw e;
-      // couldn't parse – not a JWT error, let caller handle
+    if (!options?.allowAuthError || (await isJwtExpiredBody(response))) {
+      handleSessionExpired();
+      throw new SessionExpiredError();
     }
   }
 

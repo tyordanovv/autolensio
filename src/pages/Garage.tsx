@@ -2,6 +2,7 @@ import { useState, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import DashboardLayout from '@/components/layout/DashboardLayout';
 import { useDealerCars, useCreateDealerCar, useUpdateDealerCar, useCarGenerations } from '@/hooks/useDashboard';
+import { isSessionExpiredError } from '@/contexts/AuthContext';
 import { DealerCarResponse, SaveDealerCarRequest } from '@/services/dashboardApi';
 import { CarGenerationDto } from '@/types/dashboard';
 import { Button } from '@/components/ui/button';
@@ -279,6 +280,7 @@ const Garage = () => {
       }
       setDialogOpen(false);
     } catch (err) {
+      if (isSessionExpiredError(err)) return; // already reported, user is heading to /login
       toast.error((err as Error).message || t('garage.failedToSave'));
     }
   };

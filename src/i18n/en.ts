@@ -316,4 +316,8 @@ export const en = {
     yes: 'Yes',
     no: 'No',
   },
+  session: {
+    expiredTitle: 'Session expired',
+    expiredDescription: 'Your session has expired. Please log in again.',
+  },
 };
