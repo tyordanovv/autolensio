@@ -21,8 +21,11 @@ public class FetchCarGenerationsService implements FetchCarGenerationsUseCase {
     private final CarGenerationQueryPort queryPort;
 
     @Override
-    public Map<String, Map<String, List<CarGenerationDto>>> fetchAll() {
-        return queryPort.findAllGenerations().stream()
+    public Map<String, Map<String, List<CarGenerationDto>>> fetchAll(boolean includeInactive) {
+        List<CarGeneration> generations = includeInactive
+                ? queryPort.findAllGenerations()
+                : queryPort.findActiveGenerations();
+        return generations.stream()
                 .collect(Collectors.groupingBy(
                         CarGeneration::make,
                         Collectors.groupingBy(
@@ -41,7 +44,8 @@ public class FetchCarGenerationsService implements FetchCarGenerationsUseCase {
         return new CarGenerationDto(
                 g.generationName(),
                 g.startYear(),
-                g.endYear()
+                g.endYear(),
+                g.active()
         );
     }
 }

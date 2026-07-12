@@ -42,6 +42,9 @@ public class CarGenerationEntity {
     @Column(name = "end_year")
     private Integer endYear;
 
+    @Column(name = "is_active", nullable = false)
+    private boolean active;
+
     @CreationTimestamp
     @Column(name = "created_at", updatable = false)
     private LocalDateTime createdAt;

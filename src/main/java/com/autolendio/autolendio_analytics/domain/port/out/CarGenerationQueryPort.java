@@ -7,5 +7,6 @@ import java.util.Optional;
 
 public interface CarGenerationQueryPort {
     List<CarGeneration> findAllGenerations();
+    List<CarGeneration> findActiveGenerations();
     Optional<CarGeneration> findGeneration(String make, String model, String generationName);
 }
