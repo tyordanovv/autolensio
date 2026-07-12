@@ -9,7 +9,7 @@ public record RegisterUserCommand(
         @NotBlank @Size(min = 8, max = 100) String password,
         @NotBlank @Size(min = 2, max = 20) String firstName,
         @NotBlank @Size(min = 2, max = 20) String lastName,
-        @NotBlank @Size(min = 6, max = 30) String phone,
+        @Size(min = 6, max = 30) String phone,
         boolean officialDealer,
         String dealershipName,
         String dealershipCity

@@ -59,7 +59,7 @@ public class AuthController {
                     request.password(),
                     request.firstName(),
                     request.lastName(),
-                    request.phone(),
+                    request.phoneOrNull(),
                     request.officialDealerOrDefault(),
                     request.dealershipName(),
                     request.dealershipCity()
