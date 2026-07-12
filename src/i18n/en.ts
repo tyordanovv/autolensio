@@ -143,6 +143,8 @@ export const en = {
     createAccountSubtitle: 'Create your account',
     email: 'Email',
     password: 'Password',
+    confirmPassword: 'Confirm Password',
+    passwordMismatch: 'Passwords do not match',
     firstName: 'First Name',
     lastName: 'Last Name',
     signingIn: 'Signing in...',

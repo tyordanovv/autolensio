@@ -18,7 +18,9 @@ const Login = ({ initialRegister = false }: { initialRegister?: boolean }) => {
   const [registeredEmail, setRegisteredEmail] = useState<string | null>(null);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [firstName, setFirstName] = useState('');
   const [lastName, setLastName] = useState('');
   const [phone, setPhone] = useState('');
@@ -76,6 +78,10 @@ const Login = ({ initialRegister = false }: { initialRegister?: boolean }) => {
 
     // Register is a two-step flow: personal details first, dealership info second.
     if (isRegister && step === 1) {
+      if (password !== confirmPassword) {
+        setError(t('login.passwordMismatch'));
+        return;
+      }
       setStep(2);
       return;
     }
@@ -279,6 +285,34 @@ const Login = ({ initialRegister = false }: { initialRegister?: boolean }) => {
                         </button>
                       </div>
                     </div>
+
+                    {isRegister && (
+                      <div className="space-y-2">
+                        <Label htmlFor="confirmPassword" className="text-foreground">{t('login.confirmPassword')}</Label>
+                        <div className="relative">
+                          <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-muted-foreground" />
+                          <Input
+                            id="confirmPassword"
+                            type={showConfirmPassword ? 'text' : 'password'}
+                            placeholder="••••••••"
+                            value={confirmPassword}
+                            onChange={(e) => setConfirmPassword(e.target.value)}
+                            required
+                            minLength={8}
+                            className={`${inputWithIcon} pr-11`}
+                            disabled={isSubmitting}
+                          />
+                          <button
+                            type="button"
+                            tabIndex={-1}
+                            onClick={() => setShowConfirmPassword(!showConfirmPassword)}
+                            className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors"
+                          >
+                            {showConfirmPassword ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
+                          </button>
+                        </div>
+                      </div>
+                    )}
                   </>
                 )}
 

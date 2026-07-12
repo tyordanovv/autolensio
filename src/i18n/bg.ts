@@ -143,6 +143,8 @@ export const bg = {
     createAccountSubtitle: 'Създайте своя акаунт',
     email: 'Имейл',
     password: 'Парола',
+    confirmPassword: 'Потвърди паролата',
+    passwordMismatch: 'Паролите не съвпадат',
     firstName: 'Име',
     lastName: 'Фамилия',
     signingIn: 'Влизане...',
