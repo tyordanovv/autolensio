@@ -17,6 +17,10 @@ export interface RegisterUserRequest {
   password: string;
   firstName: string;
   lastName: string;
+  phone: string;
+  officialDealer: boolean;
+  dealershipName?: string | null;
+  dealershipCity?: string | null;
 }
 
 export interface ErrorResponse {

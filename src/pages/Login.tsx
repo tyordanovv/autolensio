@@ -4,17 +4,27 @@ import { useAuth, AuthApiError } from '@/contexts/AuthContext';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Loader2, AlertCircle, Mail, Lock, User } from 'lucide-react';
+import { Checkbox } from '@/components/ui/checkbox';
+import {
+  Loader2, AlertCircle, Mail, Lock, User, Phone, Eye, EyeOff,
+  Building2, MapPin, Globe, ArrowLeft, MailCheck,
+} from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { toast } from 'sonner';
 
-const Login = () => {
+const Login = ({ initialRegister = false }: { initialRegister?: boolean }) => {
   const { t } = useTranslation();
-  const [isRegister, setIsRegister] = useState(false);
+  const [isRegister, setIsRegister] = useState(initialRegister);
+  const [step, setStep] = useState<1 | 2>(1);
+  const [registeredEmail, setRegisteredEmail] = useState<string | null>(null);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [firstName, setFirstName] = useState('');
   const [lastName, setLastName] = useState('');
+  const [phone, setPhone] = useState('');
+  const [officialDealer, setOfficialDealer] = useState(false);
+  const [dealershipName, setDealershipName] = useState('');
+  const [dealershipCity, setDealershipCity] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [emailNotVerified, setEmailNotVerified] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -29,30 +39,59 @@ const Login = () => {
     navigate(from, { replace: true });
   }
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const resetMessages = () => {
     setError(null);
     setEmailNotVerified(false);
-    setIsSubmitting(true);
+  };
 
+  const switchMode = (register: boolean) => {
+    setIsRegister(register);
+    setStep(1);
+    setRegisteredEmail(null);
+    resetMessages();
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    resetMessages();
+
+    // Register is a two-step flow: personal details first, dealership info second.
+    if (isRegister && step === 1) {
+      setStep(2);
+      return;
+    }
+
+    setIsSubmitting(true);
     try {
       if (isRegister) {
-        await register({ email, password, firstName, lastName });
-        toast.info(t('login.verifyEmailNotice'), { duration: 8000 });
+        await register({
+          email,
+          password,
+          firstName,
+          lastName,
+          phone,
+          officialDealer,
+          dealershipName: officialDealer ? dealershipName : null,
+          dealershipCity: officialDealer ? dealershipCity : null,
+        });
+        setRegisteredEmail(email);
       } else {
         await login({ email, password });
+        navigate(from, { replace: true });
       }
-      navigate(from, { replace: true });
     } catch (err) {
       if (err instanceof AuthApiError && err.code === 'EMAIL_NOT_VERIFIED') {
         setEmailNotVerified(true);
       } else {
         setError(err instanceof Error ? err.message : 'An unexpected error occurred');
+        if (isRegister) setStep(1);
       }
     } finally {
       setIsSubmitting(false);
     }
   };
+
+  const inputWithIcon = 'input-automotive pl-11 h-12';
 
   return (
     <div className="min-h-screen flex items-center justify-center bg-background p-4">
@@ -68,88 +107,228 @@ const Login = () => {
         </div>
 
         <div className="card-glass p-6 sm:p-8">
-          <form onSubmit={handleSubmit} className="space-y-5">
-            {error && (
-              <div className="flex items-start gap-3 p-4 rounded-lg bg-destructive/10 border border-destructive/20 text-destructive animate-fade-in">
-                <AlertCircle className="w-5 h-5 flex-shrink-0 mt-0.5" />
-                <div className="text-sm">{error}</div>
+          {registeredEmail ? (
+            /* Post-registration success panel */
+            <div className="text-center py-6 animate-fade-in">
+              <div className="w-16 h-16 rounded-full bg-primary/10 flex items-center justify-center mx-auto mb-5">
+                <MailCheck className="w-8 h-8" style={{ color: '#1a56db' }} />
               </div>
-            )}
-
-            {emailNotVerified && (
-              <div className="flex items-start gap-3 p-4 rounded-lg bg-primary/10 border border-primary/20 text-foreground animate-fade-in">
-                <Mail className="w-5 h-5 flex-shrink-0 mt-0.5" style={{ color: '#1a56db' }} />
-                <div className="text-sm">{t('login.emailNotVerifiedNotice')}</div>
-              </div>
-            )}
-
-            {isRegister && (
-              <div className="grid grid-cols-2 gap-4">
-                <div className="space-y-2">
-                  <Label htmlFor="firstName" className="text-foreground">{t('login.firstName')}</Label>
-                  <div className="relative">
-                    <User className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-muted-foreground" />
-                    <Input id="firstName" placeholder="Иван" value={firstName} onChange={(e) => setFirstName(e.target.value)} required className="input-automotive pl-11 h-12" disabled={isSubmitting} />
+              <h2 className="text-xl font-semibold text-foreground mb-3">{t('login.registeredTitle')}</h2>
+              <p className="text-sm text-muted-foreground mb-8">
+                {t('login.registeredText', { email: registeredEmail })}
+              </p>
+              <Button
+                className="w-full h-12 btn-primary-glow text-primary-foreground font-semibold"
+                onClick={() => switchMode(false)}
+              >
+                {t('login.goToSignIn')}
+              </Button>
+            </div>
+          ) : (
+            <>
+              {isRegister && (
+                /* Step indicator */
+                <div className="mb-6">
+                  <div className="flex items-center justify-between text-xs font-medium mb-2">
+                    <span className={step === 1 ? 'text-foreground' : 'text-muted-foreground'}>
+                      1. {t('login.accountStep')}
+                    </span>
+                    <span className={step === 2 ? 'text-foreground' : 'text-muted-foreground'}>
+                      2. {t('login.dealershipStep')}
+                    </span>
+                  </div>
+                  <div className="flex gap-2">
+                    <div className="h-1.5 flex-1 rounded-full" style={{ backgroundColor: '#1a56db' }} />
+                    <div
+                      className="h-1.5 flex-1 rounded-full transition-colors"
+                      style={{ backgroundColor: step === 2 ? '#1a56db' : 'hsl(var(--muted))' }}
+                    />
                   </div>
                 </div>
-                <div className="space-y-2">
-                  <Label htmlFor="lastName" className="text-foreground">{t('login.lastName')}</Label>
-                  <div className="relative">
-                    <User className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-muted-foreground" />
-                    <Input id="lastName" placeholder="Петров" value={lastName} onChange={(e) => setLastName(e.target.value)} required className="input-automotive pl-11 h-12" disabled={isSubmitting} />
-                  </div>
-                </div>
-              </div>
-            )}
-
-            <div className="space-y-2">
-              <Label htmlFor="email" className="text-foreground">{t('login.email')}</Label>
-              <div className="relative">
-                <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-muted-foreground" />
-                <Input id="email" type="email" placeholder="you@example.com" value={email} onChange={(e) => setEmail(e.target.value)} required className="input-automotive pl-11 h-12" disabled={isSubmitting} />
-              </div>
-            </div>
-
-            <div className="space-y-2">
-              <div className="flex items-center justify-between">
-                <Label htmlFor="password" className="text-foreground">{t('login.password')}</Label>
-                {!isRegister && (
-                  <Link
-                    to="/forgot-password"
-                    className="text-xs transition-colors hover:opacity-80"
-                    style={{ color: '#1a56db' }}
-                  >
-                    {t('login.forgotPassword')}
-                  </Link>
-                )}
-              </div>
-              <div className="relative">
-                <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-muted-foreground" />
-                <Input id="password" type="password" placeholder="••••••••" value={password} onChange={(e) => setPassword(e.target.value)} required className="input-automotive pl-11 h-12" disabled={isSubmitting} />
-              </div>
-            </div>
-
-            <Button type="submit" className="w-full h-12 btn-primary-glow text-primary-foreground font-semibold" disabled={isSubmitting}>
-              {isSubmitting ? (
-                <>
-                  <Loader2 className="mr-2 h-5 w-5 animate-spin" />
-                  {isRegister ? t('login.creatingAccount') : t('login.signingIn')}
-                </>
-              ) : (
-                isRegister ? t('login.createAccount') : t('login.signIn')
               )}
-            </Button>
-          </form>
 
-          <div className="mt-6 text-center">
-            <button
-              type="button"
-              onClick={() => { setIsRegister(!isRegister); setError(null); setEmailNotVerified(false); }}
-              className="text-sm text-primary hover:text-primary/80 transition-colors"
-            >
-              {isRegister ? t('login.alreadyHaveAccount') : t('login.noAccount')}
-            </button>
-          </div>
+              <form onSubmit={handleSubmit} className="space-y-5">
+                {error && (
+                  <div className="flex items-start gap-3 p-4 rounded-lg bg-destructive/10 border border-destructive/20 text-destructive animate-fade-in">
+                    <AlertCircle className="w-5 h-5 flex-shrink-0 mt-0.5" />
+                    <div className="text-sm">{error}</div>
+                  </div>
+                )}
+
+                {emailNotVerified && (
+                  <div className="flex items-start gap-3 p-4 rounded-lg bg-primary/10 border border-primary/20 text-foreground animate-fade-in">
+                    <Mail className="w-5 h-5 flex-shrink-0 mt-0.5" style={{ color: '#1a56db' }} />
+                    <div className="text-sm">{t('login.emailNotVerifiedNotice')}</div>
+                  </div>
+                )}
+
+                {(!isRegister || step === 1) && (
+                  <>
+                    {isRegister && (
+                      <div className="grid grid-cols-2 gap-4">
+                        <div className="space-y-2">
+                          <Label htmlFor="firstName" className="text-foreground">{t('login.firstName')}</Label>
+                          <div className="relative">
+                            <User className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-muted-foreground" />
+                            <Input id="firstName" placeholder="Иван" value={firstName} onChange={(e) => setFirstName(e.target.value)} required minLength={2} className={inputWithIcon} disabled={isSubmitting} />
+                          </div>
+                        </div>
+                        <div className="space-y-2">
+                          <Label htmlFor="lastName" className="text-foreground">{t('login.lastName')}</Label>
+                          <div className="relative">
+                            <User className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-muted-foreground" />
+                            <Input id="lastName" placeholder="Петров" value={lastName} onChange={(e) => setLastName(e.target.value)} required minLength={2} className={inputWithIcon} disabled={isSubmitting} />
+                          </div>
+                        </div>
+                      </div>
+                    )}
+
+                    <div className="space-y-2">
+                      <Label htmlFor="email" className="text-foreground">{t('login.email')}</Label>
+                      <div className="relative">
+                        <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-muted-foreground" />
+                        <Input id="email" type="email" placeholder="you@example.com" value={email} onChange={(e) => setEmail(e.target.value)} required className={inputWithIcon} disabled={isSubmitting} />
+                      </div>
+                    </div>
+
+                    {isRegister && (
+                      <div className="space-y-2">
+                        <Label htmlFor="phone" className="text-foreground">{t('login.phone')}</Label>
+                        <div className="relative">
+                          <Phone className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-muted-foreground" />
+                          <Input id="phone" type="tel" placeholder="+359 88 123 4567" value={phone} onChange={(e) => setPhone(e.target.value)} required minLength={6} className={inputWithIcon} disabled={isSubmitting} />
+                        </div>
+                      </div>
+                    )}
+
+                    <div className="space-y-2">
+                      <div className="flex items-center justify-between">
+                        <Label htmlFor="password" className="text-foreground">{t('login.password')}</Label>
+                        {!isRegister && (
+                          <Link
+                            to="/forgot-password"
+                            className="text-xs transition-colors hover:opacity-80"
+                            style={{ color: '#1a56db' }}
+                          >
+                            {t('login.forgotPassword')}
+                          </Link>
+                        )}
+                      </div>
+                      <div className="relative">
+                        <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-muted-foreground" />
+                        <Input
+                          id="password"
+                          type={showPassword ? 'text' : 'password'}
+                          placeholder="••••••••"
+                          value={password}
+                          onChange={(e) => setPassword(e.target.value)}
+                          required
+                          minLength={isRegister ? 8 : undefined}
+                          className={`${inputWithIcon} pr-11`}
+                          disabled={isSubmitting}
+                        />
+                        <button
+                          type="button"
+                          tabIndex={-1}
+                          onClick={() => setShowPassword(!showPassword)}
+                          className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors"
+                        >
+                          {showPassword ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
+                        </button>
+                      </div>
+                    </div>
+                  </>
+                )}
+
+                {isRegister && step === 2 && (
+                  <div className="space-y-5 animate-fade-in">
+                    <div className="flex items-start gap-3 p-4 rounded-lg bg-muted/50 border border-border">
+                      <Checkbox
+                        id="officialDealer"
+                        checked={officialDealer}
+                        onCheckedChange={(checked) => setOfficialDealer(checked === true)}
+                        disabled={isSubmitting}
+                        className="mt-0.5"
+                      />
+                      <div>
+                        <Label htmlFor="officialDealer" className="text-foreground cursor-pointer">
+                          {t('login.officialDealerQuestion')}
+                        </Label>
+                        <p className="text-xs text-muted-foreground mt-1">
+                          {officialDealer ? t('login.officialDealerHint') : t('login.notDealerHint')}
+                        </p>
+                      </div>
+                    </div>
+
+                    {officialDealer && (
+                      <div className="space-y-5 animate-fade-in">
+                        <div className="space-y-2">
+                          <Label htmlFor="dealershipName" className="text-foreground">{t('login.dealershipName')}</Label>
+                          <div className="relative">
+                            <Building2 className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-muted-foreground" />
+                            <Input id="dealershipName" placeholder={t('login.dealershipNamePlaceholder')} value={dealershipName} onChange={(e) => setDealershipName(e.target.value)} required className={inputWithIcon} disabled={isSubmitting} />
+                          </div>
+                        </div>
+                        <div className="space-y-2">
+                          <Label htmlFor="dealershipCity" className="text-foreground">{t('login.dealershipCity')}</Label>
+                          <div className="relative">
+                            <MapPin className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-muted-foreground" />
+                            <Input id="dealershipCity" placeholder={t('login.dealershipCityPlaceholder')} value={dealershipCity} onChange={(e) => setDealershipCity(e.target.value)} required className={inputWithIcon} disabled={isSubmitting} />
+                          </div>
+                        </div>
+                      </div>
+                    )}
+
+                    <div className="space-y-2">
+                      <Label htmlFor="country" className="text-foreground">{t('login.country')}</Label>
+                      <div className="relative">
+                        <Globe className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-muted-foreground" />
+                        <Input id="country" value={t('login.countryBulgaria')} readOnly className={`${inputWithIcon} opacity-70 cursor-not-allowed`} tabIndex={-1} />
+                      </div>
+                      <p className="text-xs text-muted-foreground">{t('login.countryFixedNote')}</p>
+                    </div>
+                  </div>
+                )}
+
+                <div className={isRegister && step === 2 ? 'flex gap-3' : ''}>
+                  {isRegister && step === 2 && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      className="h-12 px-5"
+                      onClick={() => { setStep(1); resetMessages(); }}
+                      disabled={isSubmitting}
+                    >
+                      <ArrowLeft className="w-4 h-4 mr-2" />
+                      {t('login.back')}
+                    </Button>
+                  )}
+                  <Button type="submit" className="w-full h-12 btn-primary-glow text-primary-foreground font-semibold" disabled={isSubmitting}>
+                    {isSubmitting ? (
+                      <>
+                        <Loader2 className="mr-2 h-5 w-5 animate-spin" />
+                        {isRegister ? t('login.creatingAccount') : t('login.signingIn')}
+                      </>
+                    ) : isRegister ? (
+                      step === 1 ? t('login.continue') : t('login.createAccount')
+                    ) : (
+                      t('login.signIn')
+                    )}
+                  </Button>
+                </div>
+              </form>
+
+              <div className="mt-6 text-center">
+                <button
+                  type="button"
+                  onClick={() => switchMode(!isRegister)}
+                  className="text-sm text-primary hover:text-primary/80 transition-colors"
+                >
+                  {isRegister ? t('login.alreadyHaveAccount') : t('login.noAccount')}
+                </button>
+              </div>
+            </>
+          )}
         </div>
 
         <p className="text-center text-sm text-muted-foreground mt-6">{t('login.secureAuth')}</p>

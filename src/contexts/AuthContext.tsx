@@ -39,16 +39,20 @@ export class AuthApiError extends Error {
   }
 }
 
+const extractAuthError = async (response: Response, fallback: string): Promise<AuthApiError> => {
+  let message = fallback;
+  let code: string | undefined;
+  try {
+    const errorData: ErrorResponse = await response.json();
+    message = errorData.message || errorData.error || message;
+    code = errorData.error;
+  } catch {}
+  return new AuthApiError(message, code);
+};
+
 const handleAuthResponse = async (response: Response): Promise<AuthResponse> => {
   if (!response.ok) {
-    let message = 'Authentication failed';
-    let code: string | undefined;
-    try {
-      const errorData: ErrorResponse = await response.json();
-      message = errorData.message || errorData.error || message;
-      code = errorData.error;
-    } catch {}
-    throw new AuthApiError(message, code);
+    throw await extractAuthError(response, 'Authentication failed');
   }
   return response.json();
 };
@@ -109,10 +113,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       headers: { 'Content-Type': 'application/json', 'ngrok-skip-browser-warning': 'true' },
       body: JSON.stringify(credentials),
     });
-    const authResponse = await handleAuthResponse(response);
-    const { token, user } = persistAuth(authResponse);
-    setToken(token);
-    setUser(user);
+    // Register returns 201 + message only — the session starts after email verification,
+    // so there is no token to persist here.
+    if (!response.ok) {
+      throw await extractAuthError(response, 'Registration failed');
+    }
   }, []);
 
   const verifyEmail = useCallback(async (verificationToken: string) => {
