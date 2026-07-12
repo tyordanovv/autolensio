@@ -82,3 +82,6 @@ Production overrides in `application-prod.yml` — the placeholder `<HOST>/<PORT
 | `AdminEmailController` | `/api/admin/emails` | Admin only |
 | `ScrapeEndpointController` | `/api/admin/scrape-endpoints` | Admin only |
 | `EmailTrackingController` | `/api/public/email-tracking` | Public (tracking pixel) |
+| `ConsumerReportController` | `/api/public/consumer-reports` | Public (landing-page lead form) |
+
+`GET /api/v1/car-generations` is also public (the landing-page form builds its selects from it); all other `CarGenerationController` behavior needs auth context as before. Consumer sell-valuation flow: `ConsumerValuationService` stores the lead in `consumer_leads` (PK `email` + `intent`, 15-min per-email resend cooldown) and emails a report via `ConsumerReportEmailTemplates` (logo from `app.mail.logo-url`, text header when unset).
