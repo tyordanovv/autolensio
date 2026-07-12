@@ -1,6 +1,6 @@
 package com.autolendio.autolendio_analytics.application.email;
 
-import com.autolendio.autolendio_analytics.application.dto.consumer.SellValuationCommand;
+import com.autolendio.autolendio_analytics.application.dto.consumer.ConsumerValuationCommand;
 import com.autolendio.autolendio_analytics.domain.model.EmailMessage;
 import com.autolendio.autolendio_analytics.domain.model.analytics.ConfigStatsView;
 import com.autolendio.autolendio_analytics.domain.model.analytics.Confidence;
@@ -14,9 +14,11 @@ import java.util.Locale;
 import java.util.Map;
 
 /**
- * Builds the consumer market-report emails. Unlike {@link EmailTemplates} the inputs
- * here are raw form values typed by anonymous visitors, so every dynamic string goes
- * through {@link #esc(String)} before it is placed into the HTML.
+ * Builds the consumer market-report emails. Sellers and buyers get the same numbers
+ * with intent-specific framing (a p75 price is "upper bound with patience" to a seller
+ * and "above market" to a buyer). Unlike {@link EmailTemplates} the inputs here are raw
+ * form values typed by anonymous visitors, so every dynamic string goes through
+ * {@link #esc(String)} before it is placed into the HTML.
  */
 @Component
 public class ConsumerReportEmailTemplates {
@@ -27,6 +29,45 @@ public class ConsumerReportEmailTemplates {
             "lpg", "Газ",
             "electric", "Електрическа",
             "hybrid", "Хибрид");
+
+    /** Intent-specific wording slotted into the shared report layout. */
+    private record ReportCopy(
+            String title,
+            String lowLabel,
+            String midLabel,
+            String highLabel,
+            String priceExplainer,
+            String dtsTitle,
+            String dtsBody,          // format args: median days, optional range suffix
+            boolean showAskingGap    // buyers get the asking-vs-sold negotiation hint
+    ) {}
+
+    private static final ReportCopy SELL_COPY = new ReportCopy(
+            "Пазарна оценка на твоя автомобил",
+            "Бърза продажба",
+            "Пазарна цена",
+            "Горна граница",
+            """
+            Цените са на база <strong>реално продадени</strong> автомобили през последните 90 дни, не обявени цени.
+            Долната граница е ориентир за бърза продажба, горната — при повече търпение.
+            """,
+            "Колко бързо се продава?",
+            "Подобни автомобили намират купувач за около <strong>%d дни</strong>%s.",
+            false);
+
+    private static final ReportCopy BUY_COPY = new ReportCopy(
+            "Пазарен доклад за автомобила, който гледаш",
+            "Добра сделка",
+            "Реална пазарна цена",
+            "Над пазара",
+            """
+            Цените са на база <strong>реално продадени</strong> автомобили през последните 90 дни, не обявени цени.
+            Цена под долната граница обикновено е изгодна сделка, а над горната — плащаш повече от пазара.
+            """,
+            "Колко бързо се продават?",
+            "Подобни автомобили се продават за около <strong>%d дни</strong>%s. "
+                    + "Обява, която стои на пазара значително по-дълго, ти дава предимство в преговорите.",
+            true);
 
     private final String logoUrl;
     private final String siteUrl;
@@ -42,14 +83,24 @@ public class ConsumerReportEmailTemplates {
      * @param specStats  stats for cars matching the user's spec (fuel/4x4, year and km windows)
      * @param modelStats whole-generation stats — market context and the fallback price source
      */
-    public EmailMessage sellValuationReport(SellValuationCommand car,
+    public EmailMessage sellValuationReport(ConsumerValuationCommand car,
                                             ConfigStatsView specStats,
                                             ConfigStatsView modelStats) {
         String subject = "Пазарна оценка на твоя %s %s".formatted(car.make(), car.model());
-        return new EmailMessage(car.email(), subject, buildHtml(car, specStats, modelStats));
+        return new EmailMessage(car.email(), subject, buildHtml(car, specStats, modelStats, SELL_COPY));
     }
 
-    private String buildHtml(SellValuationCommand car, ConfigStatsView spec, ConfigStatsView model) {
+    public EmailMessage buyValuationReport(ConsumerValuationCommand car,
+                                           ConfigStatsView specStats,
+                                           ConfigStatsView modelStats) {
+        String subject = "Реалната цена на %s %s".formatted(car.make(), car.model());
+        return new EmailMessage(car.email(), subject, buildHtml(car, specStats, modelStats, BUY_COPY));
+    }
+
+    private String buildHtml(ConsumerValuationCommand car,
+                             ConfigStatsView spec,
+                             ConfigStatsView model,
+                             ReportCopy copy) {
         // Prefer the spec slice; if it has no sold-price signal, fall back to the whole generation.
         boolean usedFallback = spec.priceMedian() == null && model.priceMedian() != null;
         ConfigStatsView priceSource = usedFallback ? model : spec;
@@ -79,13 +130,13 @@ public class ConsumerReportEmailTemplates {
                           </tr>
                           <tr>
                             <td style="padding:40px;">
-                              <h2 style="margin:0 0 8px;color:#111827;font-size:20px;font-weight:600;">Пазарна оценка на твоя автомобил</h2>
-                """
+                              <h2 style="margin:0 0 8px;color:#111827;font-size:20px;font-weight:600;">%s</h2>
+                """.formatted(copy.title())
                 + carSummary(car)
-                + priceSection(priceSource)
+                + priceSection(priceSource, copy)
                 + fallbackNote(usedFallback, car)
-                + daysToSellSection(dtsMedian, dtsP25, dtsP75)
-                + marketContextSection(car, model)
+                + daysToSellSection(dtsMedian, dtsP25, dtsP75, copy)
+                + marketContextSection(car, model, copy)
                 + lowConfidenceNote(priceSource)
                 + ctaSection()
                 + """
@@ -94,7 +145,7 @@ public class ConsumerReportEmailTemplates {
                           <tr>
                             <td style="background-color:#f9fafb;padding:24px 40px;border-top:1px solid #e5e7eb;">
                               <p style="margin:0 0 8px;color:#9ca3af;font-size:12px;text-align:center;">
-                                Получаваш този имейл, защото поиска безплатна пазарна оценка на Autolensio.
+                                Получаваш този имейл, защото поиска безплатен пазарен доклад на Autolensio.
                               </p>
                               <p style="margin:0;color:#9ca3af;font-size:12px;text-align:center;">
                                 &copy; 2026 Autolensio. Всички права запазени.
@@ -117,7 +168,7 @@ public class ConsumerReportEmailTemplates {
         return "<img src=\"" + esc(logoUrl) + "\" alt=\"Autolensio\" height=\"36\" style=\"display:block;border:0;\"/>";
     }
 
-    private static String carSummary(SellValuationCommand car) {
+    private static String carSummary(ConsumerValuationCommand car) {
         StringBuilder details = new StringBuilder(car.year() + " г.");
         if (car.km() != null) {
             details.append(" &middot; ").append(formatNumber(car.km())).append(" км");
@@ -134,7 +185,7 @@ public class ConsumerReportEmailTemplates {
                 """.formatted(esc(car.make()), esc(car.model()), esc(car.generation()), details);
     }
 
-    private static String priceSection(ConfigStatsView stats) {
+    private static String priceSection(ConfigStatsView stats, ReportCopy copy) {
         if (stats.priceMedian() == null) {
             return """
                     <table width="100%" cellpadding="0" cellspacing="0" style="background-color:#fef3c7;border-left:4px solid #f59e0b;border-radius:4px;margin-bottom:28px;">
@@ -151,42 +202,42 @@ public class ConsumerReportEmailTemplates {
                 <table width="100%%" cellpadding="0" cellspacing="0" style="margin-bottom:28px;">
                   <tr>
                     <td width="33%%" align="center" style="padding:16px 8px;background-color:#f9fafb;border-radius:8px 0 0 8px;border:1px solid #e5e7eb;border-right:0;">
-                      <p style="margin:0 0 4px;color:#6b7280;font-size:12px;text-transform:uppercase;letter-spacing:0.5px;">Бърза продажба</p>
+                      <p style="margin:0 0 4px;color:#6b7280;font-size:12px;text-transform:uppercase;letter-spacing:0.5px;">%s</p>
                       <p style="margin:0;color:#111827;font-size:18px;font-weight:700;">%s</p>
                     </td>
                     <td width="34%%" align="center" style="padding:20px 8px;background-color:#eff6ff;border:2px solid #1a56db;border-radius:8px;">
-                      <p style="margin:0 0 4px;color:#1a56db;font-size:12px;text-transform:uppercase;letter-spacing:0.5px;font-weight:700;">Пазарна цена</p>
+                      <p style="margin:0 0 4px;color:#1a56db;font-size:12px;text-transform:uppercase;letter-spacing:0.5px;font-weight:700;">%s</p>
                       <p style="margin:0;color:#1a56db;font-size:24px;font-weight:700;">%s</p>
                     </td>
                     <td width="33%%" align="center" style="padding:16px 8px;background-color:#f9fafb;border-radius:0 8px 8px 0;border:1px solid #e5e7eb;border-left:0;">
-                      <p style="margin:0 0 4px;color:#6b7280;font-size:12px;text-transform:uppercase;letter-spacing:0.5px;">Горна граница</p>
+                      <p style="margin:0 0 4px;color:#6b7280;font-size:12px;text-transform:uppercase;letter-spacing:0.5px;">%s</p>
                       <p style="margin:0;color:#111827;font-size:18px;font-weight:700;">%s</p>
                     </td>
                   </tr>
                 </table>
                 <p style="margin:0 0 28px;color:#6b7280;font-size:13px;line-height:1.6;">
-                  Цените са на база <strong>реално продадени</strong> автомобили през последните 90 дни, не обявени цени.
-                  Долната граница е ориентир за бърза продажба, горната — при повече търпение.
+                  %s
                 </p>
                 """.formatted(
-                formatPrice(stats.priceP25()),
-                formatPrice(stats.priceMedian()),
-                formatPrice(stats.priceP75()));
+                copy.lowLabel(), formatPrice(stats.priceP25()),
+                copy.midLabel(), formatPrice(stats.priceMedian()),
+                copy.highLabel(), formatPrice(stats.priceP75()),
+                copy.priceExplainer());
     }
 
-    private static String fallbackNote(boolean usedFallback, SellValuationCommand car) {
+    private static String fallbackNote(boolean usedFallback, ConsumerValuationCommand car) {
         if (!usedFallback) {
             return "";
         }
         return """
                 <p style="margin:-16px 0 28px;color:#6b7280;font-size:13px;line-height:1.6;">
-                  За точно твоята конфигурация има малко скорошни продажби, затова оценката е на база всички
+                  За точно тази конфигурация има малко скорошни продажби, затова оценката е на база всички
                   %s %s (%s).
                 </p>
                 """.formatted(esc(car.make()), esc(car.model()), esc(car.generation()));
     }
 
-    private static String daysToSellSection(Integer median, Integer p25, Integer p75) {
+    private static String daysToSellSection(Integer median, Integer p25, Integer p75, ReportCopy copy) {
         if (median == null) {
             return "";
         }
@@ -197,29 +248,34 @@ public class ConsumerReportEmailTemplates {
                 <table width="100%%" cellpadding="0" cellspacing="0" style="background-color:#f0fdf4;border-left:4px solid #22c55e;border-radius:4px;margin-bottom:28px;">
                   <tr>
                     <td style="padding:16px 20px;color:#166534;font-size:14px;line-height:1.6;">
-                      <strong>Колко бързо се продава?</strong><br/>
-                      Подобни автомобили намират купувач за около <strong>%d дни</strong>%s.
+                      <strong>%s</strong><br/>
+                      %s
                     </td>
                   </tr>
                 </table>
-                """.formatted(median, range);
+                """.formatted(copy.dtsTitle(), copy.dtsBody().formatted(median, range));
     }
 
-    private static String marketContextSection(SellValuationCommand car, ConfigStatsView model) {
+    private static String marketContextSection(ConsumerValuationCommand car, ConfigStatsView model, ReportCopy copy) {
         if (model.soldCount() == 0 && model.activeCount() == 0) {
             return "";
         }
         String asking = model.askingMedian() != null
                 ? "<br/>Средна обявена цена на активните обяви: <strong>" + formatPrice(model.askingMedian()) + "</strong>."
                 : "";
+        String gap = "";
+        if (copy.showAskingGap() && model.askingGapPct() != null && model.askingGapPct() > 0) {
+            gap = "<br/>Продавачите обявяват средно <strong>%d%% над</strong> реалните продажни цени — обявената цена почти винаги подлежи на преговори."
+                    .formatted(model.askingGapPct());
+        }
         return """
                 <p style="margin:0 0 28px;color:#374151;font-size:14px;line-height:1.7;">
                   <strong>Пазарът за %s %s (%s):</strong><br/>
-                  %d продадени и %d активни обяви през последните 90 дни.%s
+                  %d продадени и %d активни обяви през последните 90 дни.%s%s
                 </p>
                 """.formatted(
                 esc(car.make()), esc(car.model()), esc(car.generation()),
-                model.soldCount(), model.activeCount(), asking);
+                model.soldCount(), model.activeCount(), asking, gap);
     }
 
     private static String lowConfidenceNote(ConfigStatsView priceSource) {
@@ -260,7 +316,7 @@ public class ConsumerReportEmailTemplates {
     }
 
     private static String formatNumber(long value) {
-        // European style with a no-break space as thousands separator: 12 500
+        // European style with a no-break space (U+00A0) as thousands separator: 12 500
         DecimalFormatSymbols symbols = new DecimalFormatSymbols(Locale.ROOT);
         symbols.setGroupingSeparator(' ');
         return new DecimalFormat("#,##0", symbols).format(value);

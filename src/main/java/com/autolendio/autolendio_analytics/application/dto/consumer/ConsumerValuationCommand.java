@@ -1,11 +1,12 @@
 package com.autolendio.autolendio_analytics.application.dto.consumer;
 
 /**
- * A "how much is my car worth" request from the public landing page.
+ * A market-report request from the public landing page — the same shape for
+ * sellers ("how much is my car worth") and buyers ("is this car fairly priced").
  * All strings are raw end-user input — anything rendered into the report
  * email must be HTML-escaped.
  */
-public record SellValuationCommand(
+public record ConsumerValuationCommand(
         String email,
         String phone,
         String make,

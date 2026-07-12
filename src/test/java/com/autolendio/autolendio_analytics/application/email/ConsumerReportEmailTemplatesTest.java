@@ -1,6 +1,6 @@
 package com.autolendio.autolendio_analytics.application.email;
 
-import com.autolendio.autolendio_analytics.application.dto.consumer.SellValuationCommand;
+import com.autolendio.autolendio_analytics.application.dto.consumer.ConsumerValuationCommand;
 import com.autolendio.autolendio_analytics.domain.model.EmailMessage;
 import com.autolendio.autolendio_analytics.domain.model.analytics.Confidence;
 import com.autolendio.autolendio_analytics.domain.model.analytics.ConfigStatsView;
@@ -15,7 +15,7 @@ class ConsumerReportEmailTemplatesTest {
     private final ConsumerReportEmailTemplates templates =
             new ConsumerReportEmailTemplates("", "https://autolensio.com");
 
-    private static final SellValuationCommand CAR = new SellValuationCommand(
+    private static final ConsumerValuationCommand CAR = new ConsumerValuationCommand(
             "client@example.com", null,
             "BMW", "3 Series", "F30", "diesel", true, 2016, 180_000);
 
@@ -96,7 +96,7 @@ class ConsumerReportEmailTemplatesTest {
 
     @Test
     void escapesUserProvidedStringsInHtml() {
-        SellValuationCommand hostile = new SellValuationCommand(
+        ConsumerValuationCommand hostile = new ConsumerValuationCommand(
                 "client@example.com", null,
                 "<script>alert(1)</script>", "3\"Series", "F30", "diesel", null, 2016, null);
 
@@ -104,6 +104,38 @@ class ConsumerReportEmailTemplatesTest {
         assertFalse(body.contains("<script>"));
         assertTrue(body.contains("&lt;script&gt;"));
         assertTrue(body.contains("3&quot;Series"));
+    }
+
+    @Test
+    void buyReportUsesBuyerFramingAndSubject() {
+        EmailMessage msg = templates.buyValuationReport(CAR,
+                stats(20, 10, "11000", "12500", "14000", 25, Confidence.GREEN),
+                stats(80, 40, "9000", "12000", "15000", 30, Confidence.GREEN));
+
+        assertEquals("Реалната цена на BMW 3 Series", msg.subject());
+        String body = msg.htmlBody();
+        assertTrue(body.contains("Добра сделка"));
+        assertTrue(body.contains("Реална пазарна цена"));
+        assertTrue(body.contains("Над пазара"));
+        assertTrue(body.contains("предимство в преговорите"));
+        // seller labels must not leak into the buyer report
+        assertFalse(body.contains("Бърза продажба"));
+    }
+
+    @Test
+    void buyReportShowsAskingGapNegotiationHint() {
+        // stats() leaves askingGapPct null, so build model stats with an explicit positive gap
+        ConfigStatsView modelStats = new ConfigStatsView(
+                80, 40, 30, 25, 40, Confidence.GREEN,
+                new BigDecimal("9000"), new BigDecimal("12000"), new BigDecimal("15000"),
+                new BigDecimal("13200"), 10, Confidence.GREEN);
+
+        String body = templates.buyValuationReport(CAR, emptyStats(), modelStats).htmlBody();
+        assertTrue(body.contains("10% над"));
+
+        // the sell report must not carry the negotiation hint
+        String sellBody = templates.sellValuationReport(CAR, emptyStats(), modelStats).htmlBody();
+        assertFalse(sellBody.contains("подлежи на преговори"));
     }
 
     @Test

@@ -1,6 +1,6 @@
 package com.autolendio.autolendio_analytics.adapter.in.web.dto.request;
 
-import com.autolendio.autolendio_analytics.application.dto.consumer.SellValuationCommand;
+import com.autolendio.autolendio_analytics.application.dto.consumer.ConsumerValuationCommand;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
@@ -8,7 +8,7 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
-public record SellValuationRequest(
+public record ConsumerValuationRequest(
         @NotBlank(message = "Email is required")
         @Email(message = "Email must be valid")
         @Size(max = 255)
@@ -41,8 +41,8 @@ public record SellValuationRequest(
         @Min(0) @Max(2_000_000)
         Integer km
 ) {
-    public SellValuationCommand toCommand() {
-        return new SellValuationCommand(
+    public ConsumerValuationCommand toCommand() {
+        return new ConsumerValuationCommand(
                 email.trim().toLowerCase(),
                 phone,
                 make.trim(),

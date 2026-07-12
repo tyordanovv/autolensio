@@ -1,11 +1,12 @@
 package com.autolendio.autolendio_analytics.application.service;
 
-import com.autolendio.autolendio_analytics.application.dto.consumer.SellValuationCommand;
+import com.autolendio.autolendio_analytics.application.dto.consumer.ConsumerValuationCommand;
 import com.autolendio.autolendio_analytics.application.dto.model.CarOfferFilterQuery;
 import com.autolendio.autolendio_analytics.application.email.ConsumerReportEmailTemplates;
 import com.autolendio.autolendio_analytics.domain.model.ConsumerLead;
+import com.autolendio.autolendio_analytics.domain.model.EmailMessage;
 import com.autolendio.autolendio_analytics.domain.model.analytics.ConfigStatsView;
-import com.autolendio.autolendio_analytics.domain.port.in.RequestSellValuationUseCase;
+import com.autolendio.autolendio_analytics.domain.port.in.ConsumerValuationUseCase;
 import com.autolendio.autolendio_analytics.domain.port.out.CarOfferModelAnalyticsQueryPort;
 import com.autolendio.autolendio_analytics.domain.port.out.ConsumerLeadCommandPort;
 import com.autolendio.autolendio_analytics.domain.port.out.ConsumerLeadQueryPort;
@@ -22,12 +23,13 @@ import java.util.Optional;
  * Public-facing valuation flow: no account, no quota — the lead itself is the value
  * exchanged for the report. The report reuses the exact same stats pipeline as the
  * dealer analytics ({@link SoldCarAnalyticsCalculator} + ConfigStatsFactory), so
- * consumers and dealers always see numbers derived under identical rules.
+ * consumers and dealers always see numbers derived under identical rules. Sellers
+ * and buyers get the same numbers with intent-specific framing.
  */
 @Service
 @RequiredArgsConstructor
 @Slf4j
-public class ConsumerValuationService implements RequestSellValuationUseCase {
+public class ConsumerValuationService implements ConsumerValuationUseCase {
 
     /** One report per address per window — keeps the open endpoint from spamming inboxes. */
     private static final Duration RESEND_COOLDOWN = Duration.ofMinutes(15);
@@ -43,26 +45,38 @@ public class ConsumerValuationService implements RequestSellValuationUseCase {
     private final EmailNotificationPort emailPort;
 
     @Override
-    public void requestSellValuation(SellValuationCommand command) {
+    public void requestSellValuation(ConsumerValuationCommand command) {
+        handle(command, ConsumerLead.Intent.SELL);
+    }
+
+    @Override
+    public void requestBuyValuation(ConsumerValuationCommand command) {
+        handle(command, ConsumerLead.Intent.BUY);
+    }
+
+    private void handle(ConsumerValuationCommand command, ConsumerLead.Intent intent) {
         Instant now = Instant.now();
-        Optional<ConsumerLead> existing = leadQueryPort.find(command.email(), ConsumerLead.Intent.SELL);
+        Optional<ConsumerLead> existing = leadQueryPort.find(command.email(), intent);
         boolean withinCooldown = existing
                 .map(ConsumerLead::getLastRequestedAt)
                 .filter(last -> last.isAfter(now.minus(RESEND_COOLDOWN)))
                 .isPresent();
 
-        leadCommandPort.save(toLead(command, existing.orElse(null), now));
+        leadCommandPort.save(toLead(command, intent, existing.orElse(null), now));
 
         if (withinCooldown) {
-            log.info("Sell-valuation re-requested within cooldown, skipping email: {}", command.email());
+            log.info("{} valuation re-requested within cooldown, skipping email: {}", intent, command.email());
             return;
         }
 
         ConfigStatsView specStats = statsFor(specFilter(command));
         ConfigStatsView modelStats = statsFor(modelFilter(command));
-        emailPort.send(emailTemplates.sellValuationReport(command, specStats, modelStats));
-        log.info("Sell-valuation report queued for {} ({} {} {})",
-                command.email(), command.make(), command.model(), command.generation());
+        EmailMessage report = intent == ConsumerLead.Intent.SELL
+                ? emailTemplates.sellValuationReport(command, specStats, modelStats)
+                : emailTemplates.buyValuationReport(command, specStats, modelStats);
+        emailPort.send(report);
+        log.info("{} valuation report queued for {} ({} {} {})",
+                intent, command.email(), command.make(), command.model(), command.generation());
     }
 
     private ConfigStatsView statsFor(CarOfferFilterQuery filter) {
@@ -72,7 +86,7 @@ public class ConsumerValuationService implements RequestSellValuationUseCase {
     }
 
     /** Cars like the user's: same fuel/drivetrain, year ± window, km ± window. */
-    private static CarOfferFilterQuery specFilter(SellValuationCommand c) {
+    private static CarOfferFilterQuery specFilter(ConsumerValuationCommand c) {
         return CarOfferFilterQuery.builder()
                 .make(c.make())
                 .model(c.model())
@@ -87,7 +101,7 @@ public class ConsumerValuationService implements RequestSellValuationUseCase {
     }
 
     /** Whole-generation market context, and the fallback when the spec slice is too thin. */
-    private static CarOfferFilterQuery modelFilter(SellValuationCommand c) {
+    private static CarOfferFilterQuery modelFilter(ConsumerValuationCommand c) {
         return CarOfferFilterQuery.builder()
                 .make(c.make())
                 .model(c.model())
@@ -95,10 +109,13 @@ public class ConsumerValuationService implements RequestSellValuationUseCase {
                 .build();
     }
 
-    private static ConsumerLead toLead(SellValuationCommand c, ConsumerLead existing, Instant now) {
+    private static ConsumerLead toLead(ConsumerValuationCommand c,
+                                       ConsumerLead.Intent intent,
+                                       ConsumerLead existing,
+                                       Instant now) {
         return ConsumerLead.builder()
                 .email(c.email())
-                .intent(ConsumerLead.Intent.SELL)
+                .intent(intent)
                 // a repeat submission without phone must not erase one we already have
                 .phone(c.phone() != null && !c.phone().isBlank()
                         ? c.phone()

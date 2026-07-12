@@ -1,6 +1,6 @@
 package com.autolendio.autolendio_analytics.application.service;
 
-import com.autolendio.autolendio_analytics.application.dto.consumer.SellValuationCommand;
+import com.autolendio.autolendio_analytics.application.dto.consumer.ConsumerValuationCommand;
 import com.autolendio.autolendio_analytics.application.dto.model.CarOfferFilterQuery;
 import com.autolendio.autolendio_analytics.application.email.ConsumerReportEmailTemplates;
 import com.autolendio.autolendio_analytics.domain.model.ConsumerLead;
@@ -36,7 +36,7 @@ class ConsumerValuationServiceTest {
 
     private ConsumerValuationService service;
 
-    private final SellValuationCommand command = new SellValuationCommand(
+    private final ConsumerValuationCommand command = new ConsumerValuationCommand(
             "client@example.com", "+359881234567",
             "BMW", "3 Series", "F30", "diesel", false, 2016, 180_000);
 
@@ -73,6 +73,37 @@ class ConsumerValuationServiceTest {
     }
 
     @Test
+    void buyRequestSavesBuyLeadAndSendsBuyReport() {
+        when(leadQueryPort.find(anyString(), any())).thenReturn(Optional.empty());
+        when(analyticsQueryPort.findSoldOffers(any())).thenReturn(List.of());
+        when(analyticsQueryPort.findActiveOffers(any())).thenReturn(List.of());
+
+        service.requestBuyValuation(command);
+
+        verify(leadQueryPort).find("client@example.com", ConsumerLead.Intent.BUY);
+
+        ArgumentCaptor<ConsumerLead> leadCaptor = ArgumentCaptor.forClass(ConsumerLead.class);
+        verify(leadCommandPort).save(leadCaptor.capture());
+        assertEquals(ConsumerLead.Intent.BUY, leadCaptor.getValue().getIntent());
+
+        ArgumentCaptor<EmailMessage> emailCaptor = ArgumentCaptor.forClass(EmailMessage.class);
+        verify(emailPort).send(emailCaptor.capture());
+        assertEquals("Реалната цена на BMW 3 Series", emailCaptor.getValue().subject());
+    }
+
+    @Test
+    void buyCooldownIsIndependentOfSellLead() {
+        // A fresh SELL request exists, but the BUY intent has no lead yet — email must go out
+        when(leadQueryPort.find("client@example.com", ConsumerLead.Intent.BUY)).thenReturn(Optional.empty());
+        when(analyticsQueryPort.findSoldOffers(any())).thenReturn(List.of());
+        when(analyticsQueryPort.findActiveOffers(any())).thenReturn(List.of());
+
+        service.requestBuyValuation(command);
+
+        verify(emailPort).send(any(EmailMessage.class));
+    }
+
+    @Test
     void repeatWithinCooldownUpdatesLeadButSkipsEmail() {
         when(leadQueryPort.find("client@example.com", ConsumerLead.Intent.SELL))
                 .thenReturn(Optional.of(existingLead(Instant.now().minus(5, ChronoUnit.MINUTES), 2)));
@@ -105,7 +136,7 @@ class ConsumerValuationServiceTest {
         when(analyticsQueryPort.findSoldOffers(any())).thenReturn(List.of());
         when(analyticsQueryPort.findActiveOffers(any())).thenReturn(List.of());
 
-        SellValuationCommand withoutPhone = new SellValuationCommand(
+        ConsumerValuationCommand withoutPhone = new ConsumerValuationCommand(
                 "client@example.com", null,
                 "BMW", "3 Series", "F30", "diesel", false, 2016, 180_000);
         service.requestSellValuation(withoutPhone);
@@ -146,7 +177,7 @@ class ConsumerValuationServiceTest {
         when(analyticsQueryPort.findSoldOffers(any())).thenReturn(List.of());
         when(analyticsQueryPort.findActiveOffers(any())).thenReturn(List.of());
 
-        SellValuationCommand lowKm = new SellValuationCommand(
+        ConsumerValuationCommand lowKm = new ConsumerValuationCommand(
                 "client@example.com", null,
                 "BMW", "3 Series", "F30", "diesel", false, 2023, 10_000);
         service.requestSellValuation(lowKm);

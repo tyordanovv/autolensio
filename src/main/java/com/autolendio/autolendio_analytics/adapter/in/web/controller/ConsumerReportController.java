@@ -1,7 +1,7 @@
 package com.autolendio.autolendio_analytics.adapter.in.web.controller;
 
-import com.autolendio.autolendio_analytics.adapter.in.web.dto.request.SellValuationRequest;
-import com.autolendio.autolendio_analytics.domain.port.in.RequestSellValuationUseCase;
+import com.autolendio.autolendio_analytics.adapter.in.web.dto.request.ConsumerValuationRequest;
+import com.autolendio.autolendio_analytics.domain.port.in.ConsumerValuationUseCase;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -23,12 +23,19 @@ import java.util.Map;
 @RequiredArgsConstructor
 public class ConsumerReportController {
 
-    private final RequestSellValuationUseCase requestSellValuationUseCase;
+    private final ConsumerValuationUseCase consumerValuationUseCase;
 
     @PostMapping("/sell")
     @ResponseStatus(HttpStatus.ACCEPTED)
-    public Map<String, String> requestSellReport(@Valid @RequestBody SellValuationRequest request) {
-        requestSellValuationUseCase.requestSellValuation(request.toCommand());
+    public Map<String, String> requestSellReport(@Valid @RequestBody ConsumerValuationRequest request) {
+        consumerValuationUseCase.requestSellValuation(request.toCommand());
+        return Map.of("status", "ACCEPTED");
+    }
+
+    @PostMapping("/buy")
+    @ResponseStatus(HttpStatus.ACCEPTED)
+    public Map<String, String> requestBuyReport(@Valid @RequestBody ConsumerValuationRequest request) {
+        consumerValuationUseCase.requestBuyValuation(request.toCommand());
         return Map.of("status", "ACCEPTED");
     }
 }
