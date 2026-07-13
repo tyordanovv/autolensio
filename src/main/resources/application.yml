@@ -71,6 +71,10 @@ app:
     # Empty -> emails render a styled "Autolensio" text header instead.
     logo-url: ${MAIL_LOGO_URL:}
 
+  notifications:
+    # Internal team addresses alerted on every new user registration (comma-separated env override)
+    new-registration-recipients: ${NEW_REGISTRATION_RECIPIENTS:t.yordanovv@gmail.com,dilqn45@gmail.com}
+
   consumer-report:
     # Marketing site linked from the consumer report emails
     site-url: ${CONSUMER_SITE_URL:https://autolensio.com}

@@ -1,13 +1,29 @@
 package com.autolendio.autolendio_analytics.application.email;
 
 import com.autolendio.autolendio_analytics.domain.model.EmailMessage;
+import com.autolendio.autolendio_analytics.domain.model.User;
+
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
 
 public final class EmailTemplates {
+
+    private static final ZoneId SOFIA = ZoneId.of("Europe/Sofia");
+    private static final DateTimeFormatter REGISTERED_AT = DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm");
 
     private EmailTemplates() {}
 
     public static EmailMessage emailVerification(String toEmail, String firstName, String verificationLink) {
         return new EmailMessage(toEmail, "Потвърди имейл адреса си в Autolensio", buildEmailVerificationHtml(firstName, verificationLink));
+    }
+
+    /** Internal alert to the team — not sent to the registering user. */
+    public static EmailMessage newRegistrationAlert(String toEmail, User user) {
+        String fullName = (user.getFirstName() + " " + user.getLastName()).trim();
+        return new EmailMessage(
+                toEmail,
+                "Нова регистрация: " + fullName + " (" + user.getEmail().value() + ")",
+                buildNewRegistrationAlertHtml(user, fullName));
     }
 
     public static EmailMessage passwordResetRequest(String toEmail, String firstName, String resetLink) {
@@ -201,5 +217,80 @@ public final class EmailTemplates {
                 </body>
                 </html>
                 """.formatted(firstName);
+    }
+
+    private static String buildNewRegistrationAlertHtml(User user, String fullName) {
+        StringBuilder rows = new StringBuilder();
+        appendRow(rows, "Име", fullName);
+        appendRow(rows, "Имейл", user.getEmail().value());
+        appendRow(rows, "Телефон", user.getPhone());
+        appendRow(rows, "Официален дилър", user.isOfficialDealer() ? "Да" : "Не");
+        if (user.isOfficialDealer()) {
+            appendRow(rows, "Автокъща", user.getDealershipName());
+            appendRow(rows, "Град", user.getDealershipCity());
+        }
+        appendRow(rows, "Държава", user.getCountry());
+        appendRow(rows, "Регистриран на", user.getCreatedAt().atZone(SOFIA).format(REGISTERED_AT));
+        appendRow(rows, "User ID", user.getId().value());
+
+        return """
+                <!DOCTYPE html>
+                <html lang="bg">
+                <head>
+                  <meta charset="UTF-8" />
+                  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+                  <title>Нова регистрация</title>
+                </head>
+                <body style="margin:0;padding:0;background-color:#f4f6f8;font-family:Arial,sans-serif;">
+                  <table width="100%%" cellpadding="0" cellspacing="0" style="background-color:#f4f6f8;padding:40px 0;">
+                    <tr>
+                      <td align="center">
+                        <table width="600" cellpadding="0" cellspacing="0" style="background-color:#ffffff;border-radius:8px;overflow:hidden;box-shadow:0 2px 8px rgba(0,0,0,0.08);">
+                          <tr>
+                            <td style="background-color:#1a56db;padding:32px 40px;">
+                              <h1 style="margin:0;color:#ffffff;font-size:22px;font-weight:700;letter-spacing:-0.3px;">Autolensio</h1>
+                            </td>
+                          </tr>
+                          <tr>
+                            <td style="padding:40px;">
+                              <h2 style="margin:0 0 16px;color:#111827;font-size:20px;font-weight:600;">Нова регистрация</h2>
+                              <p style="margin:0 0 24px;color:#374151;font-size:15px;line-height:1.6;">
+                                Нов потребител създаде профил в платформата. Имейлът все още не е потвърден.
+                              </p>
+                              <table width="100%%" cellpadding="0" cellspacing="0" style="border:1px solid #e5e7eb;border-radius:6px;border-collapse:separate;overflow:hidden;">
+                                %s
+                              </table>
+                            </td>
+                          </tr>
+                          <tr>
+                            <td style="background-color:#f9fafb;padding:24px 40px;border-top:1px solid #e5e7eb;">
+                              <p style="margin:0;color:#9ca3af;font-size:12px;text-align:center;">
+                                Автоматично известие от Autolensio.
+                              </p>
+                            </td>
+                          </tr>
+                        </table>
+                      </td>
+                    </tr>
+                  </table>
+                </body>
+                </html>
+                """.formatted(rows);
+    }
+
+    private static void appendRow(StringBuilder rows, String label, String value) {
+        rows.append("""
+                <tr>
+                  <td style="padding:12px 16px;background-color:#f9fafb;border-bottom:1px solid #e5e7eb;color:#6b7280;font-size:13px;width:40%%;">%s</td>
+                  <td style="padding:12px 16px;border-bottom:1px solid #e5e7eb;color:#111827;font-size:14px;">%s</td>
+                </tr>
+                """.formatted(esc(label), esc(value == null || value.isBlank() ? "—" : value)));
+    }
+
+    private static String esc(String value) {
+        return value.replace("&", "&amp;")
+                .replace("<", "&lt;")
+                .replace(">", "&gt;")
+                .replace("\"", "&quot;");
     }
 }

@@ -20,6 +20,7 @@ public class RegisterUserService implements RegisterUserUseCase {
     private final UserQueryPort userQueryPort;
     private final PasswordEncoder passwordEncoder;
     private final VerificationEmailSender verificationEmailSender;
+    private final RegistrationNotificationSender registrationNotificationSender;
 
     @Override
     public void register(RegisterUserCommand command) {
@@ -41,5 +42,6 @@ public class RegisterUserService implements RegisterUserUseCase {
         User savedUser = userQueryPort.save(user);
 
         verificationEmailSender.issueAndSend(savedUser);
+        registrationNotificationSender.notifyTeam(savedUser);
     }
 }
