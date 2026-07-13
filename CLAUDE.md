@@ -46,6 +46,12 @@ Page routes:
 
 Two locales: `bg` (default) and `en`, defined in `src/i18n/bg.ts` and `src/i18n/en.ts`. The active language is persisted in `localStorage` under `'app-language'`. When adding UI strings, add keys to both files simultaneously.
 
+### Legal documents
+
+Terms and Privacy Policy live in `src/content/legal/` as structured data (one `LegalDocument` per language), rendered by `LegalDocumentPage` at the public routes `/terms` and `/privacy`. Text still awaiting a lawyer is written as `{{TODO: ...}}` inside the content and rendered highlighted; `isDraft: true` puts a "pending legal review" banner on the page.
+
+`TERMS_VERSION` (`src/lib/legal.ts`) is sent as `acceptedTermsVersion` when a user registers, and the backend stores it as the record of acceptance. Bump it whenever the Terms change materially, and keep it in sync with the `version` field in `src/content/legal/terms.ts`.
+
 ### UI components
 
 All shadcn/ui primitives are in `src/components/ui/` and should not be edited directly. Custom components go in `src/components/` or `src/components/layout/` / `src/components/dashboard/`.

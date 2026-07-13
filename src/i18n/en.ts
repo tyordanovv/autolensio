@@ -172,6 +172,9 @@ export const en = {
     countryBulgaria: 'Bulgaria',
     countryFixedNote: 'Autolensio is currently available in Bulgaria only.',
     networkError: 'Cannot reach the server. Check your connection and try again.',
+    acceptTerms: 'I have read and accept the <terms>Terms and Conditions</terms> and the <privacy>Privacy Policy</privacy>.',
+    termsLabel: 'Terms and Conditions',
+    termsRequired: 'Please accept the Terms and Conditions to create an account.',
     registeredTitle: 'Check your inbox',
     registeredText: 'We sent a verification link to {{email}}. Open it to activate your account, then sign in.',
     goToSignIn: 'Go to sign in',
@@ -319,5 +322,11 @@ export const en = {
   session: {
     expiredTitle: 'Session expired',
     expiredDescription: 'Your session has expired. Please log in again.',
+  },
+  legal: {
+    back: 'Back to sign in',
+    versionLine: 'Version {{version}} · In force from {{date}}',
+    draftTitle: 'Draft — pending legal review',
+    draftText: 'This document is a working draft and is not yet binding. Highlighted passages are still to be completed and reviewed by a lawyer.',
   },
 };

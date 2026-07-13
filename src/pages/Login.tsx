@@ -9,7 +9,8 @@ import {
   Loader2, AlertCircle, Mail, Lock, User, Phone, Eye, EyeOff,
   Building2, MapPin, Globe, ArrowLeft, MailCheck,
 } from 'lucide-react';
-import { useTranslation } from 'react-i18next';
+import { useTranslation, Trans } from 'react-i18next';
+import { TERMS_VERSION, TERMS_PATH, PRIVACY_PATH } from '@/lib/legal';
 
 const Login = ({ initialRegister = false }: { initialRegister?: boolean }) => {
   const { t } = useTranslation();
@@ -27,6 +28,7 @@ const Login = ({ initialRegister = false }: { initialRegister?: boolean }) => {
   const [officialDealer, setOfficialDealer] = useState(false);
   const [dealershipName, setDealershipName] = useState('');
   const [dealershipCity, setDealershipCity] = useState('');
+  const [acceptedTerms, setAcceptedTerms] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string> | null>(null);
   const [emailNotVerified, setEmailNotVerified] = useState(false);
@@ -59,16 +61,20 @@ const Login = ({ initialRegister = false }: { initialRegister?: boolean }) => {
       dealershipName: t('login.dealershipName'),
       dealershipCity: t('login.dealershipCity'),
       dealershipInfoComplete: t('login.dealershipStep'),
+      acceptedTermsVersion: t('login.termsLabel'),
     };
     return labels[field] ?? field;
   };
 
-  const STEP2_FIELDS = ['dealershipName', 'dealershipCity', 'dealershipInfoComplete', 'officialDealer'];
+  const STEP2_FIELDS = [
+    'dealershipName', 'dealershipCity', 'dealershipInfoComplete', 'officialDealer', 'acceptedTermsVersion',
+  ];
 
   const switchMode = (register: boolean) => {
     setIsRegister(register);
     setStep(1);
     setRegisteredEmail(null);
+    setAcceptedTerms(false);
     resetMessages();
   };
 
@@ -86,6 +92,11 @@ const Login = ({ initialRegister = false }: { initialRegister?: boolean }) => {
       return;
     }
 
+    if (isRegister && !acceptedTerms) {
+      setError(t('login.termsRequired'));
+      return;
+    }
+
     setIsSubmitting(true);
     try {
       if (isRegister) {
@@ -98,6 +109,7 @@ const Login = ({ initialRegister = false }: { initialRegister?: boolean }) => {
           officialDealer,
           dealershipName: officialDealer ? dealershipName : null,
           dealershipCity: officialDealer ? dealershipCity : null,
+          acceptedTermsVersion: TERMS_VERSION,
         });
         setRegisteredEmail(email);
       } else {
@@ -362,6 +374,50 @@ const Login = ({ initialRegister = false }: { initialRegister?: boolean }) => {
                         <Input id="country" value={t('login.countryBulgaria')} readOnly className={`${inputWithIcon} opacity-70 cursor-not-allowed`} tabIndex={-1} />
                       </div>
                       <p className="text-xs text-muted-foreground">{t('login.countryFixedNote')}</p>
+                    </div>
+
+                    {/* Terms acceptance — the last thing before the account (and the contract) is created */}
+                    <div className="flex items-start gap-3 pt-1">
+                      <Checkbox
+                        id="acceptedTerms"
+                        checked={acceptedTerms}
+                        onCheckedChange={(checked) => {
+                          setAcceptedTerms(checked === true);
+                          if (checked === true) setError(null);
+                        }}
+                        disabled={isSubmitting}
+                        className="mt-0.5"
+                        aria-describedby="acceptedTermsLabel"
+                      />
+                      <Label
+                        id="acceptedTermsLabel"
+                        htmlFor="acceptedTerms"
+                        className="text-sm font-normal text-muted-foreground cursor-pointer leading-relaxed"
+                      >
+                        <Trans
+                          i18nKey="login.acceptTerms"
+                          components={{
+                            terms: (
+                              <Link
+                                to={TERMS_PATH}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="underline underline-offset-2 hover:opacity-80"
+                                style={{ color: '#1a56db' }}
+                              />
+                            ),
+                            privacy: (
+                              <Link
+                                to={PRIVACY_PATH}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="underline underline-offset-2 hover:opacity-80"
+                                style={{ color: '#1a56db' }}
+                              />
+                            ),
+                          }}
+                        />
+                      </Label>
                     </div>
                   </div>
                 )}

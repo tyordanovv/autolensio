@@ -21,6 +21,12 @@ export interface RegisterUserRequest {
   officialDealer: boolean;
   dealershipName?: string | null;
   dealershipCity?: string | null;
+  /**
+   * Version of the Terms the user ticked at registration (see TERMS_VERSION in src/lib/legal.ts).
+   * The backend stores it with a timestamp so acceptance can be evidenced later, and should
+   * reject a registration whose version is missing or not the current one.
+   */
+  acceptedTermsVersion: string;
 }
 
 export interface ErrorResponse {

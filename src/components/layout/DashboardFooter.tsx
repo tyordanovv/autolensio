@@ -1,6 +1,8 @@
+import { Link } from 'react-router-dom';
 import { useUserProfile } from '@/hooks/useDashboard';
 import { useTranslation } from 'react-i18next';
 import { Badge } from '@/components/ui/badge';
+import { TERMS_PATH, PRIVACY_PATH } from '@/lib/legal';
 
 const PLAN_BADGE_VARIANT: Record<string, 'default' | 'secondary' | 'outline'> = {
   PRO: 'default',
@@ -78,9 +80,9 @@ export const DashboardFooter = () => {
       <div className="flex items-center gap-2 sm:gap-3 shrink-0 text-[11px]">
         <span className="hidden sm:inline">© 2026 Autolensio</span>
         <span className="hidden sm:inline text-border">·</span>
-        <a href="#" className="hover:text-foreground transition-colors">{t('footer.terms')}</a>
+        <Link to={TERMS_PATH} className="hover:text-foreground transition-colors">{t('footer.terms')}</Link>
         <span className="text-border">·</span>
-        <a href="#" className="hover:text-foreground transition-colors">{t('footer.privacy')}</a>
+        <Link to={PRIVACY_PATH} className="hover:text-foreground transition-colors">{t('footer.privacy')}</Link>
         <span className="text-border">·</span>
         <a href="mailto:support@autolensio.com" className="hover:text-foreground transition-colors">{t('footer.contact')}</a>
       </div>
