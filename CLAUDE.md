@@ -34,7 +34,7 @@ HTTP → adapter/in/web/controller → application/service → domain → adapte
 ```
 
 - **`domain/`** — Pure Java. Domain models with inner `record` value objects (e.g. `User.UserId`, `User.Email`), port interfaces in `port/in/` (use case contracts) and `port/out/` (repository contracts), and domain exceptions.
-- **`application/`** — Use case implementations, DTOs (commands, views, queries), mappers. `ModelAnalyticsQueryService` fetches raw sold + active offers once, then `SoldCarAnalyticsCalculator` derives all per-slice stats in Java. Every stats block is built through `ConfigStatsFactory`, which applies the confidence policy and the RED⇒null gating (see CHANGES.md).
+- **`application/`** — Use case implementations, DTOs (commands, views, queries), mappers. `ModelAnalyticsQueryService` fetches raw sold + active offers once, then `SoldCarAnalyticsCalculator` derives all per-slice stats in Java. Every stats block is built through `ConfigStatsFactory`, which applies the confidence policy and the RED⇒null gating (see CHANGES.md). `service/` is grouped by domain — `auth/`, `analytics/`, `car/`, `consumer/`, `system/`, and `admin/` (the admin-only write paths: admin email, car-model onboarding, scrape endpoints). New services go in one of these, not at the root.
 - **`adapter/in/web/`** — REST controllers, request/response DTOs, security classes (`CustomUserDetails`, `CustomUserDetailsService`).
 - **`adapter/out/persistence/`** — JPA entities, Spring Data repositories, port implementations, and JPA projections for native SQL result mapping.
 - **`infrastructure/`** — JWT (`JwtTokenProvider`, `JwtAuthenticationFilter`), `SecurityConfig`, `CacheConfig`, `GlobalExceptionHandler`.

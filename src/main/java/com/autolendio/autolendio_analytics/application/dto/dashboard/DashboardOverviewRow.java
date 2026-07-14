@@ -1,5 +1,6 @@
 package com.autolendio.autolendio_analytics.application.dto.dashboard;
 
+import com.autolendio.autolendio_analytics.application.service.analytics.ConfigStatsFactory;
 import java.math.BigDecimal;
 
 /**

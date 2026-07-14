@@ -8,7 +8,7 @@ import com.autolendio.autolendio_analytics.application.dto.model.ModelAnalyticsQ
 import com.autolendio.autolendio_analytics.application.dto.model.configuration.SaveConfigurationCommand;
 import com.autolendio.autolendio_analytics.application.mapper.AnalyticsConfigurationMapper;
 import com.autolendio.autolendio_analytics.domain.port.in.AnalyticsConfigurationUseCase;
-import com.autolendio.autolendio_analytics.application.service.ModelAnalyticsQueryService;
+import com.autolendio.autolendio_analytics.application.service.analytics.ModelAnalyticsQueryService;
 import com.autolendio.autolendio_analytics.domain.model.AnalyticsConfiguration;
 import com.autolendio.autolendio_analytics.domain.model.UserSubscriptionPlan;
 import jakarta.validation.Valid;

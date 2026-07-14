@@ -5,9 +5,9 @@ import com.autolendio.autolendio_analytics.adapter.in.web.security.CustomUserDet
 import com.autolendio.autolendio_analytics.application.dto.dashboard.CarGenerationDto;
 import com.autolendio.autolendio_analytics.application.dto.model.ModelAnalyticsQuery;
 import com.autolendio.autolendio_analytics.application.dto.usage.UsageStatus;
-import com.autolendio.autolendio_analytics.application.service.CarGenerationService;
-import com.autolendio.autolendio_analytics.application.service.ModelAnalyticsQueryService;
-import com.autolendio.autolendio_analytics.application.service.UsageTrackingService;
+import com.autolendio.autolendio_analytics.application.service.car.CarGenerationService;
+import com.autolendio.autolendio_analytics.application.service.analytics.ModelAnalyticsQueryService;
+import com.autolendio.autolendio_analytics.application.service.analytics.UsageTrackingService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.ResponseEntity;

@@ -1,7 +1,7 @@
 package com.autolendio.autolendio_analytics.adapter.in.web.controller;
 
 import com.autolendio.autolendio_analytics.application.dto.dashboard.DashboardRowView;
-import com.autolendio.autolendio_analytics.application.service.DashboardQueryService;
+import com.autolendio.autolendio_analytics.application.service.analytics.DashboardQueryService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.*;
 

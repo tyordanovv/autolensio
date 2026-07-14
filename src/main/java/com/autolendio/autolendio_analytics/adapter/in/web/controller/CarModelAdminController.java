@@ -4,6 +4,7 @@ import com.autolendio.autolendio_analytics.adapter.in.web.dto.request.OnboardCar
 import com.autolendio.autolendio_analytics.adapter.in.web.dto.response.CarModelResponse;
 import com.autolendio.autolendio_analytics.application.dto.carmodel.CarModelView;
 import com.autolendio.autolendio_analytics.application.dto.carmodel.OnboardCarModelCommand;
+import com.autolendio.autolendio_analytics.application.service.admin.CarModelOnboardingService;
 import com.autolendio.autolendio_analytics.domain.port.in.OnboardCarModelUseCase;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
