@@ -37,6 +37,9 @@ export const en = {
     noResults: 'No results found for',
     showMore: 'Show more',
     remaining: 'remaining',
+    rowHint: 'Click a row to open its detailed analytics',
+    dialogSubtitle: 'Summary for the last 90 days',
+    openAnalytics: 'Open analytics',
   },
   activity: {
     title: '90-Day Activity',

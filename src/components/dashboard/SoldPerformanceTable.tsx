@@ -1,10 +1,12 @@
 import { useState, useMemo } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { DashboardOverviewItem } from '@/types/dashboard';
 import { Input } from '@/components/ui/input';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Skeleton } from '@/components/ui/skeleton';
-import { Search, ArrowUpDown } from 'lucide-react';
+import { Search, ArrowUpDown, ChevronRight, ArrowRight } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { useTranslation } from 'react-i18next';
 import ConfidenceDot from './ConfidenceDot';
 
@@ -18,12 +20,17 @@ type SortDirection = 'asc' | 'desc';
 
 const ITEMS_PER_PAGE = 10;
 
+const formatPrice = (price: number) =>
+  new Intl.NumberFormat('en-US', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 }).format(price);
+
 const SoldPerformanceTable = ({ data, isLoading }: SoldPerformanceTableProps) => {
   const { t } = useTranslation();
+  const navigate = useNavigate();
   const [search, setSearch] = useState('');
   const [sortField, setSortField] = useState<SortField>('soldCount');
   const [sortDirection, setSortDirection] = useState<SortDirection>('desc');
   const [visibleCount, setVisibleCount] = useState(ITEMS_PER_PAGE);
+  const [selected, setSelected] = useState<DashboardOverviewItem | null>(null);
 
   const filteredAndSortedData = useMemo(() => {
     const result = data.filter(
@@ -66,6 +73,12 @@ const SoldPerformanceTable = ({ data, isLoading }: SoldPerformanceTableProps) =>
     }
   };
 
+  const openAnalytics = (item: DashboardOverviewItem) => {
+    navigate(
+      `/analytics/${encodeURIComponent(item.make)}/${encodeURIComponent(item.model)}/${encodeURIComponent(item.computedGeneration)}`
+    );
+  };
+
   if (isLoading) {
     return (
       <div className="card-glass p-4 sm:p-6 space-y-4">
@@ -88,6 +101,7 @@ const SoldPerformanceTable = ({ data, isLoading }: SoldPerformanceTableProps) =>
         <div>
           <h2 className="text-lg sm:text-xl font-semibold text-foreground">{t('soldPerformance.title')}</h2>
           <p className="text-xs sm:text-sm text-muted-foreground">{t('soldPerformance.subtitle')}</p>
+          <p className="text-xs text-muted-foreground/80 mt-0.5">{t('soldPerformance.rowHint')}</p>
         </div>
         <div className="relative w-full sm:w-64">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
@@ -125,13 +139,27 @@ const SoldPerformanceTable = ({ data, isLoading }: SoldPerformanceTableProps) =>
                   {t('soldPerformance.avgDaysToSell')} <ArrowUpDown className="ml-1 sm:ml-2 h-3 w-3 sm:h-4 sm:w-4" />
                 </Button>
               </TableHead>
+              <TableHead className="w-8" />
             </TableRow>
           </TableHeader>
           <TableBody>
             {visibleData.map((item) => {
               const { stats } = item;
               return (
-                <TableRow key={`${item.make}-${item.model}-${item.computedGeneration}`}>
+                <TableRow
+                  key={`${item.make}-${item.model}-${item.computedGeneration}`}
+                  role="button"
+                  tabIndex={0}
+                  aria-label={`${item.make} ${item.model} ${item.computedGeneration}`}
+                  onClick={() => setSelected(item)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      setSelected(item);
+                    }
+                  }}
+                  className="cursor-pointer hover:bg-secondary/50 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                >
                   <TableCell className="font-medium text-foreground text-xs sm:text-sm">{item.make}</TableCell>
                   <TableCell className="text-foreground text-xs sm:text-sm">{item.model}</TableCell>
                   <TableCell className="hidden sm:table-cell">
@@ -156,6 +184,9 @@ const SoldPerformanceTable = ({ data, isLoading }: SoldPerformanceTableProps) =>
                       )}
                     </div>
                   </TableCell>
+                  <TableCell className="w-8 pl-0">
+                    <ChevronRight className="w-4 h-4 text-muted-foreground" />
+                  </TableCell>
                 </TableRow>
               );
             })}
@@ -176,6 +207,54 @@ const SoldPerformanceTable = ({ data, isLoading }: SoldPerformanceTableProps) =>
           {t('soldPerformance.noResults')} "{search}"
         </div>
       )}
+
+      <Dialog open={selected != null} onOpenChange={(open) => !open && setSelected(null)}>
+        <DialogContent className="sm:max-w-md">
+          {selected && (
+            <>
+              <DialogHeader>
+                <DialogTitle className="flex flex-wrap items-center gap-2">
+                  {selected.make} {selected.model}
+                  <span className="px-2 py-0.5 rounded-md bg-primary/10 text-primary text-sm font-medium">
+                    {selected.computedGeneration}
+                  </span>
+                </DialogTitle>
+                <DialogDescription>{t('soldPerformance.dialogSubtitle')}</DialogDescription>
+              </DialogHeader>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div className="rounded-lg border border-border p-3">
+                  <p className="text-xs text-muted-foreground">{t('soldPerformance.soldUnits')}</p>
+                  <p className="text-lg font-semibold text-foreground mt-1">{selected.stats.soldCount}</p>
+                </div>
+                <div className="rounded-lg border border-border p-3">
+                  <p className="text-xs text-muted-foreground">{t('activity.active')}</p>
+                  <p className="text-lg font-semibold text-foreground mt-1">{selected.stats.activeCount}</p>
+                </div>
+                <div className="rounded-lg border border-border p-3">
+                  <p className="text-xs text-muted-foreground">{t('soldPerformance.avgDaysToSell')}</p>
+                  <p className="text-lg font-semibold text-foreground mt-1">
+                    {selected.stats.dtsMedian != null
+                      ? `~${selected.stats.dtsMedian} ${t('dashboard.days')}`
+                      : '—'}
+                  </p>
+                </div>
+                <div className="rounded-lg border border-border p-3">
+                  <p className="text-xs text-muted-foreground">{t('priceDistribution.priceMarket')}</p>
+                  <p className="text-lg font-semibold text-foreground mt-1">
+                    {selected.stats.priceMedian != null ? formatPrice(selected.stats.priceMedian) : '—'}
+                  </p>
+                </div>
+              </div>
+
+              <Button className="w-full" onClick={() => openAnalytics(selected)}>
+                {t('soldPerformance.openAnalytics')}
+                <ArrowRight className="ml-2 h-4 w-4" />
+              </Button>
+            </>
+          )}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 };

@@ -37,6 +37,9 @@ export const bg = {
     noResults: 'Няма намерени резултати за',
     showMore: 'Покажи още',
     remaining: 'останали',
+    rowHint: 'Кликнете върху ред, за да видите подробния анализ',
+    dialogSubtitle: 'Обобщение за последните 90 дни',
+    openAnalytics: 'Отвори анализа',
   },
   activity: {
     title: 'Активност (90 дни)',
