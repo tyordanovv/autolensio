@@ -56,8 +56,10 @@ logging:
 
 app:
   frontend-url: ${APP_FRONTEND_URL:http://localhost:3000}
-  # Public base URL of this API — used to build email tracking-pixel links
-  api-base-url: ${APP_API_BASE_URL:http://localhost:8081}
+  # Public base URL of this API — used to build email tracking-pixel links.
+  # Must be reachable from the recipient's mail client (Gmail fetches the pixel from
+  # Google's own servers), so this cannot default to localhost or opens never register.
+  api-base-url: ${APP_API_BASE_URL:https://api.autolensio.com}
 
   jwt:
     secret: ${JWT_SECRET}
