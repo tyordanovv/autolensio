@@ -1,4 +1,4 @@
-package com.autolendio.autolendio_analytics.application.service;
+package com.autolendio.autolendio_analytics.application.service.admin;
 
 import com.autolendio.autolendio_analytics.application.dto.adminemail.AdminEmailHistoryView;
 import com.autolendio.autolendio_analytics.application.dto.adminemail.SendAdminEmailCommand;
