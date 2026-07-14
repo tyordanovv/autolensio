@@ -81,6 +81,17 @@ app:
     # Marketing site linked from the consumer report emails
     site-url: ${CONSUMER_SITE_URL:https://autolensio.com}
 
+  scraper:
+    # The scraper service — polled for /metrics and /run state, and driven by POST /run.
+    base-url: ${SCRAPER_BASE_URL:http://localhost:8080}
+    # Bearer token for the scraper's manual-run trigger. Empty -> no Authorization header sent
+    # (the scraper only enforces a token when one is configured on its side).
+    token: ${SCRAPER_TOKEN:}
+    # Conservative per-endpoint runtime, used to predict a manual run's finish time. A full run is
+    # ~139 endpoints in 90-120 min, so 0.9 min/endpoint lands at the pessimistic end (~2h5m) — we
+    # would rather over-warn about skipping the nightly run than under-warn.
+    minutes-per-endpoint: ${SCRAPER_MINUTES_PER_ENDPOINT:0.9}
+
   rate-limit:
     ip:
       # Max requests per minute for unauthenticated callers (login, register) — per source IP

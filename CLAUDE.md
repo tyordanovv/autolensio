@@ -56,6 +56,19 @@ HTTP → adapter/in/web/controller → application/service → domain → adapte
 - `car_offers.delisted_at` is the sell/delist date (set once by the scraper on the true→false flip, cleared on revive). All sold-side analytics window on it (90 days) with a ≥2-day lifetime guard; `updated_at` must never be used for day math — it is a generic audit column.
 - `scrape_endpoints` (V21) replaces the scraper's old `endpoints.txt` file — one row per (url, make, model) the scraper polls. Managed via `ScrapeEndpointController` (`/api/admin/scrape-endpoints`, admin only); the scraper reads it directly (`PostgresDB.fetch_scrape_endpoints()` in the scraper repo). Kept as a separate table from `car_generations` rather than merged into it — the two have different cardinality (one scrape URL per model vs. one row per generation), so merging would mean duplicating the URL across every generation row of a multi-generation model.
 
+### Scraper integration
+
+`ScraperHttpAdapter` is the only thing that talks to the scraper service (`app.scraper.base-url`, default `http://localhost:8080`). It implements two ports: `ScraperMetricsPort` (`GET /metrics` — nightly-scheduler health) and `ScraperRunPort` (`POST /run` to trigger a scrape, `GET /run` to poll it). Timeouts are deliberately short (3s connect / 5s read): every call is either a cheap read or the scraper's synchronous "resolve the selection and take the lock" step, so nothing here ever waits on the ~2h scrape itself.
+
+**Runs are globally exclusive, and the lock is shared with the nightly scheduled run (21:25, ~1.5-2h).** Two consequences the API is built around:
+
+- A `POST /run` while anything is running gets a 409 → `ScraperBusyException` → our 409 `SCRAPER_BUSY`, with `details.currentRun` showing what holds the lock. This means **retry later**; nothing auto-retries, since hammering a two-hour run is pointless load.
+- Conversely, a manual run still going at 21:25 **skips that night's scheduled run**. So `ScraperRunService` estimates the finish time (`app.scraper.minutes-per-endpoint` × endpoint count) against the scraper's own `next_run_scheduled` and returns a `MAY_SKIP_NIGHTLY` warning on the 202 when the run would overrun it. It warns rather than blocks — the admin may have meant it. The due time is read from the scraper rather than hardcoded to 21:25, so rescheduling on that side does not silently make this wrong.
+
+`ScraperRunStatus.UNAVAILABLE` (scraper unreachable) is deliberately distinct from `IDLE` — conflating them would make a UI offer a "Start run" button that can only fail. Scraper-side 401/503 (bad token, manual runs not wired up) are *our* misconfiguration, not the caller's, so they surface as 502 `SCRAPER_UNAVAILABLE`, never as a 4xx blamed on the admin.
+
+`SystemStateDto` carries `manualRun` alongside `scraper`, so the existing 5s `/topic/system-state` websocket push (`SystemStatePublisher`) live-updates a run with no client polling — one extra scraper call per tick app-wide, not per client.
+
 ### Subscription enforcement
 
 `UsageTrackingService.canUserQuery()` enforces per-plan monthly quotas before each analytics query. FREE: 5 models / 50 queries; BASIC: 20 models / 500; PREMIUM: 100 models / unlimited; ENTERPRISE: unlimited.
@@ -68,7 +81,9 @@ In-memory `ConcurrentMapCacheManager` (no TTL) with 2 caches on the raw-offer qu
 
 All runtime knobs in `src/main/resources/application.yml`. Environment variable overrides: `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USERNAME`, `DB_PASSWORD`. JWT secret via `app.jwt.secret` (must be ≥32 chars in production). Admin emails via `security.admin-emails` list. `app.notifications.new-registration-recipients` (env `NEW_REGISTRATION_RECIPIENTS`, comma-separated) is the internal team list alerted on every registration by `RegistrationNotificationSender` — separate from `security.admin-emails`, which grants `ROLE_ADMIN`.
 
-Production overrides in `application-prod.yml` — the placeholder `<HOST>/<PORT>/<DB_NAME>` values must be replaced before deploying.
+Scraper knobs under `app.scraper`: `base-url` (env `SCRAPER_BASE_URL`), `token` (env `SCRAPER_TOKEN` — empty means no `Authorization` header is sent; the scraper only enforces one when configured on its side), and `minutes-per-endpoint` (env `SCRAPER_MINUTES_PER_ENDPOINT`, default `0.9`), the per-endpoint runtime estimate behind the `MAY_SKIP_NIGHTLY` warning. `0.9` is the pessimistic end of the observed 90-120 min for ~139 endpoints — better to over-warn about skipping a nightly than under-warn.
+
+Production overrides in `application-prod.yml` — the placeholder `<HOST>/<PORT>/<DB_NAME>` values must be replaced before deploying. **`app.scraper.base-url` defaults to `localhost:8080`; it must point at the real scraper wherever this API is deployed, or manual runs will 502.**
 
 ## REST API (port 8081)
 
@@ -82,6 +97,8 @@ Production overrides in `application-prod.yml` — the placeholder `<HOST>/<PORT
 | `AdminEmailController` | `/api/admin/emails` | Admin only |
 | `ScrapeEndpointController` | `/api/admin/scrape-endpoints` | Admin only |
 | `CarModelAdminController` | `/api/admin/car-models` | Admin only |
+| `ScraperRunController` | `/api/admin/scraper` | Admin only |
+| `SystemStateController` | `/api/system` | Required |
 | `EmailTrackingController` | `/api/public/email-tracking` | Public (tracking pixel) |
 | `ConsumerReportController` | `/api/public/consumer-reports` | Public (landing-page lead form) |
 

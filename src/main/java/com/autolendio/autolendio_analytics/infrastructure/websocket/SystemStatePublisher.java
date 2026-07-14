@@ -28,7 +28,7 @@ public class SystemStatePublisher {
 
         messagingTemplate.convertAndSend("/topic/system-state", state);
 
-        log.debug("Published system state to /topic/system-state - scraper healthy={}, lastRunSuccess={}",
-                state.scraper().healthy(), state.scraper().lastRun().success());
+        log.debug("Published system state to /topic/system-state - scraper healthy={}, lastRunSuccess={}, manualRun={}",
+                state.scraper().healthy(), state.scraper().lastRun().success(), state.manualRun().status());
     }
 }

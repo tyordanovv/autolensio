@@ -1,6 +1,9 @@
 package com.autolendio.autolendio_analytics.infrastructure.exception;
 
 import com.autolendio.autolendio_analytics.adapter.in.web.dto.response.ErrorResponse;
+import com.autolendio.autolendio_analytics.domain.exception.ScraperBusyException;
+import com.autolendio.autolendio_analytics.domain.exception.ScraperSelectionNotFoundException;
+import com.autolendio.autolendio_analytics.domain.exception.ScraperUnavailableException;
 import jakarta.validation.ConstraintViolationException;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
@@ -105,6 +108,39 @@ public class GlobalExceptionHandler {
         log.warn("Access denied: message={}", ex.getMessage());
         return ResponseEntity.status(HttpStatus.FORBIDDEN)
                 .body(ErrorResponse.of("FORBIDDEN", "You do not have permission to access this resource"));
+    }
+
+    // The scraper runs one scrape at a time, and the lock is shared with the nightly run — so this
+    // fires both when another admin beat you to it and when the nightly (21:25, ~2h) is working.
+    // It means "retry later"; details.currentRun shows what you collided with. Do not auto-retry.
+    @ExceptionHandler(ScraperBusyException.class)
+    public ResponseEntity<ErrorResponse> handleScraperBusy(ScraperBusyException ex) {
+        log.info("Scrape run rejected — a run is already in progress");
+
+        return ResponseEntity.status(HttpStatus.CONFLICT)
+                .body(ErrorResponse.withDetails(
+                        "SCRAPER_BUSY",
+                        ex.getMessage(),
+                        Map.of("currentRun", ex.currentRun())
+                ));
+    }
+
+    @ExceptionHandler(ScraperSelectionNotFoundException.class)
+    public ResponseEntity<ErrorResponse> handleScraperSelectionNotFound(ScraperSelectionNotFoundException ex) {
+        log.info("Scrape run rejected — no matching endpoint: {}", ex.getMessage());
+
+        return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                .body(ErrorResponse.of("NO_MATCHING_ENDPOINTS", ex.getMessage()));
+    }
+
+    // Unreachable scraper, rejected token, or manual runs not wired up on its side. None of those are
+    // the caller's fault, so this is a 502 rather than something that looks like a bad request.
+    @ExceptionHandler(ScraperUnavailableException.class)
+    public ResponseEntity<ErrorResponse> handleScraperUnavailable(ScraperUnavailableException ex) {
+        log.error("Scraper unavailable: {}", ex.getMessage());
+
+        return ResponseEntity.status(HttpStatus.BAD_GATEWAY)
+                .body(ErrorResponse.of("SCRAPER_UNAVAILABLE", ex.getMessage()));
     }
 
     @ExceptionHandler(NoResourceFoundException.class)

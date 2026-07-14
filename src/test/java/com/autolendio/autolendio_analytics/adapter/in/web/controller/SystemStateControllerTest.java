@@ -1,6 +1,8 @@
 package com.autolendio.autolendio_analytics.adapter.in.web.controller;
 
 import com.autolendio.autolendio_analytics.adapter.in.web.controller.system.SystemStateController;
+import com.autolendio.autolendio_analytics.application.dto.system.ScraperRunState;
+import com.autolendio.autolendio_analytics.application.dto.system.ScraperRunStatus;
 import com.autolendio.autolendio_analytics.application.dto.system.ScraperState;
 import com.autolendio.autolendio_analytics.application.dto.system.SystemStateDto;
 import com.autolendio.autolendio_analytics.application.service.system.SystemStateService;
@@ -44,7 +46,12 @@ class SystemStateControllerTest {
                 List.of(),
                 Map.of()
         );
-        when(systemStateService.getCurrentState()).thenReturn(new SystemStateDto(scraper, Instant.parse("2024-01-01T12:00:00Z")));
+        ScraperRunState manualRun = new ScraperRunState(
+                ScraperRunStatus.RUNNING, "20260714T120000", List.of("BMW X3"),
+                "2026-07-14T12:00:00", null, 41.2, null,
+                new ScraperRunState.Totals(1, 0, 26, 0, 1), List.of());
+        when(systemStateService.getCurrentState())
+                .thenReturn(new SystemStateDto(scraper, manualRun, Instant.parse("2024-01-01T12:00:00Z")));
 
         mockMvc.perform(get("/api/system/state").accept(MediaType.APPLICATION_JSON))
                 .andExpect(status().isOk())
@@ -53,6 +60,9 @@ class SystemStateControllerTest {
                 .andExpect(jsonPath("$.scraper.lastRun.end").value("2024-01-01T10:00:00Z"))
                 .andExpect(jsonPath("$.scraper.lifetimeStats.totalRuns").value(42))
                 .andExpect(jsonPath("$.scraper.lifetimeStats.failedRuns").value(1))
+                .andExpect(jsonPath("$.manualRun.status").value("running"))
+                .andExpect(jsonPath("$.manualRun.runId").value("20260714T120000"))
+                .andExpect(jsonPath("$.manualRun.totals.listings").value(26))
                 .andExpect(jsonPath("$.serverTime").value("2024-01-01T12:00:00Z"));
     }
 
@@ -66,13 +76,15 @@ class SystemStateControllerTest {
                 List.of(),
                 Map.of()
         );
-        when(systemStateService.getCurrentState()).thenReturn(new SystemStateDto(scraper, Instant.parse("2024-01-01T12:00:00Z")));
+        when(systemStateService.getCurrentState()).thenReturn(
+                new SystemStateDto(scraper, ScraperRunState.unavailable(), Instant.parse("2024-01-01T12:00:00Z")));
 
         mockMvc.perform(get("/api/system/state").accept(MediaType.APPLICATION_JSON))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.scraper.healthy").value(false))
                 .andExpect(jsonPath("$.scraper.lastRun.success").value(false))
                 .andExpect(jsonPath("$.scraper.lifetimeStats.totalRuns").value(0))
-                .andExpect(jsonPath("$.scraper.endpoints").isEmpty());
+                .andExpect(jsonPath("$.scraper.endpoints").isEmpty())
+                .andExpect(jsonPath("$.manualRun.status").value("unavailable"));
     }
 }
