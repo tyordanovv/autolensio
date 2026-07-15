@@ -17,7 +17,7 @@ class ConsumerReportEmailTemplatesTest {
 
     private static final ConsumerValuationCommand CAR = new ConsumerValuationCommand(
             "client@example.com", null,
-            "BMW", "3 Series", "F30", "diesel", true, 2016, 180_000);
+            "BMW", "3 Series", "F30", "diesel", true, 2016, 180_000, null);
 
     private static ConfigStatsView stats(long sold, long active, String p25, String median, String p75,
                                          Integer dtsMedian, Confidence confidence) {
@@ -95,10 +95,48 @@ class ConsumerReportEmailTemplatesTest {
     }
 
     @Test
+    void showsEnteredPowerInCarSummary() {
+        ConsumerValuationCommand withPs = new ConsumerValuationCommand(
+                "client@example.com", null,
+                "BMW", "3 Series", "F30", "diesel", true, 2016, 180_000, 190);
+
+        String body = templates.sellValuationReport(withPs,
+                stats(20, 10, "11000", "12500", "14000", 25, Confidence.GREEN),
+                stats(80, 40, "9000", "12000", "15000", 30, Confidence.GREEN)).htmlBody();
+
+        assertTrue(body.contains("190 к.с."));
+    }
+
+    @Test
+    void rendersPsRelaxedNoteWhenPsBandWasDropped() {
+        ConsumerValuationCommand withPs = new ConsumerValuationCommand(
+                "client@example.com", null,
+                "BMW", "3 Series", "F30", "diesel", true, 2016, 180_000, 190);
+
+        String body = templates.sellValuationReport(withPs,
+                stats(20, 10, "11000", "12500", "14000", 25, Confidence.GREEN),
+                stats(80, 40, "9000", "12000", "15000", 30, Confidence.GREEN),
+                true).htmlBody();
+
+        assertTrue(body.contains("всички мощностни варианти"));
+        assertTrue(body.contains("190 к.с."));
+    }
+
+    @Test
+    void omitsPsRelaxedNoteWhenPsBandWasHonoured() {
+        String body = templates.sellValuationReport(CAR,
+                stats(20, 10, "11000", "12500", "14000", 25, Confidence.GREEN),
+                stats(80, 40, "9000", "12000", "15000", 30, Confidence.GREEN),
+                false).htmlBody();
+
+        assertFalse(body.contains("всички мощностни варианти"));
+    }
+
+    @Test
     void escapesUserProvidedStringsInHtml() {
         ConsumerValuationCommand hostile = new ConsumerValuationCommand(
                 "client@example.com", null,
-                "<script>alert(1)</script>", "3\"Series", "F30", "diesel", null, 2016, null);
+                "<script>alert(1)</script>", "3\"Series", "F30", "diesel", null, 2016, null, null);
 
         String body = templates.sellValuationReport(hostile, emptyStats(), emptyStats()).htmlBody();
         assertFalse(body.contains("<script>"));

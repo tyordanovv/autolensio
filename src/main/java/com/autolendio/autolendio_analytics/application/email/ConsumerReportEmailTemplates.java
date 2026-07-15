@@ -86,21 +86,40 @@ public class ConsumerReportEmailTemplates {
     public EmailMessage sellValuationReport(ConsumerValuationCommand car,
                                             ConfigStatsView specStats,
                                             ConfigStatsView modelStats) {
+        return sellValuationReport(car, specStats, modelStats, false);
+    }
+
+    /**
+     * @param psRelaxed the spec slice dropped the entered PS band because too few cars matched it,
+     *                  so {@code specStats} covers all power variants — the report must say so.
+     */
+    public EmailMessage sellValuationReport(ConsumerValuationCommand car,
+                                            ConfigStatsView specStats,
+                                            ConfigStatsView modelStats,
+                                            boolean psRelaxed) {
         String subject = "Пазарна оценка на твоя %s %s".formatted(car.make(), car.model());
-        return new EmailMessage(car.email(), subject, buildHtml(car, specStats, modelStats, SELL_COPY));
+        return new EmailMessage(car.email(), subject, buildHtml(car, specStats, modelStats, SELL_COPY, psRelaxed));
     }
 
     public EmailMessage buyValuationReport(ConsumerValuationCommand car,
                                            ConfigStatsView specStats,
                                            ConfigStatsView modelStats) {
+        return buyValuationReport(car, specStats, modelStats, false);
+    }
+
+    public EmailMessage buyValuationReport(ConsumerValuationCommand car,
+                                           ConfigStatsView specStats,
+                                           ConfigStatsView modelStats,
+                                           boolean psRelaxed) {
         String subject = "Реалната цена на %s %s".formatted(car.make(), car.model());
-        return new EmailMessage(car.email(), subject, buildHtml(car, specStats, modelStats, BUY_COPY));
+        return new EmailMessage(car.email(), subject, buildHtml(car, specStats, modelStats, BUY_COPY, psRelaxed));
     }
 
     private String buildHtml(ConsumerValuationCommand car,
                              ConfigStatsView spec,
                              ConfigStatsView model,
-                             ReportCopy copy) {
+                             ReportCopy copy,
+                             boolean psRelaxed) {
         // Prefer the spec slice; if it has no sold-price signal, fall back to the whole generation.
         boolean usedFallback = spec.priceMedian() == null && model.priceMedian() != null;
         ConfigStatsView priceSource = usedFallback ? model : spec;
@@ -134,6 +153,7 @@ public class ConsumerReportEmailTemplates {
                 """.formatted(copy.title())
                 + carSummary(car)
                 + priceSection(priceSource, copy)
+                + psRelaxedNote(psRelaxed, car)
                 + fallbackNote(usedFallback, car)
                 + daysToSellSection(dtsMedian, dtsP25, dtsP75, copy)
                 + marketContextSection(car, model, copy)
@@ -175,6 +195,9 @@ public class ConsumerReportEmailTemplates {
         }
         if (car.fuel() != null && !car.fuel().isBlank()) {
             details.append(" &middot; ").append(esc(fuelLabel(car.fuel())));
+        }
+        if (car.ps() != null) {
+            details.append(" &middot; ").append(car.ps()).append(" к.с.");
         }
         if (Boolean.TRUE.equals(car.allWheelDrive())) {
             details.append(" &middot; 4x4");
@@ -223,6 +246,22 @@ public class ConsumerReportEmailTemplates {
                 copy.midLabel(), formatPrice(stats.priceMedian()),
                 copy.highLabel(), formatPrice(stats.priceP75()),
                 copy.priceExplainer());
+    }
+
+    private static String psRelaxedNote(boolean psRelaxed, ConsumerValuationCommand car) {
+        if (!psRelaxed || car.ps() == null) {
+            return "";
+        }
+        return """
+                <table width="100%%" cellpadding="0" cellspacing="0" style="background-color:#eff6ff;border-left:4px solid #1a56db;border-radius:4px;margin-top:-16px;margin-bottom:24px;">
+                  <tr>
+                    <td style="padding:16px 20px;color:#1e40af;font-size:13px;line-height:1.6;">
+                      За точно тази мощност (~%d к.с.) няма достатъчно скорошни продажби, затова оценката
+                      включва всички мощностни варианти на %s %s.
+                    </td>
+                  </tr>
+                </table>
+                """.formatted(car.ps(), esc(car.make()), esc(car.model()));
     }
 
     private static String fallbackNote(boolean usedFallback, ConsumerValuationCommand car) {

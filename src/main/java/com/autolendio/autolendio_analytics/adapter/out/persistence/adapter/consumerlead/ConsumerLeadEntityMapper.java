@@ -19,6 +19,7 @@ final class ConsumerLeadEntityMapper {
         entity.setAllWheelDrive(lead.getAllWheelDrive());
         entity.setYear(lead.getYear());
         entity.setKm(lead.getKm());
+        entity.setPs(lead.getPs());
         entity.setRequestCount(lead.getRequestCount());
         entity.setCreatedAt(lead.getCreatedAt());
         entity.setLastRequestedAt(lead.getLastRequestedAt());
@@ -37,6 +38,7 @@ final class ConsumerLeadEntityMapper {
                 .allWheelDrive(entity.getAllWheelDrive())
                 .year(entity.getYear())
                 .km(entity.getKm())
+                .ps(entity.getPs())
                 .requestCount(entity.getRequestCount())
                 .createdAt(entity.getCreatedAt())
                 .lastRequestedAt(entity.getLastRequestedAt())

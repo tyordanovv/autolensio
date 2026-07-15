@@ -58,6 +58,9 @@ public class ConsumerLeadEntity {
     @Column(name = "km")
     private Integer km;
 
+    @Column(name = "ps")
+    private Integer ps;
+
     @Column(name = "request_count", nullable = false)
     private int requestCount;
 

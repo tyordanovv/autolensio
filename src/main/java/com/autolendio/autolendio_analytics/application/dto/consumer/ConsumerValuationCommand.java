@@ -15,5 +15,6 @@ public record ConsumerValuationCommand(
         String fuel,
         Boolean allWheelDrive,
         int year,
-        Integer km
+        Integer km,
+        Integer ps
 ) {}

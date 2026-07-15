@@ -39,7 +39,10 @@ public record ConsumerValuationRequest(
         Integer year,
 
         @Min(0) @Max(2_000_000)
-        Integer km
+        Integer km,
+
+        @Min(0) @Max(9999)
+        Integer ps
 ) {
     public ConsumerValuationCommand toCommand() {
         return new ConsumerValuationCommand(
@@ -51,6 +54,7 @@ public record ConsumerValuationRequest(
                 fuel != null && !fuel.isBlank() ? fuel.trim() : null,
                 allWheelDrive,
                 year,
-                km);
+                km,
+                ps);
     }
 }

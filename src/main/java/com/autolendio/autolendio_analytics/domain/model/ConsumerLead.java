@@ -26,6 +26,7 @@ public class ConsumerLead {
     private final Boolean allWheelDrive;
     private final Integer year;
     private final Integer km;
+    private final Integer ps;
     private final int requestCount;
     private final Instant createdAt;
     private final Instant lastRequestedAt;
