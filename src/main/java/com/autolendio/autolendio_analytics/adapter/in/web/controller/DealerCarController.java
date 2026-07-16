@@ -1,6 +1,7 @@
 package com.autolendio.autolendio_analytics.adapter.in.web.controller;
 
 import com.autolendio.autolendio_analytics.adapter.in.web.dto.request.SaveDealerCarRequest;
+import com.autolendio.autolendio_analytics.adapter.in.web.dto.response.AdminDealerCarResponse;
 import com.autolendio.autolendio_analytics.adapter.in.web.dto.response.DealerCarResponse;
 import com.autolendio.autolendio_analytics.adapter.in.web.security.CustomUserDetails;
 import com.autolendio.autolendio_analytics.application.dto.dealer.SaveDealerCarCommand;
@@ -70,12 +71,12 @@ public class DealerCarController {
 
     @GetMapping("/all")
     @PreAuthorize("hasRole('ADMIN')")
-    public ResponseEntity<List<DealerCarResponse>> getAllCars() {
+    public ResponseEntity<List<AdminDealerCarResponse>> getAllCars() {
         log.info("Admin fetching all dealer cars");
 
-        List<DealerCarResponse> cars = dealerCarService.getAllCars()
+        List<AdminDealerCarResponse> cars = dealerCarService.getAllCarsWithDealer()
                 .stream()
-                .map(DealerCarResponse::from)
+                .map(AdminDealerCarResponse::from)
                 .toList();
 
         return ResponseEntity.ok(cars);

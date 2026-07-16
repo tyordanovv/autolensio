@@ -1,11 +1,14 @@
 package com.autolendio.autolendio_analytics.application.service.car;
 
+import com.autolendio.autolendio_analytics.application.dto.dealer.DealerCarWithDealerView;
 import com.autolendio.autolendio_analytics.application.dto.dealer.SaveDealerCarCommand;
 import com.autolendio.autolendio_analytics.domain.model.DealerCar;
 import com.autolendio.autolendio_analytics.domain.model.DealerCarStatus;
+import com.autolendio.autolendio_analytics.domain.model.User;
 import com.autolendio.autolendio_analytics.domain.port.in.DealerCarUseCase;
 import com.autolendio.autolendio_analytics.domain.port.out.DealerCarCommandPort;
 import com.autolendio.autolendio_analytics.domain.port.out.DealerCarQueryPort;
+import com.autolendio.autolendio_analytics.domain.port.out.UserQueryPort;
 import com.autolendio.autolendio_analytics.infrastructure.exception.NotFoundException;
 import com.autolendio.autolendio_analytics.infrastructure.exception.UnauthorizedAccessException;
 import lombok.RequiredArgsConstructor;
@@ -14,6 +17,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.Map;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
@@ -22,6 +28,7 @@ public class DealerCarService implements DealerCarUseCase {
 
     private final DealerCarQueryPort queryPort;
     private final DealerCarCommandPort commandPort;
+    private final UserQueryPort userQueryPort;
 
     @Transactional
     public DealerCar save(SaveDealerCarCommand command) {
@@ -36,9 +43,20 @@ public class DealerCarService implements DealerCarUseCase {
         return queryPort.findByUserId(userId);
     }
 
-    public List<DealerCar> getAllCars() {
-        log.debug("Fetching all dealer cars (admin)");
-        return queryPort.findAll();
+    public List<DealerCarWithDealerView> getAllCarsWithDealer() {
+        log.debug("Fetching all dealer cars with dealer identity (admin)");
+
+        List<DealerCar> cars = queryPort.findAll();
+        if (cars.isEmpty()) {
+            return List.of();
+        }
+
+        Map<String, User> dealersById = userQueryPort.findAll().stream()
+                .collect(Collectors.toMap(user -> user.getId().value(), Function.identity()));
+
+        return cars.stream()
+                .map(car -> DealerCarWithDealerView.of(car, dealersById.get(car.getUserId())))
+                .toList();
     }
 
     private DealerCar create(SaveDealerCarCommand command) {

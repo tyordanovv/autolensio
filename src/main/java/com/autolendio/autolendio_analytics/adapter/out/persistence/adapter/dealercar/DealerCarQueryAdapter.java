@@ -35,7 +35,7 @@ public class DealerCarQueryAdapter implements DealerCarQueryPort {
     @Override
     public List<DealerCar> findAll() {
         log.debug("Finding all dealer cars (admin)");
-        return repository.findAll()
+        return repository.findAllByOrderByCreatedAtDesc()
                 .stream()
                 .map(DealerCarEntityMapper::toDomain)
                 .toList();

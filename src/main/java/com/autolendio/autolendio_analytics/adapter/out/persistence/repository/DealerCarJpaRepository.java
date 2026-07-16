@@ -9,4 +9,6 @@ import java.util.List;
 @Repository
 public interface DealerCarJpaRepository extends JpaRepository<DealerCarEntity, Long> {
     List<DealerCarEntity> findByUserIdOrderByCreatedAtDesc(String userId);
+
+    List<DealerCarEntity> findAllByOrderByCreatedAtDesc();
 }

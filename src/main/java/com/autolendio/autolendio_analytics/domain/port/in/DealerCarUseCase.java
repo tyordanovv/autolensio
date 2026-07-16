@@ -1,5 +1,6 @@
 package com.autolendio.autolendio_analytics.domain.port.in;
 
+import com.autolendio.autolendio_analytics.application.dto.dealer.DealerCarWithDealerView;
 import com.autolendio.autolendio_analytics.application.dto.dealer.SaveDealerCarCommand;
 import com.autolendio.autolendio_analytics.domain.model.DealerCar;
 
@@ -8,5 +9,5 @@ import java.util.List;
 public interface DealerCarUseCase {
     DealerCar save(SaveDealerCarCommand command);
     List<DealerCar> getMyCars(String userId);
-    List<DealerCar> getAllCars();
+    List<DealerCarWithDealerView> getAllCarsWithDealer();
 }
