@@ -1,6 +1,8 @@
 package com.autolendio.autolendio_analytics.adapter.out.persistence.repository;
 
 import com.autolendio.autolendio_analytics.adapter.out.persistence.entity.UserAnalyticsUsageEntity;
+import com.autolendio.autolendio_analytics.adapter.out.persistence.projection.admin.DealerSearchProjection;
+import com.autolendio.autolendio_analytics.adapter.out.persistence.projection.admin.UserCountProjection;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -48,4 +50,33 @@ public interface UserAnalyticsUsageRepository extends JpaRepository<UserAnalytic
             @Param("model") String model,
             @Param("generation") String generation,
             @Param("month") String month);
+
+    @Query("""
+        SELECT u.make AS make, u.model AS model, u.generation AS generation,
+               COUNT(u) AS searchCount, MAX(u.queriedAt) AS lastQueriedAt
+        FROM UserAnalyticsUsageEntity u
+        WHERE u.userId = :userId
+        GROUP BY u.make, u.model, u.generation
+        ORDER BY MAX(u.queriedAt) DESC
+        """)
+    List<DealerSearchProjection> findSearchSummariesByUserId(@Param("userId") String userId);
+
+    @Query("""
+        SELECT u.make AS make, u.model AS model, u.generation AS generation,
+               COUNT(u) AS searchCount, MAX(u.queriedAt) AS lastQueriedAt
+        FROM UserAnalyticsUsageEntity u
+        WHERE u.userId = :userId AND u.usageMonth = :month
+        GROUP BY u.make, u.model, u.generation
+        ORDER BY MAX(u.queriedAt) DESC
+        """)
+    List<DealerSearchProjection> findSearchSummariesByUserIdAndMonth(
+            @Param("userId") String userId,
+            @Param("month") String month);
+
+    @Query("""
+        SELECT u.userId AS userId, COUNT(u) AS count
+        FROM UserAnalyticsUsageEntity u
+        GROUP BY u.userId
+        """)
+    List<UserCountProjection> countSearchesGroupedByUserId();
 }
