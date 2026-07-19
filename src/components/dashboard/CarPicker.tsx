@@ -7,24 +7,29 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useCarGenerations } from '@/hooks/useDashboard';
 import { CarGenerationDto } from '@/types/dashboard';
+import { CarDetailFilters } from '@/services/dashboardApi';
+import CarFilterFields from '@/components/dashboard/CarFilterFields';
 import { useTranslation } from 'react-i18next';
 
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 interface CarPickerProps {
-  onSelect: (make: string, model: string, generation: string) => void;
+  onSelect: (make: string, model: string, generation: string, filters?: CarDetailFilters) => void;
   defaultMake?: string;
   defaultModel?: string;
   defaultGeneration?: string;
+  /** When true, expose the optional PS/year/km/fuel/gearbox/drive filters below the selects. */
+  showFilters?: boolean;
 }
 
-const CarPicker = ({ onSelect, defaultMake = '', defaultModel = '', defaultGeneration = '' }: CarPickerProps) => {
+const CarPicker = ({ onSelect, defaultMake = '', defaultModel = '', defaultGeneration = '', showFilters = false }: CarPickerProps) => {
   const { t } = useTranslation();
   const { data: generations, isLoading } = useCarGenerations();
 
   const [make, setMake] = useState(defaultMake);
   const [model, setModel] = useState(defaultModel);
   const [generation, setGeneration] = useState(defaultGeneration);
+  const [filters, setFilters] = useState<CarDetailFilters>({});
   const [makeOpen, setMakeOpen] = useState(false);
   const [modelOpen, setModelOpen] = useState(false);
 
@@ -59,7 +64,19 @@ const CarPicker = ({ onSelect, defaultMake = '', defaultModel = '', defaultGener
   const yearLabel = (gen: CarGenerationDto) =>
     `${gen.startYear}–${gen.endYear ?? t('common.present')}`;
 
+  const submitButton = (
+    <Button
+      onClick={() => onSelect(make, model, generation, showFilters ? filters : undefined)}
+      disabled={!make || !model || !generation}
+      className="h-10 px-6 w-full sm:w-auto shrink-0"
+    >
+      <Car className="mr-2 h-4 w-4" />
+      {t('carPicker.viewAnalytics')}
+    </Button>
+  );
+
   return (
+    <div className="flex flex-col gap-4">
     <div className="flex flex-col sm:flex-row gap-3 items-end">
       {/* Make */}
       <div className="flex flex-col gap-1.5 w-full sm:flex-1">
@@ -166,15 +183,14 @@ const CarPicker = ({ onSelect, defaultMake = '', defaultModel = '', defaultGener
         </Select>
       </div>
 
-      {/* Submit */}
-      <Button
-        onClick={() => onSelect(make, model, generation)}
-        disabled={!make || !model || !generation}
-        className="h-10 px-6 w-full sm:w-auto shrink-0"
-      >
-        <Car className="mr-2 h-4 w-4" />
-        {t('carPicker.viewAnalytics')}
-      </Button>
+      {/* Submit — inline with the selects when the filter grid is hidden */}
+      {!showFilters && submitButton}
+    </div>
+
+      {showFilters && (
+        <CarFilterFields filters={filters} onChange={patch => setFilters(f => ({ ...f, ...patch }))} />
+      )}
+      {showFilters && <div className="flex justify-end">{submitButton}</div>}
     </div>
   );
 };

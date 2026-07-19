@@ -9,7 +9,7 @@ import { CarDetailFilters } from '@/services/dashboardApi';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import CarFilterFields from '@/components/dashboard/CarFilterFields';
 import { ArrowLeft, Fuel, Gauge, TrendingUp, Calendar, SlidersHorizontal, X, HelpCircle, Bookmark } from 'lucide-react';
 import { toast } from 'sonner';
 import { useTranslation } from 'react-i18next';
@@ -19,9 +19,6 @@ import {
   AreaChart, Area, ReferenceLine,
 } from 'recharts';
 import { Confidence } from '@/types/dashboard';
-
-const FUEL_OPTIONS = ['petrol', 'diesel', 'lpg', 'electric', 'hybrid'];
-const GEARBOX_OPTIONS = ['manual', 'automatic', 'semi-automatic'];
 
 const CONFIDENCE_COLOR: Record<Confidence, string> = {
   GREEN: 'hsl(142 71% 45%)',
@@ -239,76 +236,7 @@ const AnalyticsDetail = () => {
             )}
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-9 gap-3 sm:gap-4">
-            <div className="space-y-1.5">
-              <label className="text-xs font-medium text-muted-foreground uppercase tracking-wide">{t('analyticsDetail.minPs')}</label>
-              <Input type="number" placeholder="100" value={draft.minPs ?? ''} onChange={e => setDraft(d => ({ ...d, minPs: e.target.value ? Number(e.target.value) : undefined }))} className="h-10 text-sm bg-background/50 border-border/60 focus:border-primary" />
-            </div>
-            <div className="space-y-1.5">
-              <label className="text-xs font-medium text-muted-foreground uppercase tracking-wide">{t('analyticsDetail.maxPs')}</label>
-              <Input type="number" placeholder="300" value={draft.maxPs ?? ''} onChange={e => setDraft(d => ({ ...d, maxPs: e.target.value ? Number(e.target.value) : undefined }))} className="h-10 text-sm bg-background/50 border-border/60 focus:border-primary" />
-            </div>
-            <div className="space-y-1.5">
-              <label className="text-xs font-medium text-muted-foreground uppercase tracking-wide">{t('analyticsDetail.minYear')}</label>
-              <Input type="number" placeholder="2015" value={draft.minYear ?? ''} onChange={e => setDraft(d => ({ ...d, minYear: e.target.value ? Number(e.target.value) : undefined }))} className="h-10 text-sm bg-background/50 border-border/60 focus:border-primary" />
-            </div>
-            <div className="space-y-1.5">
-              <label className="text-xs font-medium text-muted-foreground uppercase tracking-wide">{t('analyticsDetail.maxYear')}</label>
-              <Input type="number" placeholder="2023" value={draft.maxYear ?? ''} onChange={e => setDraft(d => ({ ...d, maxYear: e.target.value ? Number(e.target.value) : undefined }))} className="h-10 text-sm bg-background/50 border-border/60 focus:border-primary" />
-            </div>
-            <div className="space-y-1.5">
-              <label className="text-xs font-medium text-muted-foreground uppercase tracking-wide">{t('analyticsDetail.minKm')}</label>
-              <Input type="number" placeholder="0" value={draft.minKm ?? ''} onChange={e => setDraft(d => ({ ...d, minKm: e.target.value ? Number(e.target.value) : undefined }))} className="h-10 text-sm bg-background/50 border-border/60 focus:border-primary" />
-            </div>
-            <div className="space-y-1.5">
-              <label className="text-xs font-medium text-muted-foreground uppercase tracking-wide">{t('analyticsDetail.maxKm')}</label>
-              <Input type="number" placeholder="300000" value={draft.maxKm ?? ''} onChange={e => setDraft(d => ({ ...d, maxKm: e.target.value ? Number(e.target.value) : undefined }))} className="h-10 text-sm bg-background/50 border-border/60 focus:border-primary" />
-            </div>
-            <div className="space-y-1.5">
-              <label className="text-xs font-medium text-muted-foreground uppercase tracking-wide">{t('analyticsDetail.fuelType')}</label>
-              <Select value={draft.fuel ?? 'all'} onValueChange={v => setDraft(d => ({ ...d, fuel: v === 'all' ? undefined : v }))}>
-                <SelectTrigger className="h-10 text-sm bg-background/50 border-border/60 focus:border-primary">
-                  <SelectValue placeholder={t('analyticsDetail.all')} />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">{t('analyticsDetail.all')}</SelectItem>
-                  {FUEL_OPTIONS.map(f => (
-                    <SelectItem key={f} value={f}>{t(`fuel.${f}`)}</SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="space-y-1.5">
-              <label className="text-xs font-medium text-muted-foreground uppercase tracking-wide">{t('analyticsDetail.gearboxFilter')}</label>
-              <Select value={draft.gearbox ?? 'all'} onValueChange={v => setDraft(d => ({ ...d, gearbox: v === 'all' ? undefined : v }))}>
-                <SelectTrigger className="h-10 text-sm bg-background/50 border-border/60 focus:border-primary">
-                  <SelectValue placeholder={t('analyticsDetail.all')} />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">{t('analyticsDetail.all')}</SelectItem>
-                  {GEARBOX_OPTIONS.map(g => (
-                    <SelectItem key={g} value={g}>{t(`gearbox.${g === 'semi-automatic' ? 'semiAutomatic' : g}`)}</SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="space-y-1.5">
-              <label className="text-xs font-medium text-muted-foreground uppercase tracking-wide">{t('analyticsDetail.allWheelDriveFilter')}</label>
-              <Select
-                value={draft.allWheelDrive == null ? 'all' : String(draft.allWheelDrive)}
-                onValueChange={v => setDraft(d => ({ ...d, allWheelDrive: v === 'all' ? undefined : v === 'true' }))}
-              >
-                <SelectTrigger className="h-10 text-sm bg-background/50 border-border/60 focus:border-primary">
-                  <SelectValue placeholder={t('analyticsDetail.all')} />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">{t('analyticsDetail.all')}</SelectItem>
-                  <SelectItem value="true">{t('common.yes')}</SelectItem>
-                  <SelectItem value="false">{t('common.no')}</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-          </div>
+          <CarFilterFields filters={draft} onChange={patch => setDraft(d => ({ ...d, ...patch }))} />
 
           <div className="flex justify-end mt-4 pt-3 border-t border-border/40">
             <Button onClick={applyFilters} size="sm" className="px-6 h-9">{t('analyticsDetail.apply')}</Button>

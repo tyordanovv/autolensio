@@ -1,6 +1,7 @@
 import { useNavigate } from 'react-router-dom';
 import DashboardLayout from '@/components/layout/DashboardLayout';
 import CarPicker from '@/components/dashboard/CarPicker';
+import { CarDetailFilters } from '@/services/dashboardApi';
 import { useTranslation } from 'react-i18next';
 import { Info } from 'lucide-react';
 
@@ -8,8 +9,11 @@ const Analytics = () => {
   const { t } = useTranslation();
   const navigate = useNavigate();
 
-  const handleSelect = (make: string, model: string, generation: string) => {
-    navigate(`/analytics/${encodeURIComponent(make)}/${encodeURIComponent(model)}/${encodeURIComponent(generation)}`);
+  const handleSelect = (make: string, model: string, generation: string, filters?: CarDetailFilters) => {
+    navigate(
+      `/analytics/${encodeURIComponent(make)}/${encodeURIComponent(model)}/${encodeURIComponent(generation)}`,
+      { state: { filters } },
+    );
   };
 
   return (
@@ -21,7 +25,7 @@ const Analytics = () => {
             <p className="text-muted-foreground mt-1 text-sm sm:text-base">{t('analytics.subtitle')}</p>
           </div>
           <div className="card-glass p-6 sm:p-8">
-            <CarPicker onSelect={handleSelect} />
+            <CarPicker onSelect={handleSelect} showFilters />
           </div>
           <div className="flex items-center gap-2 text-xs text-muted-foreground">
             <Info className="w-3.5 h-3.5 shrink-0" />
