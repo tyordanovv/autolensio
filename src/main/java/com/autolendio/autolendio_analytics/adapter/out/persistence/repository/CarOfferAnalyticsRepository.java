@@ -120,6 +120,12 @@ public interface CarOfferAnalyticsRepository extends JpaRepository<CarOfferEntit
      * One row per (make, model, computed_generation) — the single source for every
      * dashboard list (fastest sellers, inventory traps, volume leaders, price overview
      * are all frontend sorts/filters of this result).
+     *
+     * Restricted to generations flagged active in car_generations: a deactivated
+     * generation is hidden from the public catalog, so its offers must also drop out
+     * of every dashboard tab. The join is case-insensitive on make/model to survive
+     * the known casing drift between the two tables; computed_generation is set by the
+     * scraper straight from generation_name, so it matches exactly.
      */
     @Query(value = """
         SELECT
@@ -146,9 +152,16 @@ public interface CarOfferAnalyticsRepository extends JpaRepository<CarOfferEntit
               AND (delisted_at - listing_created_at) >= 2) AS sold_valid,
             (delisted_at - listing_created_at) AS days_to_sell,
             (prices->-1->>'price')::NUMERIC AS last_price
-          FROM car_offers
+          FROM car_offers co
           WHERE computed_generation IS NOT NULL
             AND listing_created_at IS NOT NULL
+            AND EXISTS (
+              SELECT 1 FROM car_generations cg
+              WHERE cg.is_active
+                AND LOWER(cg.make) = LOWER(co.make)
+                AND LOWER(cg.model) = LOWER(co.model)
+                AND cg.generation_name = co.computed_generation
+            )
         ) t
         GROUP BY make, model, computed_generation
         HAVING COUNT(*) FILTER (WHERE is_active) > 0
