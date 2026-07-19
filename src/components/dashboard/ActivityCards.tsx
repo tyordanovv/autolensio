@@ -1,7 +1,8 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { DashboardOverviewItem } from '@/types/dashboard';
 import { Skeleton } from '@/components/ui/skeleton';
-import { Activity, HelpCircle, AlertTriangle } from 'lucide-react';
+import { Input } from '@/components/ui/input';
+import { Activity, HelpCircle, AlertTriangle, Search } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { useTranslation } from 'react-i18next';
@@ -11,11 +12,24 @@ interface ActivityCardsProps {
   isLoading: boolean;
 }
 
-const ITEMS_PER_PAGE = 9;
+// One full row of the lg 3-column grid by default; expand two rows at a time.
+const INITIAL_VISIBLE = 3;
+const LOAD_MORE_STEP = 6;
 
 const ActivityCards = ({ data, isLoading }: ActivityCardsProps) => {
   const { t } = useTranslation();
-  const [visibleCount, setVisibleCount] = useState(ITEMS_PER_PAGE);
+  const [search, setSearch] = useState('');
+  const [visibleCount, setVisibleCount] = useState(INITIAL_VISIBLE);
+
+  const filteredData = useMemo(() => {
+    const q = search.toLowerCase();
+    return data.filter(
+      (item) =>
+        item.make.toLowerCase().includes(q) ||
+        item.model.toLowerCase().includes(q) ||
+        item.computedGeneration.toLowerCase().includes(q)
+    );
+  }, [data, search]);
 
   if (isLoading) {
     return (
@@ -30,14 +44,28 @@ const ActivityCards = ({ data, isLoading }: ActivityCardsProps) => {
     );
   }
 
-  const visibleData = data.slice(0, visibleCount);
-  const hasMore = visibleCount < data.length;
+  const visibleData = filteredData.slice(0, visibleCount);
+  const hasMore = visibleCount < filteredData.length;
 
   return (
     <div className="space-y-4">
-      <div>
-        <h2 className="text-lg sm:text-xl font-semibold text-foreground">{t('activity.title')}</h2>
-        <p className="text-xs sm:text-sm text-muted-foreground">{t('activity.subtitle')}</p>
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h2 className="text-lg sm:text-xl font-semibold text-foreground">{t('activity.title')}</h2>
+          <p className="text-xs sm:text-sm text-muted-foreground">{t('activity.subtitle')}</p>
+        </div>
+        <div className="relative w-full sm:w-64">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+          <Input
+            placeholder={t('soldPerformance.searchPlaceholder')}
+            value={search}
+            onChange={(e) => {
+              setSearch(e.target.value);
+              setVisibleCount(INITIAL_VISIBLE);
+            }}
+            className="pl-10 input-automotive"
+          />
+        </div>
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4">
@@ -120,9 +148,15 @@ const ActivityCards = ({ data, isLoading }: ActivityCardsProps) => {
 
       {hasMore && (
         <div className="flex justify-center">
-          <Button variant="outline" onClick={() => setVisibleCount((c) => c + ITEMS_PER_PAGE)}>
-            {t('activity.showMore')} ({data.length - visibleCount} {t('activity.remaining')})
+          <Button variant="outline" onClick={() => setVisibleCount((c) => c + LOAD_MORE_STEP)}>
+            {t('activity.showMore')} ({filteredData.length - visibleCount} {t('activity.remaining')})
           </Button>
+        </div>
+      )}
+
+      {filteredData.length === 0 && (
+        <div className="text-center py-8 text-muted-foreground">
+          {t('soldPerformance.noResults')} "{search}"
         </div>
       )}
     </div>
