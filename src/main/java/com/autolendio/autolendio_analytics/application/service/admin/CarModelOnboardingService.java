@@ -52,7 +52,7 @@ public class CarModelOnboardingService implements OnboardCarModelUseCase {
         log.info("Onboarding model {}/{} with {} generation(s)", make, model, command.generations().size());
 
         List<CarGeneration> toCreate = command.generations().stream()
-                .map(g -> CarGeneration.create(make, model, g.generationName(), g.startYear(), g.endYear()))
+                .map(g -> CarGeneration.create(make, model, g.generationName(), g.startYear(), g.endYear(), g.imageUrl()))
                 .toList();
 
         ScrapeEndpoint endpoint = ScrapeEndpoint.create(command.url(), make, model);

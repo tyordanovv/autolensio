@@ -13,4 +13,10 @@ public interface CarGenerationCommandPort {
      * (make, model, generationName). Empty if no such generation exists.
      */
     Optional<CarGeneration> setActive(String make, String model, String generationName, boolean active);
+
+    /**
+     * Sets (or clears, when null) image_url on the generation identified by its natural key
+     * (make, model, generationName). Empty if no such generation exists.
+     */
+    Optional<CarGeneration> setImageUrl(String make, String model, String generationName, String imageUrl);
 }

@@ -8,7 +8,8 @@ public record CarGenerationResponse(
         String generation,
         Integer startYear,
         Integer endYear,
-        boolean active
+        boolean active,
+        String imageUrl
 ) {
     public static CarGenerationResponse from(CarGeneration g) {
         return new CarGenerationResponse(
@@ -17,7 +18,8 @@ public record CarGenerationResponse(
                 g.generationName(),
                 g.startYear(),
                 g.endYear(),
-                g.active()
+                g.active(),
+                g.imageUrl()
         );
     }
 }

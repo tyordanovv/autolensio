@@ -45,7 +45,8 @@ public class FetchCarGenerationsService implements FetchCarGenerationsUseCase {
                 g.generationName(),
                 g.startYear(),
                 g.endYear(),
-                g.active()
+                g.active(),
+                g.imageUrl()
         );
     }
 }

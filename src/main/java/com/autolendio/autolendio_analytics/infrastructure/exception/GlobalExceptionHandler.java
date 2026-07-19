@@ -143,6 +143,16 @@ public class GlobalExceptionHandler {
                 .body(ErrorResponse.of("SCRAPER_UNAVAILABLE", ex.getMessage()));
     }
 
+    // NotFoundException carries @ResponseStatus(NOT_FOUND), but the Exception.class catch-all
+    // below would intercept it first and turn it into a 500 — so it needs its own handler.
+    @ExceptionHandler(NotFoundException.class)
+    public ResponseEntity<ErrorResponse> handleNotFound(NotFoundException ex) {
+        log.debug("Not found: message={}", ex.getMessage());
+
+        return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                .body(ErrorResponse.of("NOT_FOUND", ex.getMessage()));
+    }
+
     @ExceptionHandler(NoResourceFoundException.class)
     public ResponseEntity<ErrorResponse> handleNoResourceFound(NoResourceFoundException ex) {
         log.debug("No route found: path={}", ex.getResourcePath());

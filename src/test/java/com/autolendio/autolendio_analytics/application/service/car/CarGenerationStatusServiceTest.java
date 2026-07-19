@@ -24,7 +24,7 @@ class CarGenerationStatusServiceTest {
     @Test
     void returnsUpdatedGenerationWhenFound() {
         when(commandPort.setActive("Toyota", "RAV4", "XA50", false))
-                .thenReturn(Optional.of(new CarGeneration("Toyota", "RAV4", "XA50", 2019, null, false)));
+                .thenReturn(Optional.of(new CarGeneration("Toyota", "RAV4", "XA50", 2019, null, false, null)));
 
         CarGeneration result = service.setActive("Toyota", "RAV4", "XA50", false);
 

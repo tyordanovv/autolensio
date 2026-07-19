@@ -50,6 +50,7 @@ public class CarModelAdminController {
                                 .generationName(g.generationName())
                                 .startYear(g.startYear())
                                 .endYear(g.endYear())
+                                .imageUrl(g.imageUrl())
                                 .build())
                         .toList())
                 .build();

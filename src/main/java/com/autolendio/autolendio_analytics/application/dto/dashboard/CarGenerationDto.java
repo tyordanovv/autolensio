@@ -4,5 +4,6 @@ public record CarGenerationDto(
         String generation,
         Integer startYear,
         Integer endYear,
-        boolean active
+        boolean active,
+        String imageUrl
 ) {}

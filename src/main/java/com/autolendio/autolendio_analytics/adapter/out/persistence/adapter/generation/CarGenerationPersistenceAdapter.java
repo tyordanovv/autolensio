@@ -56,6 +56,15 @@ public class CarGenerationPersistenceAdapter implements CarGenerationQueryPort, 
                 });
     }
 
+    @Override
+    public Optional<CarGeneration> setImageUrl(String make, String model, String generationName, String imageUrl) {
+        return repository.findByMakeAndModelAndGenerationName(make, model, generationName)
+                .map(entity -> {
+                    entity.setImageUrl(imageUrl);
+                    return toDomain(repository.save(entity));
+                });
+    }
+
     private CarGeneration toDomain(CarGenerationEntity e) {
         return new CarGeneration(
                 e.getMake(),
@@ -63,7 +72,8 @@ public class CarGenerationPersistenceAdapter implements CarGenerationQueryPort, 
                 e.getGenerationName(),
                 e.getStartYear(),
                 e.getEndYear(),
-                e.isActive()
+                e.isActive(),
+                e.getImageUrl()
         );
     }
 
@@ -75,6 +85,7 @@ public class CarGenerationPersistenceAdapter implements CarGenerationQueryPort, 
                 .startYear(g.startYear())
                 .endYear(g.endYear())
                 .active(g.active())
+                .imageUrl(g.imageUrl())
                 .build();
     }
 }

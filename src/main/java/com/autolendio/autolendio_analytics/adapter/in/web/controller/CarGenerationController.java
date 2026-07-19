@@ -1,11 +1,13 @@
 package com.autolendio.autolendio_analytics.adapter.in.web.controller;
 
 import com.autolendio.autolendio_analytics.adapter.in.web.dto.request.SetCarGenerationActiveRequest;
+import com.autolendio.autolendio_analytics.adapter.in.web.dto.request.SetCarGenerationImageRequest;
 import com.autolendio.autolendio_analytics.adapter.in.web.dto.response.CarGenerationResponse;
 import com.autolendio.autolendio_analytics.application.dto.dashboard.CarGenerationDto;
 import com.autolendio.autolendio_analytics.domain.model.CarGeneration;
 import com.autolendio.autolendio_analytics.domain.port.in.FetchCarGenerationsUseCase;
 import com.autolendio.autolendio_analytics.domain.port.in.SetCarGenerationActiveUseCase;
+import com.autolendio.autolendio_analytics.domain.port.in.SetCarGenerationImageUseCase;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
@@ -23,6 +25,7 @@ public class CarGenerationController {
 
     private final FetchCarGenerationsUseCase useCase;
     private final SetCarGenerationActiveUseCase setActiveUseCase;
+    private final SetCarGenerationImageUseCase setImageUseCase;
 
     /**
      * Public catalog. Anonymous/normal users get only active generations; admins (valid JWT
@@ -38,6 +41,14 @@ public class CarGenerationController {
     public ResponseEntity<CarGenerationResponse> setActive(@Valid @RequestBody SetCarGenerationActiveRequest request) {
         CarGeneration updated = setActiveUseCase.setActive(
                 request.make(), request.model(), request.generationName(), request.active());
+        return ResponseEntity.ok(CarGenerationResponse.from(updated));
+    }
+
+    @PatchMapping("/image")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<CarGenerationResponse> setImage(@Valid @RequestBody SetCarGenerationImageRequest request) {
+        CarGeneration updated = setImageUseCase.setImageUrl(
+                request.make(), request.model(), request.generationName(), request.imageUrl());
         return ResponseEntity.ok(CarGenerationResponse.from(updated));
     }
 

@@ -16,7 +16,8 @@ public record CarModelResponse(
             String model,
             String generationName,
             Integer startYear,
-            Integer endYear
+            Integer endYear,
+            String imageUrl
     ) {}
 
     public static CarModelResponse from(CarModelView view) {
@@ -29,6 +30,7 @@ public record CarModelResponse(
                                 .generationName(g.generationName())
                                 .startYear(g.startYear())
                                 .endYear(g.endYear())
+                                .imageUrl(g.imageUrl())
                                 .build())
                         .toList())
                 .build();

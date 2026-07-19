@@ -15,6 +15,7 @@ public record OnboardCarModelCommand(
     public record GenerationSpec(
             String generationName,
             Integer startYear,
-            Integer endYear
+            Integer endYear,
+            String imageUrl
     ) {}
 }

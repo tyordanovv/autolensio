@@ -52,7 +52,7 @@ class CarModelOnboardingServiceTest {
         // car_generations already stores "Toyota"/"RAV4"; a lowercase request must not create
         // a second casing that would split GROUP BY make and miss the detail-page join.
         when(generationQueryPort.findAllGenerations()).thenReturn(List.of(
-                new CarGeneration("Toyota", "RAV4", "XA40", 2013, 2018, true)));
+                new CarGeneration("Toyota", "RAV4", "XA40", 2013, 2018, true, null)));
         stubSaves();
 
         service.onboard(command("toyota", "rav4"));
@@ -81,6 +81,29 @@ class CarModelOnboardingServiceTest {
         assertEquals("VW", view.endpoint().make());
         assertEquals("VW", view.generations().get(0).make());
         assertEquals("Golf", view.generations().get(0).model());
+    }
+
+    @Test
+    void persistsImageUrlWhenProvided() {
+        when(generationQueryPort.findAllGenerations()).thenReturn(List.of());
+        stubSaves();
+
+        OnboardCarModelCommand cmd = OnboardCarModelCommand.builder()
+                .url("https://www.mobile.bg/obiavi/toyota/rav4")
+                .make("Toyota")
+                .model("RAV4")
+                .generations(List.of(
+                        OnboardCarModelCommand.GenerationSpec.builder()
+                                .generationName("XA50").startYear(2019)
+                                .imageUrl("https://cdn.autolensio.com/cars/rav4-xa50.jpg").build(),
+                        OnboardCarModelCommand.GenerationSpec.builder()
+                                .generationName("XA40").startYear(2013).endYear(2018).build()))
+                .build();
+
+        CarModelView view = service.onboard(cmd);
+
+        assertEquals("https://cdn.autolensio.com/cars/rav4-xa50.jpg", view.generations().get(0).imageUrl());
+        assertNull(view.generations().get(1).imageUrl());
     }
 
     @Test

@@ -6,16 +6,18 @@ public record CarGeneration(
         String generationName,
         Integer startYear,
         Integer endYear,
-        boolean active
+        boolean active,
+        String imageUrl
 ) {
     /**
      * Factory for a generation about to be persisted. make/model are expected to already
      * be in canonical casing (the onboarding service snaps them to the casing stored in
      * car_generations); this only trims and enforces the invariants the DB cannot. New
-     * generations are created active.
+     * generations are created active. imageUrl is optional (null = no picture); the web
+     * layer validates its shape.
      */
     public static CarGeneration create(String make, String model, String generationName,
-                                       Integer startYear, Integer endYear) {
+                                       Integer startYear, Integer endYear, String imageUrl) {
         if (make == null || make.isBlank()) {
             throw new IllegalArgumentException("Make cannot be blank");
         }
@@ -32,6 +34,7 @@ public record CarGeneration(
             throw new IllegalArgumentException(
                     "End year (%d) cannot be before start year (%d)".formatted(endYear, startYear));
         }
-        return new CarGeneration(make.trim(), model.trim(), generationName.trim(), startYear, endYear, true);
+        String trimmedImageUrl = (imageUrl == null || imageUrl.isBlank()) ? null : imageUrl.trim();
+        return new CarGeneration(make.trim(), model.trim(), generationName.trim(), startYear, endYear, true, trimmedImageUrl);
     }
 }

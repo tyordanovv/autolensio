@@ -5,6 +5,7 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Size;
 import lombok.Builder;
 
 import java.util.List;
@@ -20,6 +21,8 @@ public record OnboardCarModelRequest(
     public record GenerationRequest(
             @NotBlank String generationName,
             @NotNull Integer startYear,
-            Integer endYear
+            Integer endYear,
+            @Pattern(regexp = "^https?://.+", message = "must be an absolute http(s) URL")
+            @Size(max = 1024) String imageUrl
     ) {}
 }
