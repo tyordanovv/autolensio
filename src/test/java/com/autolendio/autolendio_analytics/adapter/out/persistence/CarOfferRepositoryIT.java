@@ -1,5 +1,6 @@
 package com.autolendio.autolendio_analytics.adapter.out.persistence;
 
+import com.autolendio.autolendio_analytics.adapter.out.persistence.entity.CarGenerationEntity;
 import com.autolendio.autolendio_analytics.adapter.out.persistence.entity.CarOfferEntity;
 import com.autolendio.autolendio_analytics.adapter.out.persistence.entity.json.PriceHistoryJson;
 import com.autolendio.autolendio_analytics.adapter.out.persistence.projection.dashboard.DashboardOverviewProjection;
@@ -7,6 +8,7 @@ import com.autolendio.autolendio_analytics.adapter.out.persistence.projection.mo
 import com.autolendio.autolendio_analytics.adapter.out.persistence.projection.model.SoldCarRawProjection;
 import com.autolendio.autolendio_analytics.adapter.out.persistence.repository.CarOfferAnalyticsRepository;
 import com.autolendio.autolendio_analytics.application.dto.model.CarOfferFilterQuery;
+import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -45,11 +47,28 @@ class CarOfferRepositoryIT {
     @Autowired
     private CarOfferAnalyticsRepository repository;
 
+    @Autowired
+    private EntityManager em;
+
     private int platformSeq = 0;
 
     @BeforeEach
     void cleanUp() {
         repository.deleteAll();
+        em.createQuery("DELETE FROM CarGenerationEntity").executeUpdate();
+        // Every dashboard fixture uses BMW/320d/G01 — the dashboard query only surfaces
+        // offers whose generation is active in car_generations, so seed that row.
+        saveGeneration("BMW", "320d", "G01", true);
+    }
+
+    private void saveGeneration(String make, String model, String generationName, boolean active) {
+        em.persist(CarGenerationEntity.builder()
+                .make(make)
+                .model(model)
+                .generationName(generationName)
+                .active(active)
+                .build());
+        em.flush();
     }
 
     private CarOfferEntity.CarOfferEntityBuilder baseOffer(String make, String model) {
@@ -331,5 +350,33 @@ class CarOfferRepositoryIT {
 
         assertEquals(0L, row.getActiveCount());
         assertNull(row.getAskingMedian());
+    }
+
+    @Test
+    void dashboardOverview_excludesGenerationsNotFlaggedActive() {
+        // BMW/320d/G01 is active (seeded in setup); Audi/A4/B9 is deactivated
+        saveGeneration("Audi", "A4", "B9", false);
+        repository.save(activeOffer("BMW", "320d", "20000"));
+        CarOfferEntity audiActive = activeOffer("Audi", "A4", "25000");
+        audiActive.setComputedGeneration("B9");
+        repository.save(audiActive);
+        CarOfferEntity audiSold = soldOffer("Audi", "A4", 10, 10, "24000");
+        audiSold.setComputedGeneration("B9");
+        repository.save(audiSold);
+
+        List<DashboardOverviewProjection> result = repository.findDashboardOverview();
+
+        assertEquals(1, result.size());
+        assertEquals("BMW", result.getFirst().getMake());
+    }
+
+    @Test
+    void dashboardOverview_excludesGenerationsWithNoCarGenerationsRow() {
+        // A computed_generation the catalog has never heard of must not surface either
+        CarOfferEntity orphan = activeOffer("BMW", "320d", "20000");
+        orphan.setComputedGeneration("G99");
+        repository.save(orphan);
+
+        assertEquals(0, repository.findDashboardOverview().size());
     }
 }
