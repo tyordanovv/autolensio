@@ -27,6 +27,7 @@ export interface CarGenerationDto {
   generation: string;
   startYear: number;
   endYear: number | null;
+  imageUrl?: string | null;
 }
 
 export type CarGenerationsResponse = Record<string, Record<string, CarGenerationDto[]>>;

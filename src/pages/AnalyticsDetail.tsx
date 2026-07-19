@@ -3,7 +3,7 @@ import { useParams, Link, useNavigate, useLocation } from 'react-router-dom';
 import DashboardLayout from '@/components/layout/DashboardLayout';
 import ConfidenceDot from '@/components/dashboard/ConfidenceDot';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { useCarDetail, useCreateAnalyticsConfiguration } from '@/hooks/useDashboard';
+import { useCarDetail, useCarGenerations, useCreateAnalyticsConfiguration } from '@/hooks/useDashboard';
 import { isSessionExpiredError } from '@/contexts/AuthContext';
 import { CarDetailFilters } from '@/services/dashboardApi';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -95,11 +95,21 @@ const AnalyticsDetail = () => {
   const [draft, setDraft] = useState<CarDetailFilters>(stateFilters);
   const [saveOpen, setSaveOpen] = useState(false);
   const [configName, setConfigName] = useState('');
+  const [failedImageUrl, setFailedImageUrl] = useState<string | null>(null);
   const createConfig = useCreateAnalyticsConfiguration();
 
   const { data, isLoading, error } = useCarDetail(make, model, generation, filters);
+  const { data: generationsCatalog } = useCarGenerations();
 
   const title = `${decodeURIComponent(make)} ${decodeURIComponent(model)} – ${decodeURIComponent(generation)}`;
+
+  // Exact generation photo when set; otherwise any photo from the same model (per-model
+  // images for now). No image (or a broken link) renders nothing at all.
+  const modelGenerations = generationsCatalog?.[decodeURIComponent(make)]?.[decodeURIComponent(model)] ?? [];
+  const imageUrl =
+    modelGenerations.find(g => g.generation === decodeURIComponent(generation) && g.imageUrl)?.imageUrl ??
+    modelGenerations.find(g => g.imageUrl)?.imageUrl ??
+    null;
 
   const applyFilters = useCallback(() => {
     setFilters({ ...draft });
@@ -151,15 +161,26 @@ const AnalyticsDetail = () => {
     <DashboardLayout>
       <div className="max-w-7xl mx-auto space-y-6 sm:space-y-8">
         <div className="flex flex-col gap-4 animate-fade-in">
-          <div>
-            <Link to="/" className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground mb-2 transition-colors">
-              <ArrowLeft className="w-4 h-4" /> {t('analytics.backToDashboard')}
-            </Link>
-            <h1 className="text-2xl sm:text-3xl font-bold text-foreground">{title}</h1>
-            {data && (
-              <p className="text-muted-foreground mt-1">
-                {data.startYear}–{data.endYear ?? t('common.present')}
-              </p>
+          <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4">
+            <div>
+              <Link to="/" className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground mb-2 transition-colors">
+                <ArrowLeft className="w-4 h-4" /> {t('analytics.backToDashboard')}
+              </Link>
+              <h1 className="text-2xl sm:text-3xl font-bold text-foreground">{title}</h1>
+              {data && (
+                <p className="text-muted-foreground mt-1">
+                  {data.startYear}–{data.endYear ?? t('common.present')}
+                </p>
+              )}
+            </div>
+            {imageUrl && failedImageUrl !== imageUrl && (
+              <img
+                src={imageUrl}
+                alt={title}
+                loading="lazy"
+                onError={() => setFailedImageUrl(imageUrl)}
+                className="w-full sm:w-64 h-44 sm:h-36 object-cover rounded-xl border border-border/60 shadow-md shrink-0"
+              />
             )}
           </div>
           <div className="flex items-center gap-3">
