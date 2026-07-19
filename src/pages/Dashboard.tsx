@@ -6,7 +6,7 @@ import PriceDistribution from '@/components/dashboard/PriceDistribution';
 import CarPicker from '@/components/dashboard/CarPicker';
 import { useNavigate } from 'react-router-dom';
 import { Skeleton } from '@/components/ui/skeleton';
-import { Car, TrendingUp, Activity, DollarSign, HelpCircle } from 'lucide-react';
+import { Car, TrendingUp, DollarSign, HelpCircle } from 'lucide-react';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { useTranslation } from 'react-i18next';
 
@@ -19,7 +19,6 @@ const Dashboard = () => {
   const avgDaysToSell = itemsWithVelocity.length
     ? Math.round(itemsWithVelocity.reduce((sum, v) => sum + (v.stats.dtsMedian as number), 0) / itemsWithVelocity.length)
     : 0;
-  const totalActive = data?.reduce((sum, v) => sum + v.stats.activeCount, 0) ?? 0;
   const avgSellThrough = data?.length
     ? data.reduce((sum, v) => {
         const total = v.stats.activeCount + v.stats.soldCount;
@@ -29,7 +28,6 @@ const Dashboard = () => {
   const modelsTracked = data?.length ?? 0;
 
   const stats = [
-    { label: t('dashboard.activeListings'), value: totalActive.toLocaleString(), info: t('dashboard.activeListingsInfo'), icon: Activity, color: 'text-blue-500' },
     { label: t('dashboard.avgDaysToSell'), value: `${avgDaysToSell} ${t('dashboard.days')}`, info: t('dashboard.avgDaysToSellInfo'), icon: TrendingUp, color: 'text-green-500' },
     { label: t('dashboard.avgSellThrough'), value: `${avgSellThrough.toFixed(1)}%`, info: t('dashboard.avgSellThroughInfo'), icon: DollarSign, color: 'text-yellow-500' },
     { label: t('dashboard.modelsTracked'), value: modelsTracked.toLocaleString(), info: t('dashboard.modelsTrackedInfo'), icon: Car, color: 'text-primary' },
@@ -60,7 +58,7 @@ const Dashboard = () => {
         </div>
 
         <TooltipProvider>
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4">
             {stats.map((stat, index) => (
               <div
                 key={stat.label}

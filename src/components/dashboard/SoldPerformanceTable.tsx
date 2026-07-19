@@ -15,7 +15,7 @@ interface SoldPerformanceTableProps {
   isLoading: boolean;
 }
 
-type SortField = 'make' | 'model' | 'soldCount' | 'dtsMedian';
+type SortField = 'make' | 'model' | 'dtsMedian';
 type SortDirection = 'asc' | 'desc';
 
 const ITEMS_PER_PAGE = 10;
@@ -27,8 +27,8 @@ const SoldPerformanceTable = ({ data, isLoading }: SoldPerformanceTableProps) =>
   const { t } = useTranslation();
   const navigate = useNavigate();
   const [search, setSearch] = useState('');
-  const [sortField, setSortField] = useState<SortField>('soldCount');
-  const [sortDirection, setSortDirection] = useState<SortDirection>('desc');
+  const [sortField, setSortField] = useState<SortField>('dtsMedian');
+  const [sortDirection, setSortDirection] = useState<SortDirection>('asc');
   const [visibleCount, setVisibleCount] = useState(ITEMS_PER_PAGE);
   const [selected, setSelected] = useState<DashboardOverviewItem | null>(null);
 
@@ -45,9 +45,6 @@ const SoldPerformanceTable = ({ data, isLoading }: SoldPerformanceTableProps) =>
 
       if (sortField === 'make' || sortField === 'model') {
         return a[sortField].localeCompare(b[sortField]) * modifier;
-      }
-      if (sortField === 'soldCount') {
-        return (a.stats.soldCount - b.stats.soldCount) * modifier;
       }
       // dtsMedian: nulls always sort last regardless of direction
       const aVal = a.stats.dtsMedian;
@@ -128,12 +125,7 @@ const SoldPerformanceTable = ({ data, isLoading }: SoldPerformanceTableProps) =>
                   {t('soldPerformance.model')} <ArrowUpDown className="ml-1 sm:ml-2 h-3 w-3 sm:h-4 sm:w-4" />
                 </Button>
               </TableHead>
-              <TableHead className="hidden sm:table-cell">{t('soldPerformance.generation')}</TableHead>
-              <TableHead>
-                <Button variant="ghost" size="sm" onClick={() => handleSort('soldCount')} className="font-medium text-muted-foreground hover:text-foreground -ml-3 text-xs sm:text-sm">
-                  {t('soldPerformance.soldUnits')} <ArrowUpDown className="ml-1 sm:ml-2 h-3 w-3 sm:h-4 sm:w-4" />
-                </Button>
-              </TableHead>
+              <TableHead className="text-xs sm:text-sm">{t('soldPerformance.generation')}</TableHead>
               <TableHead>
                 <Button variant="ghost" size="sm" onClick={() => handleSort('dtsMedian')} className="font-medium text-muted-foreground hover:text-foreground -ml-3 text-xs sm:text-sm">
                   {t('soldPerformance.avgDaysToSell')} <ArrowUpDown className="ml-1 sm:ml-2 h-3 w-3 sm:h-4 sm:w-4" />
@@ -162,13 +154,10 @@ const SoldPerformanceTable = ({ data, isLoading }: SoldPerformanceTableProps) =>
                 >
                   <TableCell className="font-medium text-foreground text-xs sm:text-sm">{item.make}</TableCell>
                   <TableCell className="text-foreground text-xs sm:text-sm">{item.model}</TableCell>
-                  <TableCell className="hidden sm:table-cell">
+                  <TableCell>
                     <span className="px-2 py-1 rounded-md bg-primary/10 text-primary text-xs sm:text-sm">
                       {item.computedGeneration}
                     </span>
-                  </TableCell>
-                  <TableCell>
-                    <span className="font-semibold text-foreground text-xs sm:text-sm">{stats.soldCount}</span>
                   </TableCell>
                   <TableCell>
                     <div className="flex items-center gap-2">
