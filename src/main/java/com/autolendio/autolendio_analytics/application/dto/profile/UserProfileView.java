@@ -3,6 +3,7 @@ package com.autolendio.autolendio_analytics.application.dto.profile;
 import com.autolendio.autolendio_analytics.domain.model.UserSubscriptionPlan;
 
 import java.time.Instant;
+import java.util.Set;
 
 public record UserProfileView(
         String userId,
@@ -14,5 +15,6 @@ public record UserProfileView(
         UserSubscriptionPlan.PlanType planType,
         int modelLimitPerMonth,
         int queryLimitPerMonth,
-        boolean isAdmin
+        boolean isAdmin,
+        Set<String> completedOnboardingTours
 ) {}

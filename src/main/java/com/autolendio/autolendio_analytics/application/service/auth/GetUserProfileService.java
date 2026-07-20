@@ -4,6 +4,7 @@ import com.autolendio.autolendio_analytics.application.dto.profile.UserProfileVi
 import com.autolendio.autolendio_analytics.domain.model.User;
 import com.autolendio.autolendio_analytics.domain.model.UserSubscriptionPlan;
 import com.autolendio.autolendio_analytics.domain.port.in.GetUserProfileUseCase;
+import com.autolendio.autolendio_analytics.domain.port.out.UserOnboardingProgressPort;
 import com.autolendio.autolendio_analytics.domain.port.out.UserQueryPort;
 import com.autolendio.autolendio_analytics.domain.port.out.UserSubscriptionPlanQueryPort;
 import com.autolendio.autolendio_analytics.infrastructure.exception.NotFoundException;
@@ -13,6 +14,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
+import java.util.Set;
 
 @Service
 @RequiredArgsConstructor
@@ -21,6 +23,7 @@ public class GetUserProfileService implements GetUserProfileUseCase {
 
     private final UserQueryPort userQueryPort;
     private final UserSubscriptionPlanQueryPort planQueryPort;
+    private final UserOnboardingProgressPort onboardingProgressPort;
     private final SecurityProperties securityProperties;
 
     @Override
@@ -30,23 +33,25 @@ public class GetUserProfileService implements GetUserProfileUseCase {
         User user = userQueryPort.findById(userId)
                 .orElseThrow(() -> new NotFoundException("User not found: " + userId));
 
-        return toView(user, subscriptionPlan);
+        return toView(user, subscriptionPlan, onboardingProgressPort.findCompletedTourKeys(userId));
     }
 
     @Override
     public List<UserProfileView> getAllProfiles() {
         log.debug("Fetching all user profiles (admin)");
 
+        // Onboarding progress is a per-dealer UI concern, irrelevant to the admin
+        // listing — skip the N extra lookups it would otherwise cost per user.
         return userQueryPort.findAll().stream()
                 .map(user -> {
                     UserSubscriptionPlan plan = planQueryPort.findByUserId(user.getId().value())
                             .orElseGet(() -> defaultFreePlan(user.getId().value()));
-                    return toView(user, plan);
+                    return toView(user, plan, Set.of());
                 })
                 .toList();
     }
 
-    private UserProfileView toView(User user, UserSubscriptionPlan plan) {
+    private UserProfileView toView(User user, UserSubscriptionPlan plan, Set<String> completedOnboardingTours) {
         return new UserProfileView(
                 user.getId().value(),
                 user.getEmail().value(),
@@ -57,7 +62,8 @@ public class GetUserProfileService implements GetUserProfileUseCase {
                 plan.getPlanType(),
                 plan.getModelLimitPerMonth(),
                 plan.getQueryLimitPerMonth(),
-                securityProperties.isAdmin(user.getEmail().value())
+                securityProperties.isAdmin(user.getEmail().value()),
+                completedOnboardingTours
         );
     }
 

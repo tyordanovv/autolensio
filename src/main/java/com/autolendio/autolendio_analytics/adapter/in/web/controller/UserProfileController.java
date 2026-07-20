@@ -3,6 +3,7 @@ package com.autolendio.autolendio_analytics.adapter.in.web.controller;
 import com.autolendio.autolendio_analytics.adapter.in.web.dto.response.UserProfileResponse;
 import com.autolendio.autolendio_analytics.adapter.in.web.security.CustomUserDetails;
 import com.autolendio.autolendio_analytics.application.dto.profile.UserProfileView;
+import com.autolendio.autolendio_analytics.domain.port.in.CompleteOnboardingTourUseCase;
 import com.autolendio.autolendio_analytics.domain.port.in.GetUserProfileUseCase;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -10,6 +11,8 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -22,6 +25,7 @@ import java.util.List;
 public class UserProfileController {
 
     private final GetUserProfileUseCase getUserProfileUseCase;
+    private final CompleteOnboardingTourUseCase completeOnboardingTourUseCase;
 
     @GetMapping("/me")
     public ResponseEntity<UserProfileResponse> getProfile(
@@ -48,5 +52,17 @@ public class UserProfileController {
                 .toList();
 
         return ResponseEntity.ok(profiles);
+    }
+
+    @PostMapping("/me/onboarding/{tourKey}")
+    public ResponseEntity<Void> completeOnboardingTour(
+            @AuthenticationPrincipal CustomUserDetails userDetails,
+            @PathVariable String tourKey
+    ) {
+        log.info("Completing onboarding tour '{}' for user: {}", tourKey, userDetails.getUserId());
+
+        completeOnboardingTourUseCase.complete(userDetails.getUserId(), tourKey);
+
+        return ResponseEntity.noContent().build();
     }
 }

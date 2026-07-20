@@ -6,6 +6,7 @@ import com.fasterxml.jackson.annotation.JsonFormat;
 import lombok.Builder;
 
 import java.time.Instant;
+import java.util.Set;
 
 @Builder
 public record UserProfileResponse(
@@ -20,7 +21,8 @@ public record UserProfileResponse(
         UserSubscriptionPlan.PlanType planType,
         int modelLimitPerMonth,
         int queryLimitPerMonth,
-        boolean isAdmin
+        boolean isAdmin,
+        Set<String> completedOnboardingTours
 ) {
     public static UserProfileResponse from(UserProfileView view) {
         return UserProfileResponse.builder()
@@ -34,6 +36,7 @@ public record UserProfileResponse(
                 .modelLimitPerMonth(view.modelLimitPerMonth())
                 .queryLimitPerMonth(view.queryLimitPerMonth())
                 .isAdmin(view.isAdmin())
+                .completedOnboardingTours(view.completedOnboardingTours())
                 .build();
     }
 }
