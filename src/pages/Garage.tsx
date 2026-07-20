@@ -322,7 +322,7 @@ const Garage = () => {
           </Button>
         </div>
 
-        <div data-tour="garage-cars" className="grid grid-cols-3 gap-3 sm:gap-4">
+        <div data-tour="garage-cars" className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4">
           <StatCard icon={Car}          label={t('garage.title')}        value={isLoading ? '—' : String(stats.total)}                              color="bg-primary/10 text-primary" />
           <StatCard icon={TrendingDown} label={t('garage.statusSold')}   value={isLoading ? '—' : String(stats.sold)}                              color="bg-green-500/10 text-green-500" />
           <StatCard icon={CalendarDays} label={t('garage.daysOnMarket')} value={isLoading ? '—' : stats.avgDays > 0 ? `${stats.avgDays}д` : '—'}  color="bg-yellow-500/10 text-yellow-500" />
