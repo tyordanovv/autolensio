@@ -1,5 +1,5 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { fetchDashboardOverview, fetchCarGenerations, fetchCarDetail, fetchUserProfile, CarDetailFilters, fetchAnalyticsConfigurations, createAnalyticsConfiguration, deleteAnalyticsConfiguration, CreateAnalyticsConfigurationRequest, fetchDealerCars, createDealerCar, updateDealerCar, SaveDealerCarRequest } from '@/services/dashboardApi';
+import { fetchDashboardOverview, fetchCarGenerations, fetchCarDetail, fetchUserProfile, completeOnboardingTour, CarDetailFilters, fetchAnalyticsConfigurations, createAnalyticsConfiguration, deleteAnalyticsConfiguration, CreateAnalyticsConfigurationRequest, fetchDealerCars, createDealerCar, updateDealerCar, SaveDealerCarRequest } from '@/services/dashboardApi';
 
 export const useDashboardOverview = () => {
   return useQuery({
@@ -23,6 +23,16 @@ export const useUserProfile = () => {
     queryKey: ['userProfile'],
     queryFn: fetchUserProfile,
     staleTime: 5 * 60 * 1000,
+  });
+};
+
+export const useCompleteOnboardingTour = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (tourKey: string) => completeOnboardingTour(tourKey),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['userProfile'] });
+    },
   });
 };
 

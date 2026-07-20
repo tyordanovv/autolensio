@@ -8,6 +8,7 @@ import { useNavigate } from 'react-router-dom';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Car, TrendingUp, DollarSign, HelpCircle } from 'lucide-react';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
+import { AutoStartTour } from '@/contexts/OnboardingContext';
 import { useTranslation } from 'react-i18next';
 
 const Dashboard = () => {
@@ -48,17 +49,20 @@ const Dashboard = () => {
 
   return (
     <DashboardLayout>
+      <AutoStartTour tourId="dashboard" ready={!isLoading && !!data} />
       <div className="space-y-6 sm:space-y-8 max-w-7xl mx-auto">
         <div className="flex flex-col gap-4 animate-fade-in">
           <div>
             <h1 className="text-2xl sm:text-3xl font-bold text-foreground">{t('dashboard.title')}</h1>
             <p className="text-muted-foreground mt-1 text-sm sm:text-base">{t('dashboard.subtitle')}</p>
           </div>
-          <CarPicker onSelect={(make, model, generation) => navigate(`/analytics/${encodeURIComponent(make)}/${encodeURIComponent(model)}/${encodeURIComponent(generation)}`)} />
+          <div data-tour="dashboard-search">
+            <CarPicker onSelect={(make, model, generation) => navigate(`/analytics/${encodeURIComponent(make)}/${encodeURIComponent(model)}/${encodeURIComponent(generation)}`)} />
+          </div>
         </div>
 
         <TooltipProvider>
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4">
+          <div data-tour="dashboard-stats" className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4">
             {stats.map((stat, index) => (
               <div
                 key={stat.label}
@@ -102,7 +106,9 @@ const Dashboard = () => {
           </div>
         </TooltipProvider>
 
-        <SoldPerformanceTable data={data ?? []} isLoading={isLoading} />
+        <div data-tour="dashboard-sold-table">
+          <SoldPerformanceTable data={data ?? []} isLoading={isLoading} />
+        </div>
         <ActivityCards data={data ?? []} isLoading={isLoading} />
         <PriceDistribution data={data ?? []} isLoading={isLoading} />
       </div>

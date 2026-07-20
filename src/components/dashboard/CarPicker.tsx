@@ -68,6 +68,9 @@ const CarPicker = ({ onSelect, defaultMake = '', defaultModel = '', defaultGener
     <Button
       onClick={() => onSelect(make, model, generation, showFilters ? filters : undefined)}
       disabled={!make || !model || !generation}
+      // Only the filters variant is the Analytics page's picker — the plain
+      // Dashboard picker shares this same button but isn't the search tour's target.
+      data-tour={showFilters ? 'search-cta' : undefined}
       className="h-10 px-6 w-full sm:w-auto shrink-0"
     >
       <Car className="mr-2 h-4 w-4" />

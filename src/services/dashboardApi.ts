@@ -37,6 +37,7 @@ export interface UserProfile {
   queryLimitPerMonth: number;
   modelsUsedThisMonth?: number;
   queriesUsedThisMonth?: number;
+  completedOnboardingTours: string[];
 }
 
 export const fetchUserProfile = async (): Promise<UserProfile> => {
@@ -47,6 +48,16 @@ export const fetchUserProfile = async (): Promise<UserProfile> => {
     throw new Error('Failed to fetch user profile');
   }
   return response.json();
+};
+
+export const completeOnboardingTour = async (tourKey: string): Promise<void> => {
+  const response = await authFetch(`${API_ROOT}/users/me/onboarding/${tourKey}`, {
+    method: 'POST',
+    headers: getAuthHeaders(),
+  });
+  if (!response.ok) {
+    throw new Error('Failed to record onboarding progress');
+  }
 };
 
 export interface CarDetailFilters {

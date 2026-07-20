@@ -1,4 +1,5 @@
-import { LayoutDashboard, BarChart3, LogOut, Globe, Bookmark, UserCircle, Car, Zap, Sun, Moon } from 'lucide-react';
+import { LayoutDashboard, BarChart3, LogOut, Globe, Bookmark, UserCircle, Car, Zap, Sun, Moon, HelpCircle } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
 import { useToast } from '@/hooks/use-toast';
 import { NavLink } from '@/components/NavLink';
 import { useAuth } from '@/contexts/AuthContext';
@@ -17,6 +18,8 @@ import {
   useSidebar,
 } from '@/components/ui/sidebar';
 import { Button } from '@/components/ui/button';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
+import { TOURS } from '@/config/tours';
 
 export function AppSidebar() {
   const { state } = useSidebar();
@@ -25,6 +28,11 @@ export function AppSidebar() {
   const { t, i18n } = useTranslation();
   const { toast } = useToast();
   const { theme, toggleTheme } = useTheme();
+  const navigate = useNavigate();
+
+  const replayTour = (route: string, id: string) => {
+    navigate(route, { state: { startTour: id }, replace: true });
+  };
 
   const menuItems = [
     { title: t('nav.overview'), url: '/', icon: LayoutDashboard },
@@ -122,6 +130,27 @@ export function AppSidebar() {
             <Globe className="h-4 w-4" />
             {!collapsed && <span className="ml-2">{i18n.language === 'bg' ? 'English' : 'Български'}</span>}
           </Button>
+
+          {/* Replay an onboarding tour on demand */}
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button
+                variant="ghost"
+                size={collapsed ? 'icon' : 'sm'}
+                className="w-full justify-start text-sidebar-foreground/70 hover:text-sidebar-foreground hover:bg-sidebar-accent"
+              >
+                <HelpCircle className="h-4 w-4" />
+                {!collapsed && <span className="ml-2">{t('onboarding.replayMenu.trigger')}</span>}
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent side="right" align="end">
+              {TOURS.map(tour => (
+                <DropdownMenuItem key={tour.id} onClick={() => replayTour(tour.route, tour.id)}>
+                  {t(`onboarding.replayMenu.${tour.id}`)}
+                </DropdownMenuItem>
+              ))}
+            </DropdownMenuContent>
+          </DropdownMenu>
           <Button
             variant="ghost"
             size={collapsed ? 'icon' : 'sm'}

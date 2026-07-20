@@ -319,6 +319,41 @@ export const en = {
     sectionSpecs: 'Specifications',
     sectionSale: 'Sale',
   },
+  onboarding: {
+    dashboard: {
+      step1Title: 'Search a car',
+      step1Body: 'Search any make, model, or generation here to jump straight to its full analytics.',
+      step2Title: 'Your fleet at a glance',
+      step2Body: "These three numbers summarize everything you track: average time to sell, sold-vs-active rate, and how many models you're following.",
+      step3Title: 'Sold performance by model',
+      step3Body: 'See how every tracked model is performing — search, sort, and click a row for the full breakdown. Activity and pricing are right below.',
+    },
+    search: {
+      step1Title: 'Pick a spec',
+      step1Body: "Make → model → generation — work through them step by step to land on the exact configuration you're after.",
+      step2Title: 'Narrow it down',
+      step2Body: 'Optionally filter by power, year, mileage, fuel or gearbox, then hit "View Analytics" for the full data on that exact spec.',
+    },
+    garage: {
+      step1Title: 'Add your cars',
+      step1Body: "You add them one at a time — there's no bulk import yet, so start with your best sellers.",
+      step2Title: "Track how they're doing",
+      step2Body: "Once you've added cars, this is where you see totals, sold count, and average days on market for each.",
+    },
+    controls: {
+      next: 'Next',
+      back: 'Back',
+      skip: 'Skip',
+      finish: 'Done',
+      stepCounter: '{{current}} of {{total}}',
+    },
+    replayMenu: {
+      trigger: 'Tours',
+      dashboard: 'Dashboard tour',
+      search: 'Search tour',
+      garage: 'Garage tour',
+    },
+  },
   common: {
     present: 'present',
     dashboard: 'Dashboard',

@@ -26,6 +26,7 @@ import {
 import { Checkbox } from '@/components/ui/checkbox';
 import { Car, Plus, Pencil, CalendarDays, Gauge, Fuel, Euro, TrendingDown } from 'lucide-react';
 import { toast } from 'sonner';
+import { AutoStartTour } from '@/contexts/OnboardingContext';
 
 const FUEL_TYPES = ['petrol', 'diesel', 'lpg', 'electric', 'hybrid'];
 const GEARBOX_TYPES: { value: string; tKey: string }[] = [
@@ -306,6 +307,7 @@ const Garage = () => {
 
   return (
     <DashboardLayout>
+      <AutoStartTour tourId="garage" ready={!isLoading} />
       <div className="space-y-6 max-w-7xl mx-auto animate-fade-in">
 
         <div className="flex items-start justify-between gap-4">
@@ -313,14 +315,14 @@ const Garage = () => {
             <h1 className="text-2xl sm:text-3xl font-bold text-foreground">{t('garage.title')}</h1>
             <p className="text-muted-foreground mt-1 text-sm">{t('garage.subtitle')}</p>
           </div>
-          <Button onClick={openAdd} className="gap-2 flex-shrink-0">
+          <Button data-tour="garage-add-button" onClick={openAdd} className="gap-2 flex-shrink-0">
             <Plus className="h-4 w-4" />
             <span className="hidden sm:inline">{t('garage.addCar')}</span>
             <span className="sm:hidden">+</span>
           </Button>
         </div>
 
-        <div className="grid grid-cols-3 gap-3 sm:gap-4">
+        <div data-tour="garage-cars" className="grid grid-cols-3 gap-3 sm:gap-4">
           <StatCard icon={Car}          label={t('garage.title')}        value={isLoading ? '—' : String(stats.total)}                              color="bg-primary/10 text-primary" />
           <StatCard icon={TrendingDown} label={t('garage.statusSold')}   value={isLoading ? '—' : String(stats.sold)}                              color="bg-green-500/10 text-green-500" />
           <StatCard icon={CalendarDays} label={t('garage.daysOnMarket')} value={isLoading ? '—' : stats.avgDays > 0 ? `${stats.avgDays}д` : '—'}  color="bg-yellow-500/10 text-yellow-500" />
