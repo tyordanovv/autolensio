@@ -44,3 +44,13 @@ export const TOURS: TourConfig[] = [
 ];
 
 export const findTour = (id: TourId) => TOURS.find(tour => tour.id === id);
+
+// Finishing one tour leads straight into the next, so onboarding reads as one
+// continuous walk through the app — dashboard, then search, then garage —
+// rather than three disconnected pop-ups the user has to go find separately.
+const TOUR_ORDER: TourId[] = ['dashboard', 'search', 'garage'];
+
+export const nextTourId = (id: TourId): TourId | null => {
+  const index = TOUR_ORDER.indexOf(id);
+  return index >= 0 && index < TOUR_ORDER.length - 1 ? TOUR_ORDER[index + 1] : null;
+};

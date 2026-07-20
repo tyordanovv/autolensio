@@ -345,7 +345,13 @@ export const en = {
       back: 'Back',
       skip: 'Skip',
       finish: 'Done',
+      continueTo: 'Next: {{name}}',
       stepCounter: '{{current}} of {{total}}',
+    },
+    pageNames: {
+      dashboard: 'Dashboard',
+      search: 'Search',
+      garage: 'Garage',
     },
     replayMenu: {
       trigger: 'Tours',

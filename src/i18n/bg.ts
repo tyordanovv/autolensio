@@ -345,7 +345,13 @@ export const bg = {
       back: 'Назад',
       skip: 'Пропусни',
       finish: 'Готово',
+      continueTo: 'Напред: {{name}}',
       stepCounter: '{{current}} от {{total}}',
+    },
+    pageNames: {
+      dashboard: 'Табло',
+      search: 'Търсене',
+      garage: 'Гараж',
     },
     replayMenu: {
       trigger: 'Обиколки',

@@ -1,6 +1,6 @@
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, Routes, Route } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { OnboardingProvider, useAutoStartTour } from './OnboardingContext';
 import i18n from '@/i18n';
@@ -23,9 +23,12 @@ const buildProfile = (completedOnboardingTours: string[] = []) => ({
 const jsonResponse = (status: number, body: unknown) =>
   new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 
-// Stand-ins for the three data-tour targets the dashboard tour steps through —
-// TourStep only renders a step once its target actually exists in the DOM.
-const DashboardPageStub = () => {
+// Stand-ins for the data-tour targets each tour steps through — TourStep only
+// renders a step once its target actually exists in the DOM. Each page gets its
+// own OnboardingProvider instance, matching how DashboardLayout wraps every real
+// page — this is what makes cross-page chaining (via router navigation state)
+// something these tests can actually exercise, not just assert about in theory.
+const DashboardStub = () => {
   useAutoStartTour('dashboard', true);
   return (
     <>
@@ -36,14 +39,25 @@ const DashboardPageStub = () => {
   );
 };
 
-const renderWithProviders = () => {
+const SearchStub = () => {
+  useAutoStartTour('search', true);
+  return (
+    <>
+      <div data-tour="search-picker">picker area</div>
+      <div data-tour="search-cta">cta area</div>
+    </>
+  );
+};
+
+const renderApp = (initialPath = '/') => {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={queryClient}>
-      <MemoryRouter initialEntries={['/']}>
-        <OnboardingProvider>
-          <DashboardPageStub />
-        </OnboardingProvider>
+      <MemoryRouter initialEntries={[initialPath]}>
+        <Routes>
+          <Route path="/" element={<OnboardingProvider><DashboardStub /></OnboardingProvider>} />
+          <Route path="/analytics" element={<OnboardingProvider><SearchStub /></OnboardingProvider>} />
+        </Routes>
       </MemoryRouter>
     </QueryClientProvider>,
   );
@@ -72,36 +86,51 @@ describe('onboarding tour', () => {
     }));
   });
 
-  it('auto-starts the dashboard tour and records completion once the last step finishes', async () => {
-    renderWithProviders();
-
+  const finishDashboardTourThroughStepThree = async () => {
     await screen.findByText('Search a car');
-
     fireEvent.click(screen.getByRole('button', { name: /next/i }));
     await screen.findByText('Your fleet at a glance');
-
     fireEvent.click(screen.getByRole('button', { name: /next/i }));
     await screen.findByText('Sold performance by model');
+  };
+
+  it('auto-starts the dashboard tour, and finishing its last step leads into the search tour on /analytics', async () => {
+    renderApp();
+    await finishDashboardTourThroughStepThree();
+
+    fireEvent.click(screen.getByRole('button', { name: /next: search/i }));
+
+    await waitFor(() => expect(postedTourKeys).toContain('dashboard'));
+    await screen.findByText('Pick a spec');
+    expect(screen.queryByText('Sold performance by model')).not.toBeInTheDocument();
+  });
+
+  it('does not chain into the next tour if it is already completed', async () => {
+    completedOnboardingTours = ['search'];
+    renderApp();
+    await finishDashboardTourThroughStepThree();
 
     fireEvent.click(screen.getByRole('button', { name: /done/i }));
 
     await waitFor(() => expect(postedTourKeys).toContain('dashboard'));
     expect(screen.queryByText('Sold performance by model')).not.toBeInTheDocument();
+    expect(screen.queryByText('Pick a spec')).not.toBeInTheDocument();
   });
 
-  it('skipping still records the tour as complete', async () => {
-    renderWithProviders();
+  it('skipping still records the tour as complete, without chaining into the next one', async () => {
+    renderApp();
 
     await screen.findByText('Search a car');
     fireEvent.click(screen.getByLabelText(/skip/i));
 
     await waitFor(() => expect(postedTourKeys).toContain('dashboard'));
     expect(screen.queryByText('Search a car')).not.toBeInTheDocument();
+    expect(screen.queryByText('Pick a spec')).not.toBeInTheDocument();
   });
 
   it('does not auto-start a tour the user already completed', async () => {
     completedOnboardingTours = ['dashboard'];
-    renderWithProviders();
+    renderApp();
 
     // The marker always renders regardless of tour state — waiting for it proves
     // the profile fetch has resolved and the auto-start effect has had its chance

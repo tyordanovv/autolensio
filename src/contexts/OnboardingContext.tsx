@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, ReactNode } from 'react';
-import { useLocation } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { useUserProfile, useCompleteOnboardingTour } from '@/hooks/useDashboard';
-import { TourId, findTour } from '@/config/tours';
+import { TourId, findTour, nextTourId } from '@/config/tours';
 import TourStep from '@/components/onboarding/TourStep';
 
 interface OnboardingContextValue {
@@ -21,6 +21,7 @@ export const OnboardingProvider = ({ children }: { children: ReactNode }) => {
   const { data: profile, isLoading: isProfileLoading } = useUserProfile();
   const completeTour = useCompleteOnboardingTour();
   const location = useLocation();
+  const navigate = useNavigate();
   const [activeTourId, setActiveTourId] = useState<TourId | null>(null);
   const [activeStepIndex, setActiveStepIndex] = useState(0);
 
@@ -42,25 +43,48 @@ export const OnboardingProvider = ({ children }: { children: ReactNode }) => {
     }
   }, [location.state, startTour]);
 
+  const closeTour = useCallback(() => {
+    setActiveTourId(null);
+    setActiveStepIndex(0);
+  }, []);
+
   // Skipping still records the tour as done — an onboarding popup that reappears
   // every time you dismiss it is a much worse experience than one that stays gone.
-  const finish = useCallback(() => {
+  // Unlike finishing the last step, skipping does NOT chain into the next tour —
+  // the user just said they don't want this one, so immediately opening another
+  // would be pushy, not helpful.
+  const skip = useCallback(() => {
     if (activeTourId) {
       completeTour.mutate(activeTourId);
     }
-    setActiveTourId(null);
-    setActiveStepIndex(0);
-  }, [activeTourId, completeTour]);
+    closeTour();
+  }, [activeTourId, completeTour, closeTour]);
 
   const next = useCallback(() => {
-    const tour = activeTourId ? findTour(activeTourId) : undefined;
+    if (!activeTourId) return;
+    const tour = findTour(activeTourId);
     if (!tour) return;
-    if (activeStepIndex + 1 >= tour.steps.length) {
-      finish();
-    } else {
+
+    if (activeStepIndex + 1 < tour.steps.length) {
       setActiveStepIndex(i => i + 1);
+      return;
     }
-  }, [activeTourId, activeStepIndex, finish]);
+
+    // Last step: mark this tour done, then lead straight into the next one in
+    // sequence (dashboard -> search -> garage) so a first-time user gets one
+    // continuous walk across the app instead of three separate pop-ups they'd
+    // have to stumble into on their own. Skips that — via the replay menu — if
+    // the next tour is already completed, since re-forcing a finished tour on
+    // someone who's just replaying one out of curiosity would be annoying.
+    completeTour.mutate(activeTourId);
+    const upcomingId = nextTourId(activeTourId);
+    const upcomingTour = upcomingId && !completedTours.has(upcomingId) ? findTour(upcomingId) : undefined;
+    if (upcomingTour) {
+      navigate(upcomingTour.route, { state: { startTour: upcomingTour.id }, replace: true });
+      return;
+    }
+    closeTour();
+  }, [activeTourId, activeStepIndex, completeTour, completedTours, navigate, closeTour]);
 
   const prev = useCallback(() => {
     setActiveStepIndex(i => Math.max(0, i - 1));
@@ -74,8 +98,8 @@ export const OnboardingProvider = ({ children }: { children: ReactNode }) => {
     startTour,
     next,
     prev,
-    skip: finish,
-  }), [activeTourId, activeStepIndex, completedTours, isProfileLoading, startTour, next, prev, finish]);
+    skip,
+  }), [activeTourId, activeStepIndex, completedTours, isProfileLoading, startTour, next, prev, skip]);
 
   return (
     <OnboardingContext.Provider value={value}>
