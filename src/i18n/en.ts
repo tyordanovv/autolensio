@@ -60,8 +60,6 @@ export const en = {
     remaining: 'remaining',
   },
   stats: {
-    typicalPrice: 'Typical price: €{{median}} ({{p25}}–{{p75}})',
-    sellTime: 'Sells in ~{{dtsMedian}} days ({{p25}}–{{p75}})',
     notEnoughVelocityData: 'Not enough data on sell speed',
     notEnoughPriceData: 'Not enough data on price',
     confidenceTooltip: 'Based on {{soldCount}} sold cars',
@@ -103,6 +101,9 @@ export const en = {
     confidenceMedium: 'Limited data',
     confidenceLow: 'Not enough data',
     fuelGearboxStats: 'Fuel & Gearbox Stats',
+    fuelGearboxEmpty: 'Not enough sales for a fuel/gearbox breakdown',
+    askingGapLabel: 'Asking Premium',
+    askingGapSubtext: 'vs. price actually paid',
     fuel: 'Fuel',
     gearbox: 'Gearbox',
     listings: 'Listings',

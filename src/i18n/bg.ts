@@ -60,8 +60,6 @@ export const bg = {
     remaining: 'останали',
   },
   stats: {
-    typicalPrice: 'Типична цена: {{median}} € ({{p25}}–{{p75}})',
-    sellTime: 'Продава се за ~{{dtsMedian}} дни ({{p25}}–{{p75}})',
     notEnoughVelocityData: 'Няма достатъчно данни за времето за продажба',
     notEnoughPriceData: 'Няма достатъчно данни за цената',
     confidenceTooltip: 'Базирано на {{soldCount}} продадени коли',
@@ -103,6 +101,9 @@ export const bg = {
     confidenceMedium: 'Ограничени данни',
     confidenceLow: 'Няма достатъчно данни',
     fuelGearboxStats: 'Гориво и скоростна кутия',
+    fuelGearboxEmpty: 'Няма достатъчно продажби за разбивка по гориво и кутия',
+    askingGapLabel: 'Надценка на обявите',
+    askingGapSubtext: 'спрямо реално платената цена',
     fuel: 'Гориво',
     gearbox: 'Кутия',
     listings: 'Обяви',

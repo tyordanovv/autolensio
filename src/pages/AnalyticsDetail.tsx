@@ -18,13 +18,16 @@ import {
   BarChart, Bar, Cell, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
   AreaChart, Area, ReferenceLine,
 } from 'recharts';
-import { Confidence } from '@/types/dashboard';
+import { Confidence, StatsBlock } from '@/types/dashboard';
 
 const CONFIDENCE_COLOR: Record<Confidence, string> = {
   GREEN: 'hsl(142 71% 45%)',
   AMBER: 'hsl(45 93% 47%)',
   RED: 'hsl(0 84% 60%)',
 };
+
+const formatPrice = (price: number) =>
+  new Intl.NumberFormat('en-US', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 }).format(price);
 
 const withChartValue = <T extends { dtsMedian: number | null }>(items: T[]): (T & { chartValue: number })[] => {
   const max = items.reduce((m, d) => Math.max(m, d.dtsMedian ?? 0), 0);
@@ -80,6 +83,84 @@ const ConfidenceLegend = () => {
         <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: CONFIDENCE_COLOR.RED }} />
         {t('analyticsDetail.confidenceLow')}
       </span>
+    </div>
+  );
+};
+
+interface StatColumnProps {
+  label: string;
+  info?: string;
+  confidence?: Confidence;
+  soldCount?: number;
+  value: React.ReactNode;
+  subtext?: React.ReactNode;
+  muted?: boolean;
+}
+
+// One column of the headline stat block: a small caps label, a hero number, and
+// a quieter secondary line underneath — the numeric hierarchy carries the
+// "this is the important one" signal, so no extra chrome is needed around it.
+const StatColumn = ({ label, info, confidence, soldCount, value, subtext, muted }: StatColumnProps) => (
+  <div className="py-4 sm:py-1 sm:px-6 first:pt-0 last:pb-0 sm:first:pl-0 sm:last:pr-0">
+    <div className="flex items-center gap-1.5 mb-2">
+      {confidence && soldCount != null && <ConfidenceDot confidence={confidence} soldCount={soldCount} />}
+      <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{label}</span>
+      {info && <InfoTooltip content={info} />}
+    </div>
+    {muted ? (
+      <p className="text-sm text-muted-foreground">{value}</p>
+    ) : (
+      <>
+        <p className="text-2xl sm:text-3xl font-bold text-foreground tracking-tight tabular-nums">{value}</p>
+        {subtext && <p className="text-sm text-muted-foreground mt-1">{subtext}</p>}
+      </>
+    )}
+  </div>
+);
+
+// The three numbers a dealer actually opens this page for: what it sells for, how
+// long that takes, and how far off the asking price is. Everything else on the
+// page is supporting detail for these.
+const HeadlineStats = ({ stats }: { stats: StatsBlock }) => {
+  const { t } = useTranslation();
+  const hasPrice = stats.priceMedian != null && stats.priceP25 != null && stats.priceP75 != null;
+  const hasDts = stats.dtsMedian != null;
+  const hasGap = stats.askingGapPct != null;
+
+  return (
+    <div className="card-glass p-5 sm:p-7 animate-fade-in">
+      <div
+        className={
+          hasGap
+            ? 'grid grid-cols-1 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-border/60'
+            : 'grid grid-cols-1 sm:grid-cols-2 divide-y sm:divide-y-0 sm:divide-x divide-border/60'
+        }
+      >
+        <StatColumn
+          label={t('priceDistribution.priceMarket')}
+          confidence={stats.priceConfidence}
+          soldCount={stats.soldCount}
+          value={hasPrice ? formatPrice(stats.priceMedian as number) : t('stats.notEnoughPriceData')}
+          subtext={hasPrice ? `${formatPrice(stats.priceP25 as number)} – ${formatPrice(stats.priceP75 as number)}` : undefined}
+          muted={!hasPrice}
+        />
+        <StatColumn
+          label={t('analyticsDetail.avgDaysOnMarket')}
+          confidence={stats.dtsConfidence}
+          soldCount={stats.soldCount}
+          value={hasDts ? <>~{stats.dtsMedian} {t('dashboard.days')}</> : t('stats.notEnoughVelocityData')}
+          subtext={hasDts ? `${stats.dtsP25}–${stats.dtsP75} ${t('dashboard.days')}` : undefined}
+          muted={!hasDts}
+        />
+        {hasGap && (
+          <StatColumn
+            label={t('analyticsDetail.askingGapLabel')}
+            info={t('stats.askingGap', { pct: stats.askingGapPct })}
+            value={`${(stats.askingGapPct as number) > 0 ? '+' : ''}${stats.askingGapPct}%`}
+            subtext={t('analyticsDetail.askingGapSubtext')}
+          />
+        )}
+      </div>
     </div>
   );
 };
@@ -285,45 +366,7 @@ const AnalyticsDetail = () => {
         {data && (
           <>
             {/* Headline stats */}
-            <div className="card-glass p-4 sm:p-6 animate-fade-in space-y-3">
-              <div className="flex items-start gap-2">
-                <ConfidenceDot confidence={data.stats.priceConfidence} soldCount={data.stats.soldCount} />
-                {data.stats.priceMedian != null && data.stats.priceP25 != null && data.stats.priceP75 != null ? (
-                  <p className="text-sm sm:text-base text-foreground">
-                    {t('stats.typicalPrice', {
-                      median: data.stats.priceMedian.toLocaleString(),
-                      p25: data.stats.priceP25.toLocaleString(),
-                      p75: data.stats.priceP75.toLocaleString(),
-                    })}
-                  </p>
-                ) : (
-                  <p className="text-sm sm:text-base text-muted-foreground">
-                    {t('stats.notEnoughPriceData')}
-                  </p>
-                )}
-              </div>
-              <div className="flex items-start gap-2">
-                <ConfidenceDot confidence={data.stats.dtsConfidence} soldCount={data.stats.soldCount} />
-                {data.stats.dtsMedian != null ? (
-                  <p className="text-sm sm:text-base text-foreground">
-                    {t('stats.sellTime', {
-                      dtsMedian: data.stats.dtsMedian,
-                      p25: data.stats.dtsP25,
-                      p75: data.stats.dtsP75,
-                    })}
-                  </p>
-                ) : (
-                  <p className="text-sm sm:text-base text-muted-foreground">
-                    {t('stats.notEnoughVelocityData')}
-                  </p>
-                )}
-              </div>
-              {data.stats.askingGapPct != null && (
-                <p className="text-xs sm:text-sm text-muted-foreground">
-                  {t('stats.askingGap', { pct: data.stats.askingGapPct })}
-                </p>
-              )}
-            </div>
+            <HeadlineStats stats={data.stats} />
 
             {/* Fuel & Gearbox Stats */}
             <div className="card-glass p-4 sm:p-6 animate-fade-in">
@@ -331,43 +374,52 @@ const AnalyticsDetail = () => {
                 <Fuel className="w-5 h-5 text-primary" />
                 <h2 className="text-base sm:text-lg font-semibold text-foreground">{t('analyticsDetail.fuelGearboxStats')}</h2>
               </div>
-              <div className="overflow-x-auto -mx-4 sm:mx-0">
-                <table className="w-full text-sm min-w-[560px]">
-                  <thead>
-                    <tr className="border-b border-border">
-                      <th className="text-left py-2 sm:py-3 px-3 sm:px-4 text-muted-foreground font-medium">{t('analyticsDetail.fuel')}</th>
-                      <th className="text-left py-2 sm:py-3 px-3 sm:px-4 text-muted-foreground font-medium">{t('analyticsDetail.gearbox')}</th>
-                      <th className="text-right py-2 sm:py-3 px-3 sm:px-4 text-muted-foreground font-medium">{t('soldPerformance.soldUnits')}</th>
-                      <th className="text-right py-2 sm:py-3 px-3 sm:px-4 text-muted-foreground font-medium">{t('analyticsDetail.avgPrice')}</th>
-                      <th className="text-right py-2 sm:py-3 px-3 sm:px-4 text-muted-foreground font-medium">{t('analyticsDetail.avgDaysOnMarket')}</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {data.fuelGearboxStats.map((s, i) => (
-                      <tr key={i} className="border-b border-border/50 hover:bg-accent/5 transition-colors">
-                        <td className="py-2 sm:py-3 px-3 sm:px-4 text-foreground">{t(`fuel.${s.fuelType?.toLowerCase()}`, { defaultValue: s.fuelType })}</td>
-                        <td className="py-2 sm:py-3 px-3 sm:px-4 text-foreground capitalize">{s.gearbox}</td>
-                        <td className="py-2 sm:py-3 px-3 sm:px-4 text-right text-foreground">{s.stats.soldCount}</td>
-                        <td className="py-2 sm:py-3 px-3 sm:px-4 text-right text-foreground">
-                          {s.stats.priceMedian != null ? `€${s.stats.priceMedian.toLocaleString()}` : (
-                            <span className="text-muted-foreground text-xs">{t('stats.notEnoughPriceData')}</span>
-                          )}
-                        </td>
-                        <td className="py-2 sm:py-3 px-3 sm:px-4 text-right text-foreground">
-                          <div className="flex items-center justify-end gap-2">
-                            {s.stats.dtsMedian != null ? (
-                              <span>~{s.stats.dtsMedian} {t('dashboard.days')}</span>
-                            ) : (
-                              <span className="text-muted-foreground text-xs">{t('stats.notEnoughVelocityData')}</span>
-                            )}
-                            <ConfidenceDot confidence={s.stats.dtsConfidence} soldCount={s.stats.soldCount} />
-                          </div>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+              {(() => {
+                // A single sold car isn't a breakdown, it's an anecdote — rows need at
+                // least 2 sold to be worth showing per fuel/gearbox combination.
+                const rows = data.fuelGearboxStats.filter(s => s.stats.soldCount >= 2);
+                return rows.length === 0 ? (
+                  <p className="text-sm text-muted-foreground py-6 text-center">{t('analyticsDetail.fuelGearboxEmpty')}</p>
+                ) : (
+                  <div className="overflow-x-auto -mx-4 sm:mx-0">
+                    <table className="w-full text-sm min-w-[560px]">
+                      <thead>
+                        <tr className="border-b border-border">
+                          <th className="text-left py-2 sm:py-3 px-3 sm:px-4 text-muted-foreground font-medium">{t('analyticsDetail.fuel')}</th>
+                          <th className="text-left py-2 sm:py-3 px-3 sm:px-4 text-muted-foreground font-medium">{t('analyticsDetail.gearbox')}</th>
+                          <th className="text-right py-2 sm:py-3 px-3 sm:px-4 text-muted-foreground font-medium">{t('soldPerformance.soldUnits')}</th>
+                          <th className="text-right py-2 sm:py-3 px-3 sm:px-4 text-muted-foreground font-medium">{t('analyticsDetail.avgPrice')}</th>
+                          <th className="text-right py-2 sm:py-3 px-3 sm:px-4 text-muted-foreground font-medium">{t('analyticsDetail.avgDaysOnMarket')}</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {rows.map((s, i) => (
+                          <tr key={i} className="border-b border-border/50 hover:bg-accent/5 transition-colors">
+                            <td className="py-2 sm:py-3 px-3 sm:px-4 text-foreground">{t(`fuel.${s.fuelType?.toLowerCase()}`, { defaultValue: s.fuelType })}</td>
+                            <td className="py-2 sm:py-3 px-3 sm:px-4 text-foreground capitalize">{s.gearbox}</td>
+                            <td className="py-2 sm:py-3 px-3 sm:px-4 text-right text-foreground">{s.stats.soldCount}</td>
+                            <td className="py-2 sm:py-3 px-3 sm:px-4 text-right text-foreground">
+                              {s.stats.priceMedian != null ? `€${s.stats.priceMedian.toLocaleString()}` : (
+                                <span className="text-muted-foreground text-xs">{t('stats.notEnoughPriceData')}</span>
+                              )}
+                            </td>
+                            <td className="py-2 sm:py-3 px-3 sm:px-4 text-right text-foreground">
+                              <div className="flex items-center justify-end gap-2">
+                                {s.stats.dtsMedian != null ? (
+                                  <span>~{s.stats.dtsMedian} {t('dashboard.days')}</span>
+                                ) : (
+                                  <span className="text-muted-foreground text-xs">{t('stats.notEnoughVelocityData')}</span>
+                                )}
+                                <ConfidenceDot confidence={s.stats.dtsConfidence} soldCount={s.stats.soldCount} />
+                              </div>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                );
+              })()}
             </div>
 
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6">
