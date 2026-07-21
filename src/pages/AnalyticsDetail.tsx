@@ -101,7 +101,7 @@ interface StatColumnProps {
 // a quieter secondary line underneath — the numeric hierarchy carries the
 // "this is the important one" signal, so no extra chrome is needed around it.
 const StatColumn = ({ label, info, confidence, soldCount, value, subtext, muted }: StatColumnProps) => (
-  <div className="py-4 sm:py-1 sm:px-6 first:pt-0 last:pb-0 sm:first:pl-0 sm:last:pr-0">
+  <div className="py-4 lg:py-1 lg:px-6 first:pt-0 last:pb-0 lg:first:pl-0 lg:last:pr-0">
     <div className="flex items-center gap-1.5 mb-2">
       {confidence && soldCount != null && <ConfidenceDot confidence={confidence} soldCount={soldCount} />}
       <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{label}</span>
@@ -132,8 +132,8 @@ const HeadlineStats = ({ stats }: { stats: StatsBlock }) => {
       <div
         className={
           hasGap
-            ? 'grid grid-cols-1 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-border/60'
-            : 'grid grid-cols-1 sm:grid-cols-2 divide-y sm:divide-y-0 sm:divide-x divide-border/60'
+            ? 'grid grid-cols-1 lg:grid-cols-3 divide-y lg:divide-y-0 lg:divide-x divide-border/60'
+            : 'grid grid-cols-1 lg:grid-cols-2 divide-y lg:divide-y-0 lg:divide-x divide-border/60'
         }
       >
         <StatColumn
