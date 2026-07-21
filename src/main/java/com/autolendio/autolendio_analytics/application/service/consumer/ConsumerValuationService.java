@@ -1,26 +1,33 @@
 package com.autolendio.autolendio_analytics.application.service.consumer;
 
+import com.autolendio.autolendio_analytics.application.dto.consumer.ConsumerPriceBand;
+import com.autolendio.autolendio_analytics.application.dto.consumer.ConsumerReportData;
 import com.autolendio.autolendio_analytics.application.dto.consumer.ConsumerValuationCommand;
+import com.autolendio.autolendio_analytics.application.dto.model.ActiveCarRaw;
 import com.autolendio.autolendio_analytics.application.dto.model.CarOfferFilterQuery;
+import com.autolendio.autolendio_analytics.application.dto.model.SoldCarRaw;
 import com.autolendio.autolendio_analytics.application.email.ConsumerReportEmailTemplates;
-import com.autolendio.autolendio_analytics.application.service.analytics.ConfigStatsFactory;
 import com.autolendio.autolendio_analytics.application.service.analytics.SoldCarAnalyticsCalculator;
+import com.autolendio.autolendio_analytics.domain.model.CarGeneration;
 import com.autolendio.autolendio_analytics.domain.model.ConsumerLead;
 import com.autolendio.autolendio_analytics.domain.model.EmailMessage;
 import com.autolendio.autolendio_analytics.domain.model.analytics.Confidence;
 import com.autolendio.autolendio_analytics.domain.model.analytics.ConfigStatsView;
 import com.autolendio.autolendio_analytics.domain.port.in.ConsumerValuationUseCase;
+import com.autolendio.autolendio_analytics.domain.port.out.CarGenerationQueryPort;
 import com.autolendio.autolendio_analytics.domain.port.out.CarOfferModelAnalyticsQueryPort;
 import com.autolendio.autolendio_analytics.domain.port.out.ConsumerLeadCommandPort;
 import com.autolendio.autolendio_analytics.domain.port.out.ConsumerLeadQueryPort;
 import com.autolendio.autolendio_analytics.domain.port.out.EmailNotificationPort;
-import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
+
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Optional;
-
 
 /**
  * Public-facing valuation flow: no account, no quota — the lead itself is the value
@@ -28,16 +35,25 @@ import java.util.Optional;
  * dealer analytics ({@link SoldCarAnalyticsCalculator} + ConfigStatsFactory), so
  * consumers and dealers always see numbers derived under identical rules. Sellers
  * and buyers get the same numbers with intent-specific framing.
+ * <p>
+ * The search widens over an explicit ladder — PS-banded spec, spec without PS,
+ * year-widened spec (clamped to the generation's production years), whole generation —
+ * and the first rung with a non-RED price confidence wins. Kilometers deliberately
+ * outweigh year: the km window never widens on the way down the ladder, only the year
+ * does, because within one generation mileage moves price far more than model year.
+ * The displayed band itself comes from {@link ConsumerPriceBandResolver}, which guards
+ * against relist-inflated "sold" prices.
  */
 @Service
-@RequiredArgsConstructor
 @Slf4j
 public class ConsumerValuationService implements ConsumerValuationUseCase {
 
     /** One report per address per window — keeps the open endpoint from spamming inboxes. */
     private static final Duration RESEND_COOLDOWN = Duration.ofMinutes(15);
-    /** Same-spec scope widens the exact year/km so thin configurations still yield stats. */
+    /** Same-spec scope widens the exact year so thin configurations still yield stats. */
     private static final int YEAR_WINDOW = 1;
+    /** Year window of the widened rung, clamped to the generation's production years. */
+    private static final int YEAR_WIDE_WINDOW = 2;
     private static final int KM_WINDOW = 25_000;
     /**
      * Power tolerance around the entered PS. Scraped {@code car_offers.ps} is rounded noise
@@ -51,9 +67,35 @@ public class ConsumerValuationService implements ConsumerValuationUseCase {
     private final ConsumerLeadQueryPort leadQueryPort;
     private final ConsumerLeadCommandPort leadCommandPort;
     private final CarOfferModelAnalyticsQueryPort analyticsQueryPort;
+    private final CarGenerationQueryPort generationQueryPort;
     private final SoldCarAnalyticsCalculator calculator;
+    private final ConsumerPriceBandResolver bandResolver;
     private final ConsumerReportEmailTemplates emailTemplates;
     private final EmailNotificationPort emailPort;
+    private final int highKmBucketFrom;
+    private final int openTopKmFrom;
+
+    public ConsumerValuationService(ConsumerLeadQueryPort leadQueryPort,
+                                    ConsumerLeadCommandPort leadCommandPort,
+                                    CarOfferModelAnalyticsQueryPort analyticsQueryPort,
+                                    CarGenerationQueryPort generationQueryPort,
+                                    SoldCarAnalyticsCalculator calculator,
+                                    ConsumerPriceBandResolver bandResolver,
+                                    ConsumerReportEmailTemplates emailTemplates,
+                                    EmailNotificationPort emailPort,
+                                    @Value("${analytics.consumer-valuation.high-km-bucket-from:250000}") int highKmBucketFrom,
+                                    @Value("${analytics.consumer-valuation.open-top-km-from:300000}") int openTopKmFrom) {
+        this.leadQueryPort = leadQueryPort;
+        this.leadCommandPort = leadCommandPort;
+        this.analyticsQueryPort = analyticsQueryPort;
+        this.generationQueryPort = generationQueryPort;
+        this.calculator = calculator;
+        this.bandResolver = bandResolver;
+        this.emailTemplates = emailTemplates;
+        this.emailPort = emailPort;
+        this.highKmBucketFrom = highKmBucketFrom;
+        this.openTopKmFrom = openTopKmFrom;
+    }
 
     @Override
     public void requestSellValuation(ConsumerValuationCommand command) {
@@ -80,49 +122,89 @@ public class ConsumerValuationService implements ConsumerValuationUseCase {
             return;
         }
 
-        // Prefer cars matching the entered PS band; if that slice is too thin to trust, drop the
-        // PS constraint (and tell the user we did — psRelaxed). Without a PS the primary slice is
-        // simply the same-spec (fuel/4x4/year/km) window as before.
-        ConfigStatsView primary = statsFor(specFilter(command));
-        boolean psRelaxed = false;
-        if (command.ps() != null) {
-            ConfigStatsView psSpec = statsFor(psSpecFilter(command));
-            if (reliable(psSpec)) {
-                primary = psSpec;
-            } else {
-                psRelaxed = true;
-            }
-        }
-
-        ConfigStatsView modelStats = statsFor(modelFilter(command));
+        ConsumerReportData data = buildReportData(command);
 
         EmailMessage report = intent == ConsumerLead.Intent.SELL
-                ? emailTemplates.sellValuationReport(command, primary, modelStats, psRelaxed)
-                : emailTemplates.buyValuationReport(command, primary, modelStats, psRelaxed);
+                ? emailTemplates.sellValuationReport(command, data)
+                : emailTemplates.buyValuationReport(command, data);
         emailPort.send(report);
-        log.info("{} valuation report queued for {} ({} {} {})",
-                intent, command.email(), command.make(), command.model(), command.generation());
+        log.info("{} valuation report queued for {} ({} {} {}, scope {})",
+                intent, command.email(), command.make(), command.model(), command.generation(), data.scope());
     }
 
-    private ConfigStatsView statsFor(CarOfferFilterQuery filter) {
-        return calculator.overallStats(
-                analyticsQueryPort.findSoldOffers(filter),
-                analyticsQueryPort.findActiveOffers(filter));
+    // ── slice ladder ─────────────────────────────────────────────────
+
+    /** One evaluated filter scope: the query, its raw rows, and the factory-built stats. */
+    private record Slice(CarOfferFilterQuery filter,
+                         List<SoldCarRaw> sold,
+                         List<ActiveCarRaw> active,
+                         ConfigStatsView stats) {}
+
+    private record Rung(ConsumerReportData.Scope scope, CarOfferFilterQuery filter) {}
+
+    private ConsumerReportData buildReportData(ConsumerValuationCommand command) {
+        Slice generation = slice(modelFilter(command));
+
+        for (Rung rung : ladder(command)) {
+            Slice slice = slice(rung.filter());
+            if (accepted(slice)) {
+                return reportData(slice, generation, rung.scope());
+            }
+        }
+        return reportData(generation, generation, ConsumerReportData.Scope.GENERATION);
     }
 
-    /** A stats slice is trustworthy enough to stand on its own when it has a sold-price and its
-     *  price confidence is not RED (i.e. sold + active ≥ the configured red-below threshold). */
-    private static boolean reliable(ConfigStatsView stats) {
-        return stats.priceMedian() != null && stats.priceConfidence() != Confidence.RED;
+    private List<Rung> ladder(ConsumerValuationCommand command) {
+        List<Rung> rungs = new ArrayList<>();
+        if (command.ps() != null) {
+            rungs.add(new Rung(ConsumerReportData.Scope.SPEC, psSpecFilter(command)));
+        }
+        rungs.add(new Rung(
+                command.ps() != null ? ConsumerReportData.Scope.PS_RELAXED : ConsumerReportData.Scope.SPEC,
+                specFilter(command)));
+        CarOfferFilterQuery yearWidened = yearWidenedFilter(command);
+        // generation bounds can clamp the widened window back onto the spec window — skip the duplicate
+        if (!yearWidened.equals(specFilter(command))) {
+            rungs.add(new Rung(ConsumerReportData.Scope.YEAR_WIDENED, yearWidened));
+        }
+        return rungs;
     }
 
-    /** Cars like the user's: same fuel/drivetrain, year ± window, km ± window. */
-    private static CarOfferFilterQuery specFilter(ConsumerValuationCommand c) {
+    private Slice slice(CarOfferFilterQuery filter) {
+        List<SoldCarRaw> sold = analyticsQueryPort.findSoldOffers(filter);
+        List<ActiveCarRaw> active = analyticsQueryPort.findActiveOffers(filter);
+        return new Slice(filter, sold, active, calculator.overallStats(sold, active));
+    }
+
+    /**
+     * A rung is accepted once its price confidence clears RED (sold + active at or above
+     * the configured threshold) — it can then support either a sold band or a
+     * listing-anchored one. A sold price median alone is deliberately not required.
+     */
+    private static boolean accepted(Slice slice) {
+        return slice.stats().priceConfidence() != Confidence.RED;
+    }
+
+    private ConsumerReportData reportData(Slice slice, Slice generation, ConsumerReportData.Scope scope) {
+        ConsumerPriceBand band = accepted(slice)
+                ? bandResolver.resolve(
+                        slice.stats(),
+                        slice.sold().stream().map(SoldCarRaw::lastPrice).toList(),
+                        slice.active().stream().map(ActiveCarRaw::lastPrice).toList(),
+                        generation.stats())
+                : null;
+        return new ConsumerReportData(slice.stats(), generation.stats(), band, scope, slice.filter());
+    }
+
+    // ── filters ──────────────────────────────────────────────────────
+
+    /** Cars like the user's: same fuel/drivetrain, year ± window, km bucket. */
+    private CarOfferFilterQuery specFilter(ConsumerValuationCommand c) {
         return specFilterBuilder(c).build();
     }
 
     /** As {@link #specFilter} but also constrained to the PS tolerance band around the entered power. */
-    private static CarOfferFilterQuery psSpecFilter(ConsumerValuationCommand c) {
+    private CarOfferFilterQuery psSpecFilter(ConsumerValuationCommand c) {
         int tolerance = Math.max(PS_FLOOR, (int) Math.round(c.ps() * PS_RELATIVE));
         return specFilterBuilder(c)
                 .minPs(Math.max(0, c.ps() - tolerance))
@@ -130,7 +212,36 @@ public class ConsumerValuationService implements ConsumerValuationUseCase {
                 .build();
     }
 
-    private static CarOfferFilterQuery.CarOfferFilterQueryBuilder specFilterBuilder(ConsumerValuationCommand c) {
+    /**
+     * Year ± {@link #YEAR_WIDE_WINDOW}, clamped to the generation's production years —
+     * widening must never import a different generation's cars. Km window unchanged.
+     */
+    private CarOfferFilterQuery yearWidenedFilter(ConsumerValuationCommand c) {
+        int minYear = c.year() - YEAR_WIDE_WINDOW;
+        int maxYear = c.year() + YEAR_WIDE_WINDOW;
+        Optional<CarGeneration> generation =
+                generationQueryPort.findGeneration(c.make(), c.model(), c.generation());
+        if (generation.isPresent()) {
+            Integer start = generation.get().startYear();
+            Integer end = generation.get().endYear();
+            if (start != null) {
+                minYear = Math.max(minYear, start);
+            }
+            if (end != null) {
+                maxYear = Math.min(maxYear, end);
+            }
+        } else {
+            log.debug("No generation row for {} {} {} — widening years unclamped",
+                    c.make(), c.model(), c.generation());
+        }
+        // a mistyped year outside the recorded bounds must still cover itself
+        minYear = Math.min(minYear, c.year());
+        maxYear = Math.max(maxYear, c.year());
+        return specFilterBuilder(c).minYear(minYear).maxYear(maxYear).build();
+    }
+
+    private CarOfferFilterQuery.CarOfferFilterQueryBuilder specFilterBuilder(ConsumerValuationCommand c) {
+        KmBounds km = kmBounds(c.km());
         return CarOfferFilterQuery.builder()
                 .make(c.make())
                 .model(c.model())
@@ -139,11 +250,32 @@ public class ConsumerValuationService implements ConsumerValuationUseCase {
                 .allWheelDrive(c.allWheelDrive())
                 .minYear(c.year() - YEAR_WINDOW)
                 .maxYear(c.year() + YEAR_WINDOW)
-                .minKm(c.km() != null ? Math.max(0, c.km() - KM_WINDOW) : null)
-                .maxKm(c.km() != null ? c.km() + KM_WINDOW : null);
+                .minKm(km.min())
+                .maxKm(km.max());
     }
 
-    /** Whole-generation market context, and the fallback when the spec slice is too thin. */
+    private record KmBounds(Integer min, Integer max) {}
+
+    /**
+     * Normal mileage keeps the symmetric ±{@link #KM_WINDOW} window. High mileage switches
+     * to buckets: a symmetric window around e.g. 320,000 km would import much-fresher cars'
+     * prices from below while cutting off the sparse tail above, so 250–300k km cars compare
+     * within that bracket and 300k+ cars compare open-ended.
+     */
+    private KmBounds kmBounds(Integer km) {
+        if (km == null) {
+            return new KmBounds(null, null);
+        }
+        if (km >= openTopKmFrom) {
+            return new KmBounds(openTopKmFrom, null);
+        }
+        if (km >= highKmBucketFrom) {
+            return new KmBounds(highKmBucketFrom, openTopKmFrom);
+        }
+        return new KmBounds(Math.max(0, km - KM_WINDOW), km + KM_WINDOW);
+    }
+
+    /** Whole-generation market context, and the last rung of the ladder. */
     private static CarOfferFilterQuery modelFilter(ConsumerValuationCommand c) {
         return CarOfferFilterQuery.builder()
                 .make(c.make())

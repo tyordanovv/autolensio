@@ -21,7 +21,8 @@ import java.util.List;
  *       days-to-sell down</li>
  *   <li>sold rows must have lived ≥ 2 days ({@code delisted_at - listing_created_at >= 2}):
  *       dealers delete-and-repost listings to bump them, and a 0–1 day "sale" is almost
- *       never a real sale. Full repost dedup is a future task; this guard is the placeholder.</li>
+ *       never a real sale. Full repost dedup needs a seller identity from the scraper and
+ *       is a future task; this guard is the placeholder.</li>
  *   <li>{@code listing_created_at IS NOT NULL} everywhere, so row counts and day
  *       computations describe the same population</li>
  *   <li>days-to-sell comes only from sold listings; active listings supply price context

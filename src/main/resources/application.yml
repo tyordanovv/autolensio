@@ -102,6 +102,19 @@ app:
       capacity: 100
       refill-per-minute: 100
 
+analytics:
+  consumer-valuation:
+    # Below this many sold offers in the accepted slice the report anchors its band on
+    # discounted active asking prices instead of trusting a thin "sold" sample.
+    min-sold-for-sold-band: 8
+    # Asking -> expected-sale reduction used when the generation has no observable
+    # asking-over-sold gap to calibrate from.
+    negotiation-discount-pct: 8
+    # High-mileage cars compare within buckets instead of a symmetric ±25k km window:
+    # [high-km-bucket-from, open-top-km-from) and [open-top-km-from, ∞).
+    high-km-bucket-from: 250000
+    open-top-km-from: 300000
+
 # Admin stuff:
 security:
   admin-emails:

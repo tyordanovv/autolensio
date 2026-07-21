@@ -1,9 +1,10 @@
 package com.autolendio.autolendio_analytics.application.email;
 
+import com.autolendio.autolendio_analytics.application.dto.consumer.ConsumerPriceBand;
+import com.autolendio.autolendio_analytics.application.dto.consumer.ConsumerReportData;
 import com.autolendio.autolendio_analytics.application.dto.consumer.ConsumerValuationCommand;
 import com.autolendio.autolendio_analytics.domain.model.EmailMessage;
 import com.autolendio.autolendio_analytics.domain.model.analytics.ConfigStatsView;
-import com.autolendio.autolendio_analytics.domain.model.analytics.Confidence;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
@@ -19,6 +20,11 @@ import java.util.Map;
  * and "above market" to a buyer). Unlike {@link EmailTemplates} the inputs here are raw
  * form values typed by anonymous visitors, so every dynamic string goes through
  * {@link #esc(String)} before it is placed into the HTML.
+ * <p>
+ * The service decides everything statistical ({@link ConsumerReportData}: which ladder
+ * rung, which price band, from what source); this class only renders. Per email at most
+ * one scope note (how far the search had to widen) and one caution note (band not backed
+ * by a solid sold sample) appear, so low-data reports do not drown in disclaimers.
  */
 @Component
 public class ConsumerReportEmailTemplates {
@@ -36,7 +42,8 @@ public class ConsumerReportEmailTemplates {
             String lowLabel,
             String midLabel,
             String highLabel,
-            String priceExplainer,
+            String priceExplainer,        // band built from recorded sales
+            String listingPriceExplainer, // band anchored on discounted asking prices
             String dtsTitle,
             String dtsBody,          // format args: median days, optional range suffix
             boolean showAskingGap    // buyers get the asking-vs-sold negotiation hint
@@ -51,6 +58,11 @@ public class ConsumerReportEmailTemplates {
             Цените са на база <strong>реално продадени</strong> автомобили през последните 90 дни, не обявени цени.
             Долната граница е ориентир за бърза продажба, горната — при повече търпение.
             """,
+            """
+            За тази конфигурация има малко реални продажби през последните 90 дни, затова оценката
+            стъпва на цените на <strong>текущите обяви</strong>, намалени с типичната отстъпка при преговори.
+            Долната граница е ориентир за бърза продажба, горната — при повече търпение.
+            """,
             "Колко бързо се продава?",
             "Подобни автомобили намират купувач за около <strong>%d дни</strong>%s.",
             false);
@@ -62,6 +74,11 @@ public class ConsumerReportEmailTemplates {
             "Над пазара",
             """
             Цените са на база <strong>реално продадени</strong> автомобили през последните 90 дни, не обявени цени.
+            Цена под долната граница обикновено е изгодна сделка, а над горната — плащаш повече от пазара.
+            """,
+            """
+            За тази конфигурация има малко реални продажби през последните 90 дни, затова оценката
+            стъпва на цените на <strong>текущите обяви</strong>, намалени с типичната отстъпка при преговори.
             Цена под долната граница обикновено е изгодна сделка, а над горната — плащаш повече от пазара.
             """,
             "Колко бързо се продават?",
@@ -79,53 +96,22 @@ public class ConsumerReportEmailTemplates {
         this.siteUrl = siteUrl;
     }
 
-    /**
-     * @param specStats  stats for cars matching the user's spec (fuel/4x4, year and km windows)
-     * @param modelStats whole-generation stats — market context and the fallback price source
-     */
-    public EmailMessage sellValuationReport(ConsumerValuationCommand car,
-                                            ConfigStatsView specStats,
-                                            ConfigStatsView modelStats) {
-        return sellValuationReport(car, specStats, modelStats, false);
-    }
-
-    /**
-     * @param psRelaxed the spec slice dropped the entered PS band because too few cars matched it,
-     *                  so {@code specStats} covers all power variants — the report must say so.
-     */
-    public EmailMessage sellValuationReport(ConsumerValuationCommand car,
-                                            ConfigStatsView specStats,
-                                            ConfigStatsView modelStats,
-                                            boolean psRelaxed) {
+    public EmailMessage sellValuationReport(ConsumerValuationCommand car, ConsumerReportData data) {
         String subject = "Пазарна оценка на твоя %s %s".formatted(car.make(), car.model());
-        return new EmailMessage(car.email(), subject, buildHtml(car, specStats, modelStats, SELL_COPY, psRelaxed));
+        return new EmailMessage(car.email(), subject, buildHtml(car, data, SELL_COPY));
     }
 
-    public EmailMessage buyValuationReport(ConsumerValuationCommand car,
-                                           ConfigStatsView specStats,
-                                           ConfigStatsView modelStats) {
-        return buyValuationReport(car, specStats, modelStats, false);
-    }
-
-    public EmailMessage buyValuationReport(ConsumerValuationCommand car,
-                                           ConfigStatsView specStats,
-                                           ConfigStatsView modelStats,
-                                           boolean psRelaxed) {
+    public EmailMessage buyValuationReport(ConsumerValuationCommand car, ConsumerReportData data) {
         String subject = "Реалната цена на %s %s".formatted(car.make(), car.model());
-        return new EmailMessage(car.email(), subject, buildHtml(car, specStats, modelStats, BUY_COPY, psRelaxed));
+        return new EmailMessage(car.email(), subject, buildHtml(car, data, BUY_COPY));
     }
 
-    private String buildHtml(ConsumerValuationCommand car,
-                             ConfigStatsView spec,
-                             ConfigStatsView model,
-                             ReportCopy copy,
-                             boolean psRelaxed) {
-        // Prefer the spec slice; if it has no sold-price signal, fall back to the whole generation.
-        boolean usedFallback = spec.priceMedian() == null && model.priceMedian() != null;
-        ConfigStatsView priceSource = usedFallback ? model : spec;
-        Integer dtsMedian = spec.dtsMedian() != null ? spec.dtsMedian() : model.dtsMedian();
-        Integer dtsP25 = spec.dtsMedian() != null ? spec.dtsP25() : model.dtsP25();
-        Integer dtsP75 = spec.dtsMedian() != null ? spec.dtsP75() : model.dtsP75();
+    private String buildHtml(ConsumerValuationCommand car, ConsumerReportData data, ReportCopy copy) {
+        ConfigStatsView slice = data.sliceStats();
+        ConfigStatsView model = data.modelStats();
+        Integer dtsMedian = slice.dtsMedian() != null ? slice.dtsMedian() : model.dtsMedian();
+        Integer dtsP25 = slice.dtsMedian() != null ? slice.dtsP25() : model.dtsP25();
+        Integer dtsP75 = slice.dtsMedian() != null ? slice.dtsP75() : model.dtsP75();
 
         return """
                 <!DOCTYPE html>
@@ -152,12 +138,11 @@ public class ConsumerReportEmailTemplates {
                               <h2 style="margin:0 0 8px;color:#111827;font-size:20px;font-weight:600;">%s</h2>
                 """.formatted(copy.title())
                 + carSummary(car)
-                + priceSection(priceSource, copy)
-                + psRelaxedNote(psRelaxed, car)
-                + fallbackNote(usedFallback, car)
+                + priceSection(data.band(), copy)
+                + scopeNote(data, car)
                 + daysToSellSection(dtsMedian, dtsP25, dtsP75, copy)
                 + marketContextSection(car, model, copy)
-                + lowConfidenceNote(priceSource)
+                + cautionNote(data.band())
                 + ctaSection()
                 + """
                             </td>
@@ -208,19 +193,22 @@ public class ConsumerReportEmailTemplates {
                 """.formatted(esc(car.make()), esc(car.model()), esc(car.generation()), details);
     }
 
-    private static String priceSection(ConfigStatsView stats, ReportCopy copy) {
-        if (stats.priceMedian() == null) {
+    private static String priceSection(ConsumerPriceBand band, ReportCopy copy) {
+        if (band == null) {
             return """
                     <table width="100%" cellpadding="0" cellspacing="0" style="background-color:#fef3c7;border-left:4px solid #f59e0b;border-radius:4px;margin-bottom:28px;">
                       <tr>
                         <td style="padding:16px 20px;color:#92400e;font-size:14px;line-height:1.5;">
-                          <strong>Няма достатъчно данни за продадени автомобили от този модел през последните 90 дни.</strong><br/>
+                          <strong>Няма достатъчно данни за този модел, за да дадем надеждна оценка.</strong><br/>
                           Следим пазара непрекъснато — опитай отново след няколко седмици.
                         </td>
                       </tr>
                     </table>
                     """;
         }
+        String explainer = band.source() == ConsumerPriceBand.Source.LISTING_ANCHORED
+                ? copy.listingPriceExplainer()
+                : copy.priceExplainer();
         return """
                 <table width="100%%" cellpadding="0" cellspacing="0" style="margin-bottom:28px;">
                   <tr>
@@ -242,38 +230,47 @@ public class ConsumerReportEmailTemplates {
                   %s
                 </p>
                 """.formatted(
-                copy.lowLabel(), formatPrice(stats.priceP25()),
-                copy.midLabel(), formatPrice(stats.priceMedian()),
-                copy.highLabel(), formatPrice(stats.priceP75()),
-                copy.priceExplainer());
+                copy.lowLabel(), formatPrice(band.low()),
+                copy.midLabel(), formatPrice(band.mid()),
+                copy.highLabel(), formatPrice(band.high()),
+                explainer);
     }
 
-    private static String psRelaxedNote(boolean psRelaxed, ConsumerValuationCommand car) {
-        if (!psRelaxed || car.ps() == null) {
+    /**
+     * At most one note about how far the search had to widen. Skipped entirely when
+     * there is no band — the no-data box already says everything.
+     */
+    private static String scopeNote(ConsumerReportData data, ConsumerValuationCommand car) {
+        if (data.band() == null) {
             return "";
         }
+        return switch (data.scope()) {
+            case SPEC -> "";
+            case PS_RELAXED -> note("""
+                    За точно тази мощност (~%d к.с.) няма достатъчно скорошни данни, затова оценката
+                    включва всички мощностни варианти на %s %s.
+                    """.formatted(car.ps(), esc(car.make()), esc(car.model())));
+            case YEAR_WIDENED -> note("""
+                    За точно тази конфигурация има малко скорошни данни, затова оценката включва
+                    близки години от същото поколение (%d–%d г.).
+                    """.formatted(data.sliceFilter().getMinYear(), data.sliceFilter().getMaxYear()));
+            case GENERATION -> note("""
+                    За точно тази конфигурация има малко скорошни данни, затова оценката е на база всички
+                    %s %s (%s).
+                    """.formatted(esc(car.make()), esc(car.model()), esc(car.generation())));
+        };
+    }
+
+    private static String note(String text) {
         return """
                 <table width="100%%" cellpadding="0" cellspacing="0" style="background-color:#eff6ff;border-left:4px solid #1a56db;border-radius:4px;margin-top:-16px;margin-bottom:24px;">
                   <tr>
                     <td style="padding:16px 20px;color:#1e40af;font-size:13px;line-height:1.6;">
-                      За точно тази мощност (~%d к.с.) няма достатъчно скорошни продажби, затова оценката
-                      включва всички мощностни варианти на %s %s.
+                      %s
                     </td>
                   </tr>
                 </table>
-                """.formatted(car.ps(), esc(car.make()), esc(car.model()));
-    }
-
-    private static String fallbackNote(boolean usedFallback, ConsumerValuationCommand car) {
-        if (!usedFallback) {
-            return "";
-        }
-        return """
-                <p style="margin:-16px 0 28px;color:#6b7280;font-size:13px;line-height:1.6;">
-                  За точно тази конфигурация има малко скорошни продажби, затова оценката е на база всички
-                  %s %s (%s).
-                </p>
-                """.formatted(esc(car.make()), esc(car.model()), esc(car.generation()));
+                """.formatted(text);
     }
 
     private static String daysToSellSection(Integer median, Integer p25, Integer p75, ReportCopy copy) {
@@ -310,22 +307,23 @@ public class ConsumerReportEmailTemplates {
         return """
                 <p style="margin:0 0 28px;color:#374151;font-size:14px;line-height:1.7;">
                   <strong>Пазарът за %s %s (%s):</strong><br/>
-                  %d продадени и %d активни обяви през последните 90 дни.%s%s
+                  %d продадени обяви през последните 90 дни и %d активни обяви в момента.%s%s
                 </p>
                 """.formatted(
                 esc(car.make()), esc(car.model()), esc(car.generation()),
                 model.soldCount(), model.activeCount(), asking, gap);
     }
 
-    private static String lowConfidenceNote(ConfigStatsView priceSource) {
-        if (priceSource.priceMedian() == null || priceSource.priceConfidence() != Confidence.RED) {
+    /** Amber caution whenever the band is not backed by a solid sold sample. */
+    private static String cautionNote(ConsumerPriceBand band) {
+        if (band == null || !band.lowCertainty()) {
             return "";
         }
         return """
                 <table width="100%" cellpadding="0" cellspacing="0" style="background-color:#fef3c7;border-left:4px solid #f59e0b;border-radius:4px;margin-bottom:28px;">
                   <tr>
                     <td style="padding:16px 20px;color:#92400e;font-size:14px;line-height:1.5;">
-                      Оценката е ориентировъчна — базирана е на малък брой скорошни продажби.
+                      Оценката е ориентировъчна — базирана е на ограничени пазарни данни за тази конфигурация.
                     </td>
                   </tr>
                 </table>
@@ -357,7 +355,7 @@ public class ConsumerReportEmailTemplates {
     private static String formatNumber(long value) {
         // European style with a no-break space (U+00A0) as thousands separator: 12 500
         DecimalFormatSymbols symbols = new DecimalFormatSymbols(Locale.ROOT);
-        symbols.setGroupingSeparator(' ');
+        symbols.setGroupingSeparator(' ');
         return new DecimalFormat("#,##0", symbols).format(value);
     }
 

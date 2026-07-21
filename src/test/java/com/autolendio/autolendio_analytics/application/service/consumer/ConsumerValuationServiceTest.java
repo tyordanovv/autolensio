@@ -1,13 +1,16 @@
 package com.autolendio.autolendio_analytics.application.service.consumer;
 
 import com.autolendio.autolendio_analytics.application.dto.consumer.ConsumerValuationCommand;
+import com.autolendio.autolendio_analytics.application.dto.model.ActiveCarRaw;
 import com.autolendio.autolendio_analytics.application.dto.model.CarOfferFilterQuery;
 import com.autolendio.autolendio_analytics.application.dto.model.SoldCarRaw;
 import com.autolendio.autolendio_analytics.application.email.ConsumerReportEmailTemplates;
 import com.autolendio.autolendio_analytics.application.service.analytics.ConfigStatsFactory;
 import com.autolendio.autolendio_analytics.application.service.analytics.SoldCarAnalyticsCalculator;
+import com.autolendio.autolendio_analytics.domain.model.CarGeneration;
 import com.autolendio.autolendio_analytics.domain.model.ConsumerLead;
 import com.autolendio.autolendio_analytics.domain.model.EmailMessage;
+import com.autolendio.autolendio_analytics.domain.port.out.CarGenerationQueryPort;
 import com.autolendio.autolendio_analytics.domain.port.out.CarOfferModelAnalyticsQueryPort;
 import com.autolendio.autolendio_analytics.domain.port.out.ConsumerLeadCommandPort;
 import com.autolendio.autolendio_analytics.domain.port.out.ConsumerLeadQueryPort;
@@ -39,6 +42,7 @@ class ConsumerValuationServiceTest {
     @Mock private ConsumerLeadQueryPort leadQueryPort;
     @Mock private ConsumerLeadCommandPort leadCommandPort;
     @Mock private CarOfferModelAnalyticsQueryPort analyticsQueryPort;
+    @Mock private CarGenerationQueryPort generationQueryPort;
     @Mock private EmailNotificationPort emailPort;
 
     private ConsumerValuationService service;
@@ -53,16 +57,18 @@ class ConsumerValuationServiceTest {
                 leadQueryPort,
                 leadCommandPort,
                 analyticsQueryPort,
+                generationQueryPort,
                 new SoldCarAnalyticsCalculator(new ConfigStatsFactory(5, 15, 5, 15)),
+                new ConsumerPriceBandResolver(8, 8.0),
                 new ConsumerReportEmailTemplates("", "https://autolensio.com"),
-                emailPort);
+                emailPort,
+                250_000,
+                300_000);
     }
 
     @Test
     void firstRequestSavesLeadWithCountOneAndSendsReport() {
-        when(leadQueryPort.find(anyString(), any())).thenReturn(Optional.empty());
-        when(analyticsQueryPort.findSoldOffers(any())).thenReturn(List.of());
-        when(analyticsQueryPort.findActiveOffers(any())).thenReturn(List.of());
+        stubEmptyOffers();
 
         service.requestSellValuation(command);
 
@@ -81,9 +87,7 @@ class ConsumerValuationServiceTest {
 
     @Test
     void buyRequestSavesBuyLeadAndSendsBuyReport() {
-        when(leadQueryPort.find(anyString(), any())).thenReturn(Optional.empty());
-        when(analyticsQueryPort.findSoldOffers(any())).thenReturn(List.of());
-        when(analyticsQueryPort.findActiveOffers(any())).thenReturn(List.of());
+        stubEmptyOffers();
 
         service.requestBuyValuation(command);
 
@@ -153,45 +157,98 @@ class ConsumerValuationServiceTest {
         assertEquals("+359000000000", leadCaptor.getValue().getPhone());
     }
 
+    // ── ladder / filter construction ─────────────────────────────────
+
     @Test
     void queriesSpecSliceWithYearAndKmWindowsAndWholeGenerationContext() {
-        when(leadQueryPort.find(anyString(), any())).thenReturn(Optional.empty());
-        when(analyticsQueryPort.findSoldOffers(any())).thenReturn(List.of());
-        when(analyticsQueryPort.findActiveOffers(any())).thenReturn(List.of());
+        stubEmptyOffers();
 
         service.requestSellValuation(command);
 
-        ArgumentCaptor<CarOfferFilterQuery> filterCaptor = ArgumentCaptor.forClass(CarOfferFilterQuery.class);
-        verify(analyticsQueryPort, times(2)).findSoldOffers(filterCaptor.capture());
+        // generation context first, then spec, then the year-widened rung
+        List<CarOfferFilterQuery> filters = capturedSoldFilters(3);
 
-        CarOfferFilterQuery spec = filterCaptor.getAllValues().get(0);
+        CarOfferFilterQuery generation = filters.get(0);
+        assertEquals("BMW", generation.getMake());
+        assertNull(generation.getMinYear());
+        assertNull(generation.getEngine());
+
+        CarOfferFilterQuery spec = filters.get(1);
         assertEquals(2015, spec.getMinYear());
         assertEquals(2017, spec.getMaxYear());
         assertEquals(155_000, spec.getMinKm());
         assertEquals(205_000, spec.getMaxKm());
         assertEquals("diesel", spec.getEngine());
         assertEquals(false, spec.getAllWheelDrive());
-
-        CarOfferFilterQuery generation = filterCaptor.getAllValues().get(1);
-        assertEquals("BMW", generation.getMake());
-        assertNull(generation.getMinYear());
-        assertNull(generation.getEngine());
     }
 
     @Test
     void kmWindowIsClampedAtZeroForLowMileageCars() {
-        when(leadQueryPort.find(anyString(), any())).thenReturn(Optional.empty());
-        when(analyticsQueryPort.findSoldOffers(any())).thenReturn(List.of());
-        when(analyticsQueryPort.findActiveOffers(any())).thenReturn(List.of());
+        stubEmptyOffers();
 
         ConsumerValuationCommand lowKm = new ConsumerValuationCommand(
                 "client@example.com", null,
                 "BMW", "3 Series", "F30", "diesel", false, 2023, 10_000, null);
         service.requestSellValuation(lowKm);
 
-        ArgumentCaptor<CarOfferFilterQuery> filterCaptor = ArgumentCaptor.forClass(CarOfferFilterQuery.class);
-        verify(analyticsQueryPort, times(2)).findSoldOffers(filterCaptor.capture());
-        assertEquals(0, filterCaptor.getAllValues().get(0).getMinKm());
+        assertEquals(0, capturedSoldFilters(3).get(1).getMinKm());
+    }
+
+    @Test
+    void highMileageUsesOpenEndedTopBucket() {
+        stubEmptyOffers();
+
+        ConsumerValuationCommand highKm = new ConsumerValuationCommand(
+                "client@example.com", null,
+                "Audi", "A8", "D4", "diesel", true, 2015, 320_000, null);
+        service.requestSellValuation(highKm);
+
+        CarOfferFilterQuery spec = capturedSoldFilters(3).get(1);
+        assertEquals(300_000, spec.getMinKm());
+        assertNull(spec.getMaxKm());
+    }
+
+    @Test
+    void upperMidMileageUsesFixedHighKmBucket() {
+        stubEmptyOffers();
+
+        ConsumerValuationCommand midHighKm = new ConsumerValuationCommand(
+                "client@example.com", null,
+                "BMW", "3 Series", "F30", "diesel", false, 2016, 260_000, null);
+        service.requestSellValuation(midHighKm);
+
+        CarOfferFilterQuery spec = capturedSoldFilters(3).get(1);
+        assertEquals(250_000, spec.getMinKm());
+        assertEquals(300_000, spec.getMaxKm());
+    }
+
+    @Test
+    void yearWidenedRungIsClampedToGenerationBounds() {
+        stubEmptyOffers();
+        when(generationQueryPort.findGeneration("BMW", "3 Series", "F30"))
+                .thenReturn(Optional.of(CarGeneration.create("BMW", "3 Series", "F30", 2012, 2016, null)));
+
+        service.requestSellValuation(command);   // year 2016 -> ±2 = 2014..2018, clamped to ..2016
+
+        CarOfferFilterQuery widened = capturedSoldFilters(3).get(2);
+        assertEquals(2014, widened.getMinYear());
+        assertEquals(2016, widened.getMaxYear());
+        // km window must not widen with the years — km outweighs year inside a generation
+        assertEquals(155_000, widened.getMinKm());
+        assertEquals(205_000, widened.getMaxKm());
+    }
+
+    @Test
+    void skipsYearWidenedRungWhenBoundsClampItOntoTheSpecWindow() {
+        stubEmptyOffers();
+        when(generationQueryPort.findGeneration("BMW", "3 Series", "F30"))
+                .thenReturn(Optional.of(CarGeneration.create("BMW", "3 Series", "F30", 2015, 2017, null)));
+
+        service.requestSellValuation(command);   // widened 2015..2017 == spec window -> duplicate rung skipped
+
+        List<CarOfferFilterQuery> filters = capturedSoldFilters(2);
+        assertNull(filters.get(0).getMinYear());          // generation context
+        assertEquals(2015, filters.get(1).getMinYear());  // spec
     }
 
     @Test
@@ -233,10 +290,8 @@ class ConsumerValuationServiceTest {
 
         service.requestSellValuation(command);   // command has null ps
 
-        // only the spec and whole-generation slices are queried — no PS-band slice
-        ArgumentCaptor<CarOfferFilterQuery> captor = ArgumentCaptor.forClass(CarOfferFilterQuery.class);
-        verify(analyticsQueryPort, times(2)).findSoldOffers(captor.capture());
-        assertTrue(captor.getAllValues().stream().allMatch(f -> f.getMinPs() == null));
+        // generation, spec and year-widened slices only — no PS-band slice
+        assertTrue(capturedSoldFilters(3).stream().allMatch(f -> f.getMinPs() == null));
     }
 
     @Test
@@ -259,7 +314,11 @@ class ConsumerValuationServiceTest {
     void relaxesPsBandAndInformsUserWhenTooFewMatchThatPower() {
         when(leadQueryPort.find(anyString(), any())).thenReturn(Optional.empty());
         when(analyticsQueryPort.findSoldOffers(any())).thenReturn(List.of());
-        // only 2 sales at this power -> price confidence RED -> not reliable -> relax
+        // only 2 sales at this power -> price confidence RED -> rung rejected -> relax;
+        // the PS-free spec slice has enough sales to stand on its own
+        when(analyticsQueryPort.findSoldOffers(
+                argThat(f -> f != null && f.getMinPs() == null && f.getMinYear() != null)))
+                .thenReturn(soldRows(6));
         when(analyticsQueryPort.findSoldOffers(argThat(f -> f != null && f.getMinPs() != null)))
                 .thenReturn(soldRows(2));
         when(analyticsQueryPort.findActiveOffers(any())).thenReturn(List.of());
@@ -267,6 +326,27 @@ class ConsumerValuationServiceTest {
         service.requestSellValuation(withPs(150));
 
         assertTrue(captureEmail().htmlBody().contains("всички мощностни варианти"));
+    }
+
+    @Test
+    void anchorsBandOnDiscountedAskingPricesWhenSoldMedianExceedsAskingMedian() {
+        when(leadQueryPort.find(anyString(), any())).thenReturn(Optional.empty());
+        when(analyticsQueryPort.findSoldOffers(any())).thenReturn(List.of());
+        when(analyticsQueryPort.findActiveOffers(any())).thenReturn(List.of());
+        // relist-contaminated spec slice: 6 "sales" at 25k against 6 live listings at 20k
+        when(analyticsQueryPort.findSoldOffers(argThat(f -> f != null && f.getMinYear() != null)))
+                .thenReturn(soldRows(6, "25000"));
+        when(analyticsQueryPort.findActiveOffers(argThat(f -> f != null && f.getMinYear() != null)))
+                .thenReturn(activeRows(6, "20000"));
+
+        service.requestSellValuation(command);
+
+        String body = captureEmail().htmlBody();
+        // 20 000 × 0.92 (default 8% negotiation discount) — the fake 25k sales must not headline
+        assertTrue(body.contains("18 400 €"));
+        assertFalse(body.contains("25 000 €"));
+        assertTrue(body.contains("текущите обяви"));
+        assertTrue(body.contains("ориентировъчна"));
     }
 
     @Test
@@ -284,6 +364,12 @@ class ConsumerValuationServiceTest {
         when(leadQueryPort.find(anyString(), any())).thenReturn(Optional.empty());
         when(analyticsQueryPort.findSoldOffers(any())).thenReturn(List.of());
         when(analyticsQueryPort.findActiveOffers(any())).thenReturn(List.of());
+    }
+
+    private List<CarOfferFilterQuery> capturedSoldFilters(int expectedCount) {
+        ArgumentCaptor<CarOfferFilterQuery> captor = ArgumentCaptor.forClass(CarOfferFilterQuery.class);
+        verify(analyticsQueryPort, times(expectedCount)).findSoldOffers(captor.capture());
+        return captor.getAllValues();
     }
 
     private CarOfferFilterQuery capturePsSpecFilter() {
@@ -308,9 +394,18 @@ class ConsumerValuationServiceTest {
     }
 
     private static List<SoldCarRaw> soldRows(int count) {
-        SoldCarRaw row = new SoldCarRaw("diesel", "automatic", 150_000,
-                new BigDecimal("12000"), LocalDate.now().minusDays(30), LocalDate.now().minusDays(10));
+        return soldRows(count, "12000");
+    }
+
+    private static List<SoldCarRaw> soldRows(int count, String price) {
+        SoldCarRaw row = new SoldCarRaw("diesel", "automatic", 180_000,
+                new BigDecimal(price), LocalDate.now().minusDays(30), LocalDate.now().minusDays(10));
         return Collections.nCopies(count, row);
+    }
+
+    private static List<ActiveCarRaw> activeRows(int count, String price) {
+        return Collections.nCopies(count,
+                new ActiveCarRaw("diesel", "automatic", 180_000, new BigDecimal(price)));
     }
 
     private static ConsumerLead existingLead(Instant lastRequestedAt, int requestCount) {

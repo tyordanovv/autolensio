@@ -206,8 +206,12 @@ public class SoldCarAnalyticsCalculator {
         return value != null ? (int) Math.round(value) : null;
     }
 
-    /** PERCENTILE_CONT-style linear interpolation over sorted prices, rounded to whole currency units. */
-    private static BigDecimal percentilePrice(List<BigDecimal> sortedValues, double percentile) {
+    /**
+     * PERCENTILE_CONT-style linear interpolation over sorted prices, rounded to whole
+     * currency units. Public so the consumer price-band resolver interpolates identically
+     * to every other surface; input must already be sorted ascending.
+     */
+    public static BigDecimal percentilePrice(List<BigDecimal> sortedValues, double percentile) {
         Double value = interpolate(sortedValues.stream().map(BigDecimal::doubleValue).toList(), percentile);
         return value != null ? BigDecimal.valueOf(value).setScale(0, RoundingMode.HALF_UP) : null;
     }
