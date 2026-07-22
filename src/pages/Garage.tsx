@@ -318,7 +318,6 @@ const Garage = () => {
           <Button data-tour="garage-add-button" onClick={openAdd} className="gap-2 flex-shrink-0">
             <Plus className="h-4 w-4" />
             <span className="hidden sm:inline">{t('garage.addCar')}</span>
-            <span className="sm:hidden">+</span>
           </Button>
         </div>
 
