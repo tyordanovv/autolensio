@@ -20,6 +20,7 @@ import {
 import { Button } from '@/components/ui/button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { TOURS } from '@/config/tours';
+import { cn } from '@/lib/utils';
 
 export function AppSidebar() {
   const { state, isMobile, setOpenMobile } = useSidebar();
@@ -59,13 +60,25 @@ export function AppSidebar() {
     localStorage.setItem('app-language', next);
   };
 
+  // Collapsed, w-full resolves against the 1rem left inside p-4 and crushes the
+  // icons, so pin them to the same 2rem box the nav buttons collapse to.
+  const footerButtonClass = cn(
+    'text-sidebar-foreground/70 hover:text-sidebar-foreground hover:bg-sidebar-accent',
+    collapsed ? 'h-8 w-8 justify-center p-0' : 'w-full justify-start',
+  );
+
   return (
     <Sidebar collapsible="icon">
       <SidebarContent>
-        {/* Logo */}
-        <div className="p-4 border-b border-sidebar-border">
-          <div className="flex items-center gap-3">
-            <img src={"/logo.jpg"} alt="Autolensio" className="w-10 h-10 rounded-xl flex-shrink-0" />
+        {/* Logo. Collapsed, the rail is only 3rem wide, so it has to drop to the
+            same p-2 + 2rem box the nav items below already collapse to. */}
+        <div className={cn('border-b border-sidebar-border', collapsed ? 'p-2' : 'p-4')}>
+          <div className={cn('flex items-center', collapsed ? 'justify-center' : 'gap-3')}>
+            <img
+              src={"/logo.jpg"}
+              alt="Autolensio"
+              className={cn('rounded-xl flex-shrink-0 object-cover', collapsed ? 'h-8 w-8' : 'h-10 w-10')}
+            />
             {!collapsed && (
               <span className="font-semibold text-sidebar-foreground">{t('nav.appName')}</span>
             )}
@@ -105,7 +118,7 @@ export function AppSidebar() {
       </SidebarContent>
 
       <SidebarFooter>
-        <div className="p-4 border-t border-sidebar-border space-y-2">
+        <div className={cn('border-t border-sidebar-border', collapsed ? 'p-2 space-y-1' : 'p-4 space-y-2')}>
           {!collapsed && (
             <div className="text-sm text-sidebar-foreground/70 truncate pb-1">
               {user?.email}
@@ -117,7 +130,7 @@ export function AppSidebar() {
             variant="ghost"
             size={collapsed ? 'icon' : 'sm'}
             onClick={toggleTheme}
-            className="w-full justify-start text-sidebar-foreground/70 hover:text-sidebar-foreground hover:bg-sidebar-accent"
+            className={footerButtonClass}
           >
             {theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
             {!collapsed && <span className="ml-2">{theme === 'dark' ? 'Light mode' : 'Dark mode'}</span>}
@@ -128,7 +141,7 @@ export function AppSidebar() {
             variant="ghost"
             size={collapsed ? 'icon' : 'sm'}
             onClick={toggleLang}
-            className="w-full justify-start text-sidebar-foreground/70 hover:text-sidebar-foreground hover:bg-sidebar-accent"
+            className={footerButtonClass}
           >
             <Globe className="h-4 w-4" />
             {!collapsed && <span className="ml-2">{i18n.language === 'bg' ? 'English' : 'Български'}</span>}
@@ -140,7 +153,7 @@ export function AppSidebar() {
               <Button
                 variant="ghost"
                 size={collapsed ? 'icon' : 'sm'}
-                className="w-full justify-start text-sidebar-foreground/70 hover:text-sidebar-foreground hover:bg-sidebar-accent"
+                className={footerButtonClass}
               >
                 <HelpCircle className="h-4 w-4" />
                 {!collapsed && <span className="ml-2">{t('onboarding.replayMenu.trigger')}</span>}
@@ -164,7 +177,7 @@ export function AppSidebar() {
             variant="ghost"
             size={collapsed ? 'icon' : 'sm'}
             onClick={logout}
-            className="w-full justify-start text-sidebar-foreground/70 hover:text-sidebar-foreground hover:bg-sidebar-accent"
+            className={footerButtonClass}
           >
             <LogOut className="h-4 w-4" />
             {!collapsed && <span className="ml-2">{t('nav.logout')}</span>}
