@@ -15,7 +15,7 @@ interface SoldPerformanceTableProps {
   isLoading: boolean;
 }
 
-type SortField = 'make' | 'model' | 'dtsMedian';
+type SortField = 'name' | 'dtsMedian';
 type SortDirection = 'asc' | 'desc';
 
 const ITEMS_PER_PAGE = 10;
@@ -43,8 +43,12 @@ const SoldPerformanceTable = ({ data, isLoading }: SoldPerformanceTableProps) =>
     result.sort((a, b) => {
       const modifier = sortDirection === 'asc' ? 1 : -1;
 
-      if (sortField === 'make' || sortField === 'model') {
-        return a[sortField].localeCompare(b[sortField]) * modifier;
+      if (sortField === 'name') {
+        const byName =
+          a.make.localeCompare(b.make) ||
+          a.model.localeCompare(b.model) ||
+          a.computedGeneration.localeCompare(b.computedGeneration);
+        return byName * modifier;
       }
       // dtsMedian: nulls always sort last regardless of direction
       const aVal = a.stats.dtsMedian;
@@ -66,7 +70,7 @@ const SoldPerformanceTable = ({ data, isLoading }: SoldPerformanceTableProps) =>
       setSortDirection(sortDirection === 'asc' ? 'desc' : 'asc');
     } else {
       setSortField(field);
-      setSortDirection('desc');
+      setSortDirection(field === 'name' ? 'asc' : 'desc');
     }
   };
 
@@ -116,16 +120,10 @@ const SoldPerformanceTable = ({ data, isLoading }: SoldPerformanceTableProps) =>
           <TableHeader>
             <TableRow className="bg-secondary/50 hover:bg-secondary/50">
               <TableHead>
-                <Button variant="ghost" size="sm" onClick={() => handleSort('make')} className="font-medium text-muted-foreground hover:text-foreground -ml-3 text-xs sm:text-sm">
-                  {t('soldPerformance.make')} <ArrowUpDown className="ml-1 sm:ml-2 h-3 w-3 sm:h-4 sm:w-4" />
+                <Button variant="ghost" size="sm" onClick={() => handleSort('name')} className="font-medium text-muted-foreground hover:text-foreground -ml-3 text-xs sm:text-sm">
+                  {t('soldPerformance.vehicle')} <ArrowUpDown className="ml-1 sm:ml-2 h-3 w-3 sm:h-4 sm:w-4" />
                 </Button>
               </TableHead>
-              <TableHead>
-                <Button variant="ghost" size="sm" onClick={() => handleSort('model')} className="font-medium text-muted-foreground hover:text-foreground -ml-3 text-xs sm:text-sm">
-                  {t('soldPerformance.model')} <ArrowUpDown className="ml-1 sm:ml-2 h-3 w-3 sm:h-4 sm:w-4" />
-                </Button>
-              </TableHead>
-              <TableHead className="text-xs sm:text-sm">{t('soldPerformance.generation')}</TableHead>
               <TableHead>
                 <Button variant="ghost" size="sm" onClick={() => handleSort('dtsMedian')} className="font-medium text-muted-foreground hover:text-foreground -ml-3 text-xs sm:text-sm">
                   {t('soldPerformance.avgDaysToSell')} <ArrowUpDown className="ml-1 sm:ml-2 h-3 w-3 sm:h-4 sm:w-4" />
@@ -152,12 +150,15 @@ const SoldPerformanceTable = ({ data, isLoading }: SoldPerformanceTableProps) =>
                   }}
                   className="cursor-pointer hover:bg-secondary/50 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
                 >
-                  <TableCell className="font-medium text-foreground text-xs sm:text-sm">{item.make}</TableCell>
-                  <TableCell className="text-foreground text-xs sm:text-sm">{item.model}</TableCell>
                   <TableCell>
-                    <span className="px-2 py-1 rounded-md bg-primary/10 text-primary text-xs sm:text-sm">
-                      {item.computedGeneration}
-                    </span>
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                      <span className="font-medium text-foreground text-xs sm:text-sm">
+                        {item.make} {item.model}
+                      </span>
+                      <span className="px-2 py-0.5 rounded-md bg-primary/10 text-primary text-xs whitespace-nowrap">
+                        {item.computedGeneration}
+                      </span>
+                    </div>
                   </TableCell>
                   <TableCell>
                     <div className="flex items-center gap-2">
