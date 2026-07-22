@@ -9,6 +9,9 @@ export const en = {
     savedConfigs: 'Saved Configurations',
     profile: 'Profile',
     garage: 'Garage',
+    analyticsDetail: 'Model Analytics',
+    carDetails: 'Car Details',
+    toggleMenu: 'Menu',
     comingSoon: 'This section is not yet active',
   },
   dashboard: {
@@ -30,6 +33,7 @@ export const en = {
     make: 'Make',
     model: 'Model',
     generation: 'Generation',
+    vehicle: 'Vehicle',
     soldUnits: 'Sold Units',
     avgDaysToSell: 'Time to Sell',
     noResults: 'No results found for',
@@ -349,7 +353,7 @@ export const en = {
       stepCounter: '{{current}} of {{total}}',
     },
     pageNames: {
-      dashboard: 'Dashboard',
+      dashboard: 'Overview',
       search: 'Search',
       garage: 'Garage',
     },
@@ -362,7 +366,6 @@ export const en = {
   },
   common: {
     present: 'present',
-    dashboard: 'Dashboard',
     yes: 'Yes',
     no: 'No',
   },

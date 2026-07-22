@@ -9,6 +9,9 @@ export const bg = {
     savedConfigs: 'Запазени конфигурации',
     profile: 'Профил',
     garage: 'Гараж',
+    analyticsDetail: 'Анализ на модел',
+    carDetails: 'Детайли за автомобила',
+    toggleMenu: 'Меню',
     comingSoon: 'Тази секция все още не е активна',
   },
   dashboard: {
@@ -30,6 +33,7 @@ export const bg = {
     make: 'Марка',
     model: 'Модел',
     generation: 'Поколение',
+    vehicle: 'Автомобил',
     soldUnits: 'Продадени',
     avgDaysToSell: 'Време за продажба',
     noResults: 'Няма намерени резултати за',
@@ -349,7 +353,7 @@ export const bg = {
       stepCounter: '{{current}} от {{total}}',
     },
     pageNames: {
-      dashboard: 'Табло',
+      dashboard: 'Преглед',
       search: 'Търсене',
       garage: 'Гараж',
     },
@@ -362,7 +366,6 @@ export const bg = {
   },
   common: {
     present: 'настояще',
-    dashboard: 'Табло',
     yes: 'Да',
     no: 'Не',
   },
