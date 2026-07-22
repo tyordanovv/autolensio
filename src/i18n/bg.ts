@@ -358,10 +358,10 @@ export const bg = {
       garage: 'Гараж',
     },
     replayMenu: {
-      trigger: 'Обиколки',
-      dashboard: 'Обиколка на таблото',
-      search: 'Обиколка на търсенето',
-      garage: 'Обиколка на гаража',
+      trigger: 'Помощ',
+      dashboard: 'Ръководство за прегледа',
+      search: 'Ръководство за търсенето',
+      garage: 'Ръководство за гаража',
     },
   },
   common: {

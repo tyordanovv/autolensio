@@ -22,7 +22,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { TOURS } from '@/config/tours';
 
 export function AppSidebar() {
-  const { state } = useSidebar();
+  const { state, isMobile, setOpenMobile } = useSidebar();
   const collapsed = state === 'collapsed';
   const { user, logout } = useAuth();
   const { t, i18n } = useTranslation();
@@ -31,6 +31,9 @@ export function AppSidebar() {
   const navigate = useNavigate();
 
   const replayTour = (route: string, id: string) => {
+    // On mobile the sidebar is a sheet covering the page, so it has to go before
+    // the tour starts highlighting the elements underneath it.
+    setOpenMobile(false);
     navigate(route, { state: { startTour: id }, replace: true });
   };
 
@@ -143,7 +146,13 @@ export function AppSidebar() {
                 {!collapsed && <span className="ml-2">{t('onboarding.replayMenu.trigger')}</span>}
               </Button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent side="right" align="end">
+            {/* Opening to the right would run off a phone screen, since the
+                sidebar sheet already takes most of its width. */}
+            <DropdownMenuContent
+              side={isMobile ? 'top' : 'right'}
+              align={isMobile ? 'start' : 'end'}
+              collisionPadding={12}
+            >
               {TOURS.map(tour => (
                 <DropdownMenuItem key={tour.id} onClick={() => replayTour(tour.route, tour.id)}>
                   {t(`onboarding.replayMenu.${tour.id}`)}

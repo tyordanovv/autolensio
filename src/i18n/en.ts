@@ -358,10 +358,10 @@ export const en = {
       garage: 'Garage',
     },
     replayMenu: {
-      trigger: 'Tours',
-      dashboard: 'Dashboard tour',
-      search: 'Search tour',
-      garage: 'Garage tour',
+      trigger: 'Help',
+      dashboard: 'Overview guide',
+      search: 'Search guide',
+      garage: 'Garage guide',
     },
   },
   common: {
