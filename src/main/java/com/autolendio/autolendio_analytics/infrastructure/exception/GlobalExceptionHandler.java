@@ -1,6 +1,7 @@
 package com.autolendio.autolendio_analytics.infrastructure.exception;
 
 import com.autolendio.autolendio_analytics.adapter.in.web.dto.response.ErrorResponse;
+import com.autolendio.autolendio_analytics.domain.exception.ImportAlreadyRunningException;
 import com.autolendio.autolendio_analytics.domain.exception.ScraperBusyException;
 import com.autolendio.autolendio_analytics.domain.exception.ScraperSelectionNotFoundException;
 import com.autolendio.autolendio_analytics.domain.exception.ScraperUnavailableException;
@@ -123,6 +124,16 @@ public class GlobalExceptionHandler {
                         ex.getMessage(),
                         Map.of("currentRun", ex.currentRun())
                 ));
+    }
+
+    // One import per dealer at a time - the worker is a single background thread shared by every
+    // dealer, so this also means "retry once your current import finishes".
+    @ExceptionHandler(ImportAlreadyRunningException.class)
+    public ResponseEntity<ErrorResponse> handleImportAlreadyRunning(ImportAlreadyRunningException ex) {
+        log.info("Dealer import rejected — an import is already running for this account");
+
+        return ResponseEntity.status(HttpStatus.CONFLICT)
+                .body(ErrorResponse.of("IMPORT_ALREADY_RUNNING", ex.getMessage()));
     }
 
     @ExceptionHandler(ScraperSelectionNotFoundException.class)

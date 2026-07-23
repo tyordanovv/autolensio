@@ -11,6 +11,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
+import java.util.Collection;
 import java.util.List;
 
 /**
@@ -230,4 +231,7 @@ public interface CarOfferAnalyticsRepository extends JpaRepository<CarOfferEntit
           AND co.listing_created_at IS NOT NULL
         """, nativeQuery = true)
     List<ActiveCarRawProjection> findActiveOffers(@Param("filter") CarOfferFilterQuery filter);
+
+    /** Dedupe lookup for dealer storefront imports: which of these marketplace ids already exist. */
+    List<CarOfferEntity> findByPlatformIdIn(Collection<String> platformIds);
 }

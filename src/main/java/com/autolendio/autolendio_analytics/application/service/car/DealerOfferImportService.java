@@ -1,0 +1,243 @@
+package com.autolendio.autolendio_analytics.application.service.car;
+
+import com.autolendio.autolendio_analytics.application.dto.dealer.DealerImportPhase;
+import com.autolendio.autolendio_analytics.application.dto.dealer.DealerImportStatusView;
+import com.autolendio.autolendio_analytics.application.dto.dealer.DealerImportedOfferView;
+import com.autolendio.autolendio_analytics.domain.exception.ImportAlreadyRunningException;
+import com.autolendio.autolendio_analytics.domain.port.in.DealerOfferImportUseCase;
+import com.autolendio.autolendio_analytics.domain.port.out.CarOfferLookupPort;
+import com.autolendio.autolendio_analytics.domain.port.out.CarOfferLookupPort.CarOfferRef;
+import com.autolendio.autolendio_analytics.domain.port.out.DealerImportedOfferCommandPort;
+import com.autolendio.autolendio_analytics.domain.port.out.DealerImportedOfferQueryPort;
+import com.autolendio.autolendio_analytics.domain.port.out.StorefrontScrapePort;
+import com.autolendio.autolendio_analytics.domain.port.out.StorefrontScrapePort.OfferImportOutcome;
+import com.autolendio.autolendio_analytics.domain.port.out.StorefrontScrapePort.StorefrontListing;
+import com.autolendio.autolendio_analytics.domain.port.out.StorefrontScrapePort.StorefrontScan;
+import jakarta.annotation.PreDestroy;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Service;
+
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+
+/**
+ * Orchestrates a dealer's storefront import: scan, dedupe against car_offers, fetch+persist the
+ * missing offers via the scraper, then close out anything that disappeared from the storefront
+ * since the last import.
+ *
+ * <p>Runs on a single background thread shared by every dealer — a manual, occasional action, not
+ * something that needs concurrency, and serializing it is free politeness toward the storefront
+ * being scraped. Job status is kept in memory only: every write here (car_offers upsert, mapping
+ * upsert, mark-delisted) is independently idempotent, so a lost in-flight status on restart just
+ * means the dealer re-runs the import and most of it comes back as "already known".
+ */
+@Service
+@Slf4j
+public class DealerOfferImportService implements DealerOfferImportUseCase {
+
+    private static final int IMPORT_BATCH_SIZE = 10;
+
+    private final StorefrontScrapePort scrapePort;
+    private final CarOfferLookupPort carOfferLookupPort;
+    private final DealerImportedOfferCommandPort commandPort;
+    private final DealerImportedOfferQueryPort queryPort;
+    private final ExecutorService executor;
+
+    private final ConcurrentHashMap<String, JobState> jobsByUser = new ConcurrentHashMap<>();
+
+    // Explicit: the other constructor is a test seam (a directly-supplied executor, so tests can run
+    // the import synchronously), so Spring must be told which one to inject through.
+    @Autowired
+    public DealerOfferImportService(
+            StorefrontScrapePort scrapePort,
+            CarOfferLookupPort carOfferLookupPort,
+            DealerImportedOfferCommandPort commandPort,
+            DealerImportedOfferQueryPort queryPort
+    ) {
+        this(scrapePort, carOfferLookupPort, commandPort, queryPort, Executors.newSingleThreadExecutor(runnable -> {
+            Thread thread = new Thread(runnable, "dealer-import-worker");
+            thread.setDaemon(true);
+            return thread;
+        }));
+    }
+
+    DealerOfferImportService(
+            StorefrontScrapePort scrapePort,
+            CarOfferLookupPort carOfferLookupPort,
+            DealerImportedOfferCommandPort commandPort,
+            DealerImportedOfferQueryPort queryPort,
+            ExecutorService executor
+    ) {
+        this.scrapePort = scrapePort;
+        this.carOfferLookupPort = carOfferLookupPort;
+        this.commandPort = commandPort;
+        this.queryPort = queryPort;
+        this.executor = executor;
+    }
+
+    @PreDestroy
+    void shutdown() {
+        executor.shutdownNow();
+    }
+
+    @Override
+    public DealerImportStatusView startImport(String userId, String storefrontUrl) {
+        JobState state = jobsByUser.compute(userId, (id, existing) -> {
+            if (existing != null && existing.isActive()) {
+                throw new ImportAlreadyRunningException();
+            }
+            return new JobState();
+        });
+
+        log.info("Dealer '{}' starting storefront import: {}", userId, storefrontUrl);
+        executor.submit(() -> runImport(userId, storefrontUrl, state));
+
+        return state.toView();
+    }
+
+    @Override
+    public DealerImportStatusView getImportStatus(String userId) {
+        JobState state = jobsByUser.get(userId);
+        return state != null ? state.toView() : DealerImportStatusView.none();
+    }
+
+    @Override
+    public List<DealerImportedOfferView> getImportedOffers(String userId) {
+        return queryPort.findByUserId(userId);
+    }
+
+    private void runImport(String userId, String storefrontUrl, JobState state) {
+        try {
+            state.phase = DealerImportPhase.SCANNING;
+            List<String> previouslyActive = queryPort.findActivePlatformIds(userId);
+
+            StorefrontScan scan = scrapePort.scan(storefrontUrl);
+            state.totalListings = scan.listings().size();
+
+            Set<String> scannedIds = scan.listings().stream()
+                    .map(StorefrontListing::platformId)
+                    .collect(Collectors.toSet());
+
+            Map<String, CarOfferRef> knownByPlatformId = carOfferLookupPort.findByPlatformIds(scannedIds).stream()
+                    .collect(Collectors.toMap(CarOfferRef::platformId, Function.identity()));
+
+            List<StorefrontListing> toFetch = new ArrayList<>();
+            for (StorefrontListing listing : scan.listings()) {
+                CarOfferRef known = knownByPlatformId.get(listing.platformId());
+                if (known != null) {
+                    commandPort.upsert(userId, known.id(), listing.photoUrl(), listing.url());
+                    state.alreadyKnown++;
+                } else {
+                    toFetch.add(listing);
+                }
+            }
+
+            state.phase = DealerImportPhase.IMPORTING;
+            importMissingOffers(userId, toFetch, state);
+
+            closeOutVanishedOffers(previouslyActive, scannedIds, state);
+
+            state.phase = DealerImportPhase.COMPLETED;
+            log.info("Dealer '{}' storefront import completed: {} known, {} created, {} unmatched, "
+                            + "{} failed, {} delisted",
+                    userId, state.alreadyKnown, state.created, state.unmatched, state.failed, state.delisted);
+        } catch (Exception e) {
+            log.error("Dealer '{}' storefront import failed: {}", userId, e.getMessage(), e);
+            state.phase = DealerImportPhase.FAILED;
+            state.error = e.getMessage();
+        } finally {
+            state.finishedAt = Instant.now();
+        }
+    }
+
+    private void importMissingOffers(String userId, List<StorefrontListing> toFetch, JobState state) {
+        for (List<StorefrontListing> batch : partition(toFetch, IMPORT_BATCH_SIZE)) {
+            List<OfferImportOutcome> outcomes = scrapePort.importOffers(batch);
+            Map<String, StorefrontListing> listingsById = batch.stream()
+                    .collect(Collectors.toMap(StorefrontListing::platformId, Function.identity()));
+
+            List<String> succeededIds = new ArrayList<>();
+            for (OfferImportOutcome outcome : outcomes) {
+                switch (outcome.status()) {
+                    case CREATED, EXISTING -> {
+                        state.created++;
+                        succeededIds.add(outcome.platformId());
+                    }
+                    case UNMATCHED -> state.unmatched++;
+                    case FAILED -> state.failed++;
+                }
+            }
+
+            if (!succeededIds.isEmpty()) {
+                carOfferLookupPort.findByPlatformIds(succeededIds).forEach(ref -> {
+                    StorefrontListing listing = listingsById.get(ref.platformId());
+                    commandPort.upsert(userId, ref.id(),
+                            listing != null ? listing.photoUrl() : null,
+                            listing != null ? listing.url() : null);
+                });
+            }
+        }
+    }
+
+    /** Offers this dealer previously imported and were still for-sale, but no longer on the storefront. */
+    private void closeOutVanishedOffers(List<String> previouslyActive, Set<String> scannedIds, JobState state) {
+        Set<String> vanished = new HashSet<>(previouslyActive);
+        vanished.removeAll(scannedIds);
+
+        if (!vanished.isEmpty()) {
+            List<String> delisted = scrapePort.markDelisted(new ArrayList<>(vanished));
+            state.delisted = delisted.size();
+        }
+    }
+
+    private static <T> List<List<T>> partition(List<T> items, int size) {
+        List<List<T>> batches = new ArrayList<>();
+        for (int i = 0; i < items.size(); i += size) {
+            batches.add(items.subList(i, Math.min(i + size, items.size())));
+        }
+        return batches;
+    }
+
+    /** Mutable per-dealer job state; {@link #toView()} snapshots it into the immutable response DTO. */
+    private static final class JobState {
+        volatile DealerImportPhase phase = DealerImportPhase.SCANNING;
+        volatile int totalListings;
+        volatile int alreadyKnown;
+        volatile int created;
+        volatile int unmatched;
+        volatile int failed;
+        volatile int delisted;
+        final Instant startedAt = Instant.now();
+        volatile Instant finishedAt;
+        volatile String error;
+
+        boolean isActive() {
+            return phase == DealerImportPhase.SCANNING || phase == DealerImportPhase.IMPORTING;
+        }
+
+        DealerImportStatusView toView() {
+            return DealerImportStatusView.builder()
+                    .status(phase)
+                    .totalListings(totalListings)
+                    .alreadyKnown(alreadyKnown)
+                    .created(created)
+                    .unmatched(unmatched)
+                    .failed(failed)
+                    .delisted(delisted)
+                    .startedAt(startedAt)
+                    .finishedAt(finishedAt)
+                    .error(error)
+                    .build();
+        }
+    }
+}
