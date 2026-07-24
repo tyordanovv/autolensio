@@ -4,6 +4,7 @@ import com.autolendio.autolendio_analytics.application.dto.dealer.DealerImportPh
 import com.autolendio.autolendio_analytics.application.dto.dealer.DealerImportStatusView;
 import com.autolendio.autolendio_analytics.application.dto.dealer.DealerImportedOfferView;
 import com.autolendio.autolendio_analytics.domain.exception.ImportAlreadyRunningException;
+import com.autolendio.autolendio_analytics.domain.exception.ScraperUnavailableException;
 import com.autolendio.autolendio_analytics.domain.port.in.DealerOfferImportUseCase;
 import com.autolendio.autolendio_analytics.domain.port.out.CarOfferLookupPort;
 import com.autolendio.autolendio_analytics.domain.port.out.CarOfferLookupPort.CarOfferRef;
@@ -154,10 +155,26 @@ public class DealerOfferImportService implements DealerOfferImportUseCase {
         } catch (Exception e) {
             log.error("Dealer '{}' storefront import failed: {}", userId, e.getMessage(), e);
             state.phase = DealerImportPhase.FAILED;
-            state.error = e.getMessage();
+            state.error = userFacingError(e);
         } finally {
             state.finishedAt = Instant.now();
         }
+    }
+
+    /**
+     * The full exception (I/O errors, scraper HTTP status, stack trace) is already in the log above
+     * for diagnosis. What lands in {@link JobState#error} goes straight to the dealer's browser, so
+     * scraper-side failures — never something the dealer caused or can fix by changing their input —
+     * get a generic message instead of leaking transport details.
+     */
+    private static String userFacingError(Exception e) {
+        if (e instanceof ScraperUnavailableException) {
+            return "The import service is temporarily unavailable. Please try again later.";
+        }
+        if (e instanceof IllegalArgumentException && e.getMessage() != null) {
+            return e.getMessage();
+        }
+        return "The import could not be completed. Please try again later.";
     }
 
     private void importMissingOffers(String userId, List<StorefrontListing> toFetch, JobState state) {
