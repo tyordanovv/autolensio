@@ -64,6 +64,9 @@ public class DealerCarEntity {
     @Column(nullable = false)
     private Integer price;
 
+    @Column(name = "purchase_price")
+    private Integer purchasePrice;
+
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
     private DealerCarStatus status;

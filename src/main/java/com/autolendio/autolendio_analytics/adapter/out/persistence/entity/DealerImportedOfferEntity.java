@@ -46,6 +46,9 @@ public class DealerImportedOfferEntity {
     @Column(name = "offer_url", length = 512)
     private String offerUrl;
 
+    @Column(name = "purchase_price")
+    private Integer purchasePrice;
+
     @Column(nullable = false, length = 50)
     private String source;
 

@@ -9,6 +9,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 
 import java.util.List;
+import java.util.Optional;
 
 @Component
 @RequiredArgsConstructor
@@ -23,6 +24,12 @@ public class DealerImportedOfferQueryAdapter implements DealerImportedOfferQuery
         return repository.findByUserId(userId).stream()
                 .map(this::toView)
                 .toList();
+    }
+
+    @Override
+    public Optional<DealerImportedOfferView> findById(String userId, Long id) {
+        log.debug("Fetching imported offer id={} for user: {}", id, userId);
+        return repository.findByIdAndUserId(id, userId).map(this::toView);
     }
 
     @Override
@@ -45,6 +52,7 @@ public class DealerImportedOfferQueryAdapter implements DealerImportedOfferQuery
                 p.getDelistedAt(),
                 p.getPhotoUrl(),
                 p.getOfferUrl(),
+                p.getPurchasePrice(),
                 p.getImportedAt()
         );
     }

@@ -26,6 +26,7 @@ public record AdminDealerCarResponse(
         String color,
         Boolean awd,
         Integer price,
+        Integer purchasePrice,
         String status,
         Instant publishedAt,
         Instant soldAt,
@@ -58,6 +59,7 @@ public record AdminDealerCarResponse(
                 .color(car.getColor())
                 .awd(car.getAwd())
                 .price(car.getPrice())
+                .purchasePrice(car.getPurchasePrice())
                 .status(car.getStatus().name())
                 .publishedAt(car.getPublishedAt())
                 .soldAt(car.getSoldAt())

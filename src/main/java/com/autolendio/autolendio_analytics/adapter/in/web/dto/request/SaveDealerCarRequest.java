@@ -19,6 +19,7 @@ public record SaveDealerCarRequest(
         String color,
         Boolean awd,
         @NotNull @Min(0) Integer price,
+        @Min(0) Integer purchasePrice,
         String status,
         Instant publishedAt,
         Instant soldAt

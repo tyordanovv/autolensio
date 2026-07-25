@@ -18,5 +18,6 @@ public interface ImportedOfferProjection {
     LocalDate getDelistedAt();
     String getPhotoUrl();
     String getOfferUrl();
+    Integer getPurchasePrice();
     Instant getImportedAt();
 }

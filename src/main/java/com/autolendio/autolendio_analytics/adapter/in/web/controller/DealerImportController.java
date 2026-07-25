@@ -1,6 +1,7 @@
 package com.autolendio.autolendio_analytics.adapter.in.web.controller;
 
 import com.autolendio.autolendio_analytics.adapter.in.web.dto.request.StartDealerImportRequest;
+import com.autolendio.autolendio_analytics.adapter.in.web.dto.request.UpdateImportedOfferPurchasePriceRequest;
 import com.autolendio.autolendio_analytics.adapter.in.web.dto.response.DealerImportStatusResponse;
 import com.autolendio.autolendio_analytics.adapter.in.web.dto.response.DealerImportedOfferResponse;
 import com.autolendio.autolendio_analytics.adapter.in.web.security.CustomUserDetails;
@@ -65,5 +66,20 @@ public class DealerImportController {
                 .toList();
 
         return ResponseEntity.ok(offers);
+    }
+
+    @PatchMapping("/{id}/purchase-price")
+    public ResponseEntity<DealerImportedOfferResponse> setPurchasePrice(
+            @PathVariable Long id,
+            @Valid @RequestBody UpdateImportedOfferPurchasePriceRequest request,
+            @AuthenticationPrincipal CustomUserDetails userDetails
+    ) {
+        String userId = userDetails.getUserId();
+        log.info("Dealer '{}' setting purchase price for imported offer '{}'", userId, id);
+
+        DealerImportedOfferResponse response = DealerImportedOfferResponse.from(
+                importUseCase.setPurchasePrice(userId, id, request.purchasePrice())
+        );
+        return ResponseEntity.ok(response);
     }
 }

@@ -91,6 +91,18 @@ public class CarOfferEntity {
     @Column(name = "all_wheel_drive")
     private Boolean allWheelDrive;
 
+    // Dealer identity from the detail page's div.dealer block, written by the scraper
+    // (all three) or stamped by a dealer storefront import (dealer_url only). NULL for
+    // private sellers and rows scraped before these columns existed.
+    @Column(name = "dealer_url")
+    private String dealerUrl;
+
+    @Column(name = "dealer_name")
+    private String dealerName;
+
+    @Column(name = "dealer_location")
+    private String dealerLocation;
+
     @Column(name = "computed_generation")
     private String computedGeneration; // TODO this should be reference to CarGenerationEntity in the future
 

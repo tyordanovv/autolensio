@@ -21,6 +21,7 @@ public record SaveDealerCarCommand(
         String color,
         Boolean awd,
         Integer price,
+        Integer purchasePrice,
         String status,
         Instant publishedAt,
         Instant soldAt

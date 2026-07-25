@@ -9,6 +9,7 @@ import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 import java.util.List;
+import java.util.Optional;
 
 @Repository
 public interface DealerImportedOfferRepository extends JpaRepository<DealerImportedOfferEntity, Long> {
@@ -51,6 +52,7 @@ public interface DealerImportedOfferRepository extends JpaRepository<DealerImpor
             co.delisted_at AS delistedAt,
             d.photo_url AS photoUrl,
             d.offer_url AS offerUrl,
+            d.purchase_price AS purchasePrice,
             d.created_at AS importedAt
         FROM dealer_imported_offers d
         JOIN car_offers co ON co.id = d.car_offer_id
@@ -58,6 +60,43 @@ public interface DealerImportedOfferRepository extends JpaRepository<DealerImpor
         ORDER BY d.created_at DESC
         """, nativeQuery = true)
     List<ImportedOfferProjection> findByUserId(@Param("userId") String userId);
+
+    /** Same join as {@link #findByUserId}, scoped to one row — used to return the fresh view after an edit. */
+    @Query(value = """
+        SELECT
+            d.id AS id,
+            d.car_offer_id AS carOfferId,
+            co.platform_id AS platformId,
+            co.make AS make,
+            co.model AS model,
+            co.name AS name,
+            co.computed_year AS year,
+            co.km AS km,
+            (co.prices->-1->>'price')::NUMERIC AS lastPrice,
+            co.is_for_sale AS forSale,
+            co.delisted_at AS delistedAt,
+            d.photo_url AS photoUrl,
+            d.offer_url AS offerUrl,
+            d.purchase_price AS purchasePrice,
+            d.created_at AS importedAt
+        FROM dealer_imported_offers d
+        JOIN car_offers co ON co.id = d.car_offer_id
+        WHERE d.id = :id AND d.user_id = :userId
+        """, nativeQuery = true)
+    Optional<ImportedOfferProjection> findByIdAndUserId(@Param("id") Long id, @Param("userId") String userId);
+
+    /**
+     * Sets this dealer's private acquisition-cost note. Scoped to (id, userId) in the WHERE clause
+     * rather than a separate ownership check — an update matching zero rows means "not found or not
+     * yours", which the caller turns into one 404 either way.
+     */
+    @Modifying
+    @Query(value = """
+        UPDATE dealer_imported_offers
+        SET purchase_price = :purchasePrice, updated_at = NOW()
+        WHERE id = :id AND user_id = :userId
+        """, nativeQuery = true)
+    int updatePurchasePrice(@Param("id") Long id, @Param("userId") String userId, @Param("purchasePrice") Integer purchasePrice);
 
     /**
      * Platform ids of this dealer's imported offers still marked for sale — the "before" side of the

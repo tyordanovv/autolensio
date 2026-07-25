@@ -19,4 +19,14 @@ public interface DealerOfferImportUseCase {
     DealerImportStatusView getImportStatus(String userId);
 
     List<DealerImportedOfferView> getImportedOffers(String userId);
+
+    /**
+     * Sets (or clears, with {@code null}) this dealer's private acquisition-cost note on one of
+     * their imported offers. Purely a dealer-owned annotation on top of a scraper-owned row — it
+     * never affects, and is never affected by, re-running the import.
+     *
+     * @throws com.autolendio.autolendio_analytics.infrastructure.exception.NotFoundException
+     *         no imported offer with this id belongs to this dealer
+     */
+    DealerImportedOfferView setPurchasePrice(String userId, Long id, Integer purchasePrice);
 }

@@ -3,11 +3,15 @@ package com.autolendio.autolendio_analytics.domain.port.out;
 import com.autolendio.autolendio_analytics.application.dto.dealer.DealerImportedOfferView;
 
 import java.util.List;
+import java.util.Optional;
 
 public interface DealerImportedOfferQueryPort {
 
     /** This dealer's imported offers, joined live to car_offers for current price/sold status. */
     List<DealerImportedOfferView> findByUserId(String userId);
+
+    /** One imported offer, scoped to its owning dealer — empty if it doesn't exist or belongs to someone else. */
+    Optional<DealerImportedOfferView> findById(String userId, Long id);
 
     /**
      * Platform ids of this dealer's imported offers that are still marked for sale. Used to detect,

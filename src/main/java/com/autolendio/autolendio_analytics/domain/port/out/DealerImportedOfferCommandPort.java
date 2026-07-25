@@ -8,4 +8,13 @@ public interface DealerImportedOfferCommandPort {
      * uniqueness is on (userId, carOfferId).
      */
     void upsert(String userId, Long carOfferId, String photoUrl, String offerUrl);
+
+    /**
+     * Sets (or clears, with {@code null}) this dealer's private acquisition-cost note on one of
+     * their imported offers. Scoped to the owning dealer in the same statement — never touched by
+     * the import job.
+     *
+     * @return true if a row was updated (the offer exists and belongs to this dealer)
+     */
+    boolean updatePurchasePrice(String userId, Long id, Integer purchasePrice);
 }

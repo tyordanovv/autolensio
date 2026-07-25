@@ -5,11 +5,15 @@ import com.autolendio.autolendio_analytics.application.dto.dealer.DealerImportSt
 import com.autolendio.autolendio_analytics.application.dto.dealer.DealerImportedOfferView;
 import com.autolendio.autolendio_analytics.domain.exception.ImportAlreadyRunningException;
 import com.autolendio.autolendio_analytics.domain.exception.ScraperUnavailableException;
+import com.autolendio.autolendio_analytics.domain.model.StorefrontUrls;
 import com.autolendio.autolendio_analytics.domain.port.in.DealerOfferImportUseCase;
+import com.autolendio.autolendio_analytics.infrastructure.exception.NotFoundException;
+import com.autolendio.autolendio_analytics.domain.port.out.CarOfferCommandPort;
 import com.autolendio.autolendio_analytics.domain.port.out.CarOfferLookupPort;
 import com.autolendio.autolendio_analytics.domain.port.out.CarOfferLookupPort.CarOfferRef;
 import com.autolendio.autolendio_analytics.domain.port.out.DealerImportedOfferCommandPort;
 import com.autolendio.autolendio_analytics.domain.port.out.DealerImportedOfferQueryPort;
+import com.autolendio.autolendio_analytics.domain.port.out.DealerStorefrontCommandPort;
 import com.autolendio.autolendio_analytics.domain.port.out.StorefrontScrapePort;
 import com.autolendio.autolendio_analytics.domain.port.out.StorefrontScrapePort.OfferImportOutcome;
 import com.autolendio.autolendio_analytics.domain.port.out.StorefrontScrapePort.StorefrontListing;
@@ -50,8 +54,10 @@ public class DealerOfferImportService implements DealerOfferImportUseCase {
 
     private final StorefrontScrapePort scrapePort;
     private final CarOfferLookupPort carOfferLookupPort;
+    private final CarOfferCommandPort carOfferCommandPort;
     private final DealerImportedOfferCommandPort commandPort;
     private final DealerImportedOfferQueryPort queryPort;
+    private final DealerStorefrontCommandPort storefrontCommandPort;
     private final ExecutorService executor;
 
     private final ConcurrentHashMap<String, JobState> jobsByUser = new ConcurrentHashMap<>();
@@ -62,27 +68,34 @@ public class DealerOfferImportService implements DealerOfferImportUseCase {
     public DealerOfferImportService(
             StorefrontScrapePort scrapePort,
             CarOfferLookupPort carOfferLookupPort,
+            CarOfferCommandPort carOfferCommandPort,
             DealerImportedOfferCommandPort commandPort,
-            DealerImportedOfferQueryPort queryPort
+            DealerImportedOfferQueryPort queryPort,
+            DealerStorefrontCommandPort storefrontCommandPort
     ) {
-        this(scrapePort, carOfferLookupPort, commandPort, queryPort, Executors.newSingleThreadExecutor(runnable -> {
-            Thread thread = new Thread(runnable, "dealer-import-worker");
-            thread.setDaemon(true);
-            return thread;
-        }));
+        this(scrapePort, carOfferLookupPort, carOfferCommandPort, commandPort, queryPort, storefrontCommandPort,
+                Executors.newSingleThreadExecutor(runnable -> {
+                    Thread thread = new Thread(runnable, "dealer-import-worker");
+                    thread.setDaemon(true);
+                    return thread;
+                }));
     }
 
     DealerOfferImportService(
             StorefrontScrapePort scrapePort,
             CarOfferLookupPort carOfferLookupPort,
+            CarOfferCommandPort carOfferCommandPort,
             DealerImportedOfferCommandPort commandPort,
             DealerImportedOfferQueryPort queryPort,
+            DealerStorefrontCommandPort storefrontCommandPort,
             ExecutorService executor
     ) {
         this.scrapePort = scrapePort;
         this.carOfferLookupPort = carOfferLookupPort;
+        this.carOfferCommandPort = carOfferCommandPort;
         this.commandPort = commandPort;
         this.queryPort = queryPort;
+        this.storefrontCommandPort = storefrontCommandPort;
         this.executor = executor;
     }
 
@@ -93,6 +106,11 @@ public class DealerOfferImportService implements DealerOfferImportUseCase {
 
     @Override
     public DealerImportStatusView startImport(String userId, String storefrontUrl) {
+        // Normalized up front so every downstream write (users.storefront_url, dealer_url
+        // stamping) uses the exact form the scraper's own normalizer produces — the two are
+        // matched by string equality.
+        String normalizedUrl = StorefrontUrls.normalize(storefrontUrl);
+
         JobState state = jobsByUser.compute(userId, (id, existing) -> {
             if (existing != null && existing.isActive()) {
                 throw new ImportAlreadyRunningException();
@@ -100,8 +118,8 @@ public class DealerOfferImportService implements DealerOfferImportUseCase {
             return new JobState();
         });
 
-        log.info("Dealer '{}' starting storefront import: {}", userId, storefrontUrl);
-        executor.submit(() -> runImport(userId, storefrontUrl, state));
+        log.info("Dealer '{}' starting storefront import: {}", userId, normalizedUrl);
+        executor.submit(() -> runImport(userId, normalizedUrl, state));
 
         return state.toView();
     }
@@ -117,6 +135,16 @@ public class DealerOfferImportService implements DealerOfferImportUseCase {
         return queryPort.findByUserId(userId);
     }
 
+    @Override
+    public DealerImportedOfferView setPurchasePrice(String userId, Long id, Integer purchasePrice) {
+        boolean updated = commandPort.updatePurchasePrice(userId, id, purchasePrice);
+        if (!updated) {
+            throw new NotFoundException("Imported offer not found: " + id);
+        }
+        return queryPort.findById(userId, id)
+                .orElseThrow(() -> new NotFoundException("Imported offer not found: " + id));
+    }
+
     private void runImport(String userId, String storefrontUrl, JobState state) {
         try {
             state.phase = DealerImportPhase.SCANNING;
@@ -125,12 +153,20 @@ public class DealerOfferImportService implements DealerOfferImportUseCase {
             StorefrontScan scan = scrapePort.scan(storefrontUrl);
             state.totalListings = scan.listings().size();
 
+            // Only after a successful scan: a URL that can't be scanned must never register
+            // as the dealer's storefront, or the nightly auto-mapping would key on a typo.
+            storefrontCommandPort.saveStorefrontUrl(userId, storefrontUrl);
+
             Set<String> scannedIds = scan.listings().stream()
                     .map(StorefrontListing::platformId)
                     .collect(Collectors.toSet());
 
             Map<String, CarOfferRef> knownByPlatformId = carOfferLookupPort.findByPlatformIds(scannedIds).stream()
                     .collect(Collectors.toMap(CarOfferRef::platformId, Function.identity()));
+
+            // Backfill: rows the scraper ingested before dealer capture existed (or before
+            // this dealer imported) get attributed in one bulk statement, no re-fetching.
+            carOfferCommandPort.stampDealerUrl(storefrontUrl, knownByPlatformId.keySet());
 
             List<StorefrontListing> toFetch = new ArrayList<>();
             for (StorefrontListing listing : scan.listings()) {
@@ -144,7 +180,7 @@ public class DealerOfferImportService implements DealerOfferImportUseCase {
             }
 
             state.phase = DealerImportPhase.IMPORTING;
-            importMissingOffers(userId, toFetch, state);
+            importMissingOffers(userId, storefrontUrl, toFetch, state);
 
             closeOutVanishedOffers(previouslyActive, scannedIds, state);
 
@@ -177,7 +213,8 @@ public class DealerOfferImportService implements DealerOfferImportUseCase {
         return "The import could not be completed. Please try again later.";
     }
 
-    private void importMissingOffers(String userId, List<StorefrontListing> toFetch, JobState state) {
+    private void importMissingOffers(String userId, String storefrontUrl, List<StorefrontListing> toFetch,
+                                     JobState state) {
         for (List<StorefrontListing> batch : partition(toFetch, IMPORT_BATCH_SIZE)) {
             List<OfferImportOutcome> outcomes = scrapePort.importOffers(batch);
             Map<String, StorefrontListing> listingsById = batch.stream()
@@ -196,6 +233,10 @@ public class DealerOfferImportService implements DealerOfferImportUseCase {
             }
 
             if (!succeededIds.isEmpty()) {
+                // Redundancy net: the scraper writes dealer_url itself when it parses the
+                // detail page, but stamping here keeps attribution correct even against a
+                // scraper version without dealer capture, and heals its parse failures.
+                carOfferCommandPort.stampDealerUrl(storefrontUrl, succeededIds);
                 carOfferLookupPort.findByPlatformIds(succeededIds).forEach(ref -> {
                     StorefrontListing listing = listingsById.get(ref.platformId());
                     commandPort.upsert(userId, ref.id(),

@@ -22,5 +22,6 @@ public record DealerImportedOfferView(
         LocalDate delistedAt,
         String photoUrl,
         String offerUrl,
+        Integer purchasePrice,
         Instant importedAt
 ) {}

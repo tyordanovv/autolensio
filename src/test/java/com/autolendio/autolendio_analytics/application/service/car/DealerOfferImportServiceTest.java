@@ -4,10 +4,12 @@ import com.autolendio.autolendio_analytics.application.dto.dealer.DealerImportPh
 import com.autolendio.autolendio_analytics.application.dto.dealer.DealerImportStatusView;
 import com.autolendio.autolendio_analytics.domain.exception.ImportAlreadyRunningException;
 import com.autolendio.autolendio_analytics.domain.exception.ScraperUnavailableException;
+import com.autolendio.autolendio_analytics.domain.port.out.CarOfferCommandPort;
 import com.autolendio.autolendio_analytics.domain.port.out.CarOfferLookupPort;
 import com.autolendio.autolendio_analytics.domain.port.out.CarOfferLookupPort.CarOfferRef;
 import com.autolendio.autolendio_analytics.domain.port.out.DealerImportedOfferCommandPort;
 import com.autolendio.autolendio_analytics.domain.port.out.DealerImportedOfferQueryPort;
+import com.autolendio.autolendio_analytics.domain.port.out.DealerStorefrontCommandPort;
 import com.autolendio.autolendio_analytics.domain.port.out.StorefrontScrapePort;
 import com.autolendio.autolendio_analytics.domain.port.out.StorefrontScrapePort.OfferImportOutcome;
 import com.autolendio.autolendio_analytics.domain.port.out.StorefrontScrapePort.OfferImportStatus;
@@ -44,11 +46,14 @@ class DealerOfferImportServiceTest {
 
     private final StorefrontScrapePort scrapePort = mock(StorefrontScrapePort.class);
     private final CarOfferLookupPort lookupPort = mock(CarOfferLookupPort.class);
+    private final CarOfferCommandPort carOfferCommandPort = mock(CarOfferCommandPort.class);
     private final DealerImportedOfferCommandPort commandPort = mock(DealerImportedOfferCommandPort.class);
     private final DealerImportedOfferQueryPort queryPort = mock(DealerImportedOfferQueryPort.class);
+    private final DealerStorefrontCommandPort storefrontCommandPort = mock(DealerStorefrontCommandPort.class);
 
     private DealerOfferImportService serviceWithSynchronousExecutor() {
-        return new DealerOfferImportService(scrapePort, lookupPort, commandPort, queryPort, synchronousExecutor());
+        return new DealerOfferImportService(scrapePort, lookupPort, carOfferCommandPort, commandPort, queryPort,
+                storefrontCommandPort, synchronousExecutor());
     }
 
     private static ExecutorService synchronousExecutor() {
@@ -191,7 +196,63 @@ class DealerOfferImportServiceTest {
         DealerImportStatusView status = service.startImport("user-1", "u");
 
         assertEquals(DealerImportPhase.FAILED, status.status());
-        assertEquals("scraper down", status.error());
+        assertEquals("The import service is temporarily unavailable. Please try again later.", status.error());
+    }
+
+    @Test
+    void successfulScanPersistsTheNormalizedStorefrontUrl() {
+        when(queryPort.findActivePlatformIds("user-1")).thenReturn(List.of());
+        when(scrapePort.scan("https://chaikacars2026.mobile.bg")).thenReturn(
+                new StorefrontScan("https://chaikacars2026.mobile.bg", 1, false, List.of()));
+
+        DealerOfferImportService service = serviceWithSynchronousExecutor();
+        service.startImport("user-1", "https://ChaikaCars2026.mobile.bg/");
+
+        verify(scrapePort).scan("https://chaikacars2026.mobile.bg");
+        verify(storefrontCommandPort).saveStorefrontUrl("user-1", "https://chaikacars2026.mobile.bg");
+    }
+
+    @Test
+    void failedScanNeverRegistersTheStorefrontUrl() {
+        when(queryPort.findActivePlatformIds("user-1")).thenReturn(List.of());
+        when(scrapePort.scan(anyString())).thenThrow(new ScraperUnavailableException("scraper down"));
+
+        DealerOfferImportService service = serviceWithSynchronousExecutor();
+        service.startImport("user-1", "https://x.mobile.bg");
+
+        verify(storefrontCommandPort, never()).saveStorefrontUrl(any(), any());
+    }
+
+    @Test
+    void alreadyKnownOffersGetTheDealerUrlStampedInBulk() {
+        when(queryPort.findActivePlatformIds("user-1")).thenReturn(List.of());
+        when(scrapePort.scan("https://x.mobile.bg")).thenReturn(
+                new StorefrontScan("https://x.mobile.bg", 1, false, List.of(listing("1"), listing("2"))));
+        when(lookupPort.findByPlatformIds(Set.of("1", "2"))).thenReturn(List.of(
+                new CarOfferRef(10L, "1", true), new CarOfferRef(20L, "2", true)));
+
+        DealerOfferImportService service = serviceWithSynchronousExecutor();
+        service.startImport("user-1", "https://x.mobile.bg");
+
+        verify(carOfferCommandPort).stampDealerUrl("https://x.mobile.bg", Set.of("1", "2"));
+    }
+
+    @Test
+    void freshlyImportedOffersGetTheDealerUrlStampedPerBatch() {
+        when(queryPort.findActivePlatformIds("user-1")).thenReturn(List.of());
+        when(scrapePort.scan(anyString())).thenReturn(new StorefrontScan("https://x.mobile.bg", 1, false,
+                List.of(listing("1"), listing("2"))));
+        when(lookupPort.findByPlatformIds(Set.of("1", "2"))).thenReturn(List.of());
+        when(scrapePort.importOffers(any())).thenReturn(List.of(
+                new OfferImportOutcome("1", OfferImportStatus.CREATED, "BMW", "X3", null),
+                new OfferImportOutcome("2", OfferImportStatus.FAILED, null, null, "unreachable")
+        ));
+        when(lookupPort.findByPlatformIds(List.of("1"))).thenReturn(List.of(new CarOfferRef(10L, "1", true)));
+
+        DealerOfferImportService service = serviceWithSynchronousExecutor();
+        service.startImport("user-1", "https://x.mobile.bg");
+
+        verify(carOfferCommandPort).stampDealerUrl("https://x.mobile.bg", List.of("1"));
     }
 
     // Uses a real background executor (not the synchronous test seam) because the whole point is to
@@ -210,7 +271,8 @@ class DealerOfferImportServiceTest {
 
         ExecutorService realExecutor = Executors.newSingleThreadExecutor();
         DealerOfferImportService service = new DealerOfferImportService(
-                scrapePort, lookupPort, commandPort, queryPort, realExecutor);
+                scrapePort, lookupPort, carOfferCommandPort, commandPort, queryPort, storefrontCommandPort,
+                realExecutor);
 
         service.startImport("user-1", "u");
         assertTrue(scanStarted.await(2, TimeUnit.SECONDS));

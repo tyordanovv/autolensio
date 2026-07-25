@@ -74,6 +74,7 @@ public class DealerCarService implements DealerCarUseCase {
                 command.color(),
                 command.awd(),
                 command.price(),
+                command.purchasePrice(),
                 command.publishedAt(),
                 command.soldAt()
         );
@@ -100,6 +101,7 @@ public class DealerCarService implements DealerCarUseCase {
                 command.color(),
                 command.awd(),
                 command.price(),
+                command.purchasePrice(),
                 newStatus,
                 command.publishedAt(),
                 command.soldAt()

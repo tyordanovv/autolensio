@@ -98,6 +98,7 @@ public class DealerCarController {
                 .color(request.color())
                 .awd(request.awd())
                 .price(request.price())
+                .purchasePrice(request.purchasePrice())
                 .status(request.status())
                 .publishedAt(request.publishedAt())
                 .soldAt(request.soldAt())

@@ -21,6 +21,7 @@ public record DealerImportedOfferResponse(
         LocalDate delistedAt,
         String photoUrl,
         String offerUrl,
+        Integer purchasePrice,
         Instant importedAt
 ) {
     public static DealerImportedOfferResponse from(DealerImportedOfferView view) {
@@ -37,6 +38,7 @@ public record DealerImportedOfferResponse(
                 .delistedAt(view.delistedAt())
                 .photoUrl(view.photoUrl())
                 .offerUrl(view.offerUrl())
+                .purchasePrice(view.purchasePrice())
                 .importedAt(view.importedAt())
                 .build();
     }

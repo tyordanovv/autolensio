@@ -20,4 +20,11 @@ public class DealerImportedOfferCommandAdapter implements DealerImportedOfferCom
         log.debug("Upserting dealer-imported offer mapping: user='{}', carOfferId={}", userId, carOfferId);
         repository.upsert(userId, carOfferId, photoUrl, offerUrl);
     }
+
+    @Override
+    @Transactional
+    public boolean updatePurchasePrice(String userId, Long id, Integer purchasePrice) {
+        log.debug("Updating purchase price for imported offer id={}, user='{}'", id, userId);
+        return repository.updatePurchasePrice(id, userId, purchasePrice) > 0;
+    }
 }

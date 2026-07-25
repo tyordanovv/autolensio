@@ -234,4 +234,21 @@ public interface CarOfferAnalyticsRepository extends JpaRepository<CarOfferEntit
 
     /** Dedupe lookup for dealer storefront imports: which of these marketplace ids already exist. */
     List<CarOfferEntity> findByPlatformIdIn(Collection<String> platformIds);
+
+    /**
+     * Attributes offers seen on a dealer's storefront scan to that storefront. Overwrite
+     * (not COALESCE) is intentional — appearing on this storefront now beats any older
+     * value — and {@code IS DISTINCT FROM} skips dead writes. Native rather than an entity
+     * save for the same reason as {@link #standardizeAllWheelDriveBatch}: a JPA save would
+     * bump {@code updated_at} via {@code @UpdateTimestamp} on rows whose data didn't change.
+     */
+    @Modifying
+    @Query(value = """
+        UPDATE car_offers
+        SET dealer_url = :dealerUrl
+        WHERE platform_id IN (:platformIds)
+          AND dealer_url IS DISTINCT FROM :dealerUrl
+        """, nativeQuery = true)
+    int stampDealerUrl(@Param("dealerUrl") String dealerUrl,
+                       @Param("platformIds") Collection<String> platformIds);
 }

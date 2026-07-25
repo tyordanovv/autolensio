@@ -23,6 +23,7 @@ public class DealerCar {
     String color;
     Boolean awd;
     Integer price;
+    Integer purchasePrice;
     DealerCarStatus status;
     Instant publishedAt;
     Instant soldAt;
@@ -43,10 +44,11 @@ public class DealerCar {
             String color,
             Boolean awd,
             Integer price,
+            Integer purchasePrice,
             Instant publishedAt,
             Instant soldAt
     ) {
-        validate(make, model, year, km, ps, price);
+        validate(make, model, year, km, ps, price, purchasePrice);
 
         Instant now = Instant.now();
 
@@ -64,6 +66,7 @@ public class DealerCar {
                 .color(color)
                 .awd(awd != null ? awd : false)
                 .price(price)
+                .purchasePrice(purchasePrice)
                 .status(DealerCarStatus.WAITING)
                 .publishedAt(publishedAt)
                 .soldAt(soldAt)
@@ -85,11 +88,12 @@ public class DealerCar {
             String color,
             Boolean awd,
             Integer price,
+            Integer purchasePrice,
             DealerCarStatus status,
             Instant publishedAt,
             Instant soldAt
     ) {
-        validate(make, model, year, km, ps, price);
+        validate(make, model, year, km, ps, price, purchasePrice);
 
         return this.toBuilder()
                 .make(make.trim())
@@ -104,6 +108,7 @@ public class DealerCar {
                 .color(color)
                 .awd(awd != null ? awd : false)
                 .price(price)
+                .purchasePrice(purchasePrice)
                 .status(status)
                 .publishedAt(publishedAt)
                 .soldAt(soldAt)
@@ -111,7 +116,7 @@ public class DealerCar {
                 .build();
     }
 
-    private static void validate(String make, String model, Integer year, Integer km, Integer ps, Integer price) {
+    private static void validate(String make, String model, Integer year, Integer km, Integer ps, Integer price, Integer purchasePrice) {
         if (make == null || make.isBlank()) {
             throw new IllegalArgumentException("Make cannot be blank");
         }
@@ -129,6 +134,9 @@ public class DealerCar {
         }
         if (price == null || price < 0) {
             throw new IllegalArgumentException("Price cannot be negative");
+        }
+        if (purchasePrice != null && purchasePrice < 0) {
+            throw new IllegalArgumentException("Purchase price cannot be negative");
         }
     }
 }
