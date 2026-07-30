@@ -1,9 +1,9 @@
 package com.autolendio.autolendio_analytics.adapter.in.web.controller;
 
-import com.autolendio.autolendio_analytics.adapter.in.web.dto.response.CarModelAnalyticsResponse;
 import com.autolendio.autolendio_analytics.adapter.in.web.security.CustomUserDetails;
 import com.autolendio.autolendio_analytics.application.dto.dashboard.CarGenerationDto;
 import com.autolendio.autolendio_analytics.application.dto.model.ModelAnalyticsQuery;
+import com.autolendio.autolendio_analytics.application.dto.model.ModelAnalyticsView;
 import com.autolendio.autolendio_analytics.application.dto.usage.UsageStatus;
 import com.autolendio.autolendio_analytics.application.service.car.CarGenerationService;
 import com.autolendio.autolendio_analytics.application.service.analytics.ModelAnalyticsQueryService;
@@ -27,7 +27,7 @@ public class CarModelAnalyticsController {
     private final UsageTrackingService usageTrackingService;
 
     @GetMapping("/{make}/{model}/{generation}")
-    public ResponseEntity<CarModelAnalyticsResponse> getModelAnalytics(
+    public ResponseEntity<ModelAnalyticsView> getModelAnalytics(
             @PathVariable String make,
             @PathVariable String model,
             @PathVariable String generation,
@@ -60,7 +60,7 @@ public class CarModelAnalyticsController {
                 fuel, gearbox, allWheelDrive
         );
 
-        CarModelAnalyticsResponse response = analyticsQueryService.getModelAnalytics(
+        ModelAnalyticsView response = analyticsQueryService.getModelAnalytics(
                 userId,
                 query,
                 userDetails.getSubscriptionPlan()

@@ -1,8 +1,8 @@
 package com.autolendio.autolendio_analytics.application.service.analytics;
 
-import com.autolendio.autolendio_analytics.adapter.in.web.dto.response.CarModelAnalyticsResponse;
 import com.autolendio.autolendio_analytics.application.dto.model.MileageVelocityView;
 import com.autolendio.autolendio_analytics.application.dto.model.ModelAnalyticsQuery;
+import com.autolendio.autolendio_analytics.application.dto.model.ModelAnalyticsView;
 import com.autolendio.autolendio_analytics.application.dto.model.PriceVelocityView;
 import com.autolendio.autolendio_analytics.domain.exception.analytics.UsageLimitExceededException;
 import com.autolendio.autolendio_analytics.domain.port.out.analytics.CarOfferModelAnalyticsQueryPort;
@@ -22,7 +22,7 @@ public class ModelAnalyticsQueryService {
     private final SoldCarAnalyticsCalculator calculator;
     private final UsageTrackingService usageTrackingService;
 
-    public CarModelAnalyticsResponse getModelAnalytics(
+    public ModelAnalyticsView getModelAnalytics(
             String userId,
             ModelAnalyticsQuery query,
             UserSubscriptionPlan plan
@@ -38,7 +38,7 @@ public class ModelAnalyticsQueryService {
             List<PriceVelocityView> velocityByPrice = calculator.velocityByPriceBucket(soldOffers);
             List<MileageVelocityView> velocityByMileage = calculator.velocityByMileage(soldOffers);
 
-            return new CarModelAnalyticsResponse(
+            return new ModelAnalyticsView(
                     query.make(),
                     query.model(),
                     query.generation(),

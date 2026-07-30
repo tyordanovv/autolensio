@@ -7,7 +7,6 @@ import com.autolendio.autolendio_analytics.application.dto.model.ActiveCarRaw;
 import com.autolendio.autolendio_analytics.application.dto.model.CarOfferFilterQuery;
 import com.autolendio.autolendio_analytics.application.dto.model.SoldCarRaw;
 import com.autolendio.autolendio_analytics.application.email.ConsumerReportEmailTemplates;
-import com.autolendio.autolendio_analytics.application.service.analytics.SoldCarAnalyticsCalculator;
 import com.autolendio.autolendio_analytics.domain.model.car.CarGeneration;
 import com.autolendio.autolendio_analytics.domain.model.consumer.ConsumerLead;
 import com.autolendio.autolendio_analytics.domain.model.system.EmailMessage;
@@ -16,6 +15,7 @@ import com.autolendio.autolendio_analytics.domain.model.analytics.ConfigStatsVie
 import com.autolendio.autolendio_analytics.domain.port.in.consumer.ConsumerValuationUseCase;
 import com.autolendio.autolendio_analytics.domain.port.out.car.CarGenerationQueryPort;
 import com.autolendio.autolendio_analytics.domain.port.out.analytics.CarOfferModelAnalyticsQueryPort;
+import com.autolendio.autolendio_analytics.domain.port.out.analytics.CarStatsCalculationPort;
 import com.autolendio.autolendio_analytics.domain.port.out.consumer.ConsumerLeadCommandPort;
 import com.autolendio.autolendio_analytics.domain.port.out.consumer.ConsumerLeadQueryPort;
 import com.autolendio.autolendio_analytics.domain.port.out.system.EmailNotificationPort;
@@ -32,7 +32,7 @@ import java.util.Optional;
 /**
  * Public-facing valuation flow: no account, no quota — the lead itself is the value
  * exchanged for the report. The report reuses the exact same stats pipeline as the
- * dealer analytics ({@link SoldCarAnalyticsCalculator} + ConfigStatsFactory), so
+ * dealer analytics ({@link CarStatsCalculationPort} + ConfigStatsFactory), so
  * consumers and dealers always see numbers derived under identical rules. Sellers
  * and buyers get the same numbers with intent-specific framing.
  * <p>
@@ -68,7 +68,7 @@ public class ConsumerValuationService implements ConsumerValuationUseCase {
     private final ConsumerLeadCommandPort leadCommandPort;
     private final CarOfferModelAnalyticsQueryPort analyticsQueryPort;
     private final CarGenerationQueryPort generationQueryPort;
-    private final SoldCarAnalyticsCalculator calculator;
+    private final CarStatsCalculationPort calculator;
     private final ConsumerPriceBandResolver bandResolver;
     private final ConsumerReportEmailTemplates emailTemplates;
     private final EmailNotificationPort emailPort;
@@ -79,7 +79,7 @@ public class ConsumerValuationService implements ConsumerValuationUseCase {
                                     ConsumerLeadCommandPort leadCommandPort,
                                     CarOfferModelAnalyticsQueryPort analyticsQueryPort,
                                     CarGenerationQueryPort generationQueryPort,
-                                    SoldCarAnalyticsCalculator calculator,
+                                    CarStatsCalculationPort calculator,
                                     ConsumerPriceBandResolver bandResolver,
                                     ConsumerReportEmailTemplates emailTemplates,
                                     EmailNotificationPort emailPort,

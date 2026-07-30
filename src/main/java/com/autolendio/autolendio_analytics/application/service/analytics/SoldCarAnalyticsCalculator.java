@@ -1,13 +1,14 @@
 package com.autolendio.autolendio_analytics.application.service.analytics;
 
 import com.autolendio.autolendio_analytics.application.dto.model.*;
+import com.autolendio.autolendio_analytics.application.util.PercentileMath;
 import com.autolendio.autolendio_analytics.domain.model.analytics.Confidence;
 import com.autolendio.autolendio_analytics.domain.model.analytics.ConfigStatsView;
+import com.autolendio.autolendio_analytics.domain.port.out.analytics.CarStatsCalculationPort;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
 import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.time.DayOfWeek;
 import java.time.temporal.ChronoUnit;
 import java.util.Comparator;
@@ -26,7 +27,7 @@ import java.util.stream.Collectors;
  */
 @Component
 @RequiredArgsConstructor
-public class SoldCarAnalyticsCalculator {
+public class SoldCarAnalyticsCalculator implements CarStatsCalculationPort {
 
     private final ConfigStatsFactory statsFactory;
 
@@ -36,6 +37,7 @@ public class SoldCarAnalyticsCalculator {
      * Headline stats for the entire filtered scope: sold rows drive velocity and sold
      * prices, active rows contribute asking-price context only.
      */
+    @Override
     public ConfigStatsView overallStats(List<SoldCarRaw> soldRows, List<ActiveCarRaw> activeRows) {
         return buildStats(consistentSold(soldRows), activeRows);
     }
@@ -149,10 +151,10 @@ public class SoldCarAnalyticsCalculator {
                 percentileDays(days, 0.5),
                 percentileDays(days, 0.25),
                 percentileDays(days, 0.75),
-                percentilePrice(soldPrices, 0.25),
-                percentilePrice(soldPrices, 0.5),
-                percentilePrice(soldPrices, 0.75),
-                percentilePrice(askingPrices, 0.5));
+                PercentileMath.percentilePrice(soldPrices, 0.25),
+                PercentileMath.percentilePrice(soldPrices, 0.5),
+                PercentileMath.percentilePrice(soldPrices, 0.75),
+                PercentileMath.percentilePrice(askingPrices, 0.5));
     }
 
     private interface VelocityViewFactory<V> {
@@ -202,29 +204,8 @@ public class SoldCarAnalyticsCalculator {
 
     /** PERCENTILE_CONT-style linear interpolation over sorted day counts, rounded to whole days. */
     private static Integer percentileDays(List<Long> sortedValues, double percentile) {
-        Double value = interpolate(sortedValues.stream().map(Long::doubleValue).toList(), percentile);
+        Double value = PercentileMath.interpolate(sortedValues.stream().map(Long::doubleValue).toList(), percentile);
         return value != null ? (int) Math.round(value) : null;
-    }
-
-    /**
-     * PERCENTILE_CONT-style linear interpolation over sorted prices, rounded to whole
-     * currency units. Public so the consumer price-band resolver interpolates identically
-     * to every other surface; input must already be sorted ascending.
-     */
-    public static BigDecimal percentilePrice(List<BigDecimal> sortedValues, double percentile) {
-        Double value = interpolate(sortedValues.stream().map(BigDecimal::doubleValue).toList(), percentile);
-        return value != null ? BigDecimal.valueOf(value).setScale(0, RoundingMode.HALF_UP) : null;
-    }
-
-    private static Double interpolate(List<Double> sortedValues, double percentile) {
-        if (sortedValues.isEmpty()) {
-            return null;
-        }
-        double position = percentile * (sortedValues.size() - 1);
-        int lower = (int) Math.floor(position);
-        int upper = (int) Math.ceil(position);
-        double fraction = position - lower;
-        return sortedValues.get(lower) + fraction * (sortedValues.get(upper) - sortedValues.get(lower));
     }
 
     private static String nullToUnknown(String value) {

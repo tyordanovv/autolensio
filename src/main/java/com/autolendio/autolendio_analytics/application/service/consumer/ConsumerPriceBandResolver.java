@@ -1,7 +1,7 @@
 package com.autolendio.autolendio_analytics.application.service.consumer;
 
 import com.autolendio.autolendio_analytics.application.dto.consumer.ConsumerPriceBand;
-import com.autolendio.autolendio_analytics.application.service.analytics.SoldCarAnalyticsCalculator;
+import com.autolendio.autolendio_analytics.application.util.PercentileMath;
 import com.autolendio.autolendio_analytics.domain.model.analytics.ConfigStatsView;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
@@ -82,9 +82,9 @@ public class ConsumerPriceBandResolver {
 
     private static ConsumerPriceBand band(List<BigDecimal> sortedPrices, ConsumerPriceBand.Source source) {
         return new ConsumerPriceBand(
-                SoldCarAnalyticsCalculator.percentilePrice(sortedPrices, 0.25),
-                SoldCarAnalyticsCalculator.percentilePrice(sortedPrices, 0.5),
-                SoldCarAnalyticsCalculator.percentilePrice(sortedPrices, 0.75),
+                PercentileMath.percentilePrice(sortedPrices, 0.25),
+                PercentileMath.percentilePrice(sortedPrices, 0.5),
+                PercentileMath.percentilePrice(sortedPrices, 0.75),
                 source);
     }
 

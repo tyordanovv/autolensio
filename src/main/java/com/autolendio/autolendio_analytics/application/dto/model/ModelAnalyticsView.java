@@ -1,11 +1,10 @@
-package com.autolendio.autolendio_analytics.adapter.in.web.dto.response;
+package com.autolendio.autolendio_analytics.application.dto.model;
 
-import com.autolendio.autolendio_analytics.application.dto.model.*;
 import com.autolendio.autolendio_analytics.domain.model.analytics.ConfigStatsView;
 
 import java.util.List;
 
-public record CarModelAnalyticsResponse(
+public record ModelAnalyticsView(
         String make,
         String model,
         String computedGeneration,

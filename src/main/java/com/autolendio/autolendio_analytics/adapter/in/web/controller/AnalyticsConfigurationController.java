@@ -1,10 +1,10 @@
 package com.autolendio.autolendio_analytics.adapter.in.web.controller;
 
 import com.autolendio.autolendio_analytics.adapter.in.web.dto.request.analytics.SaveConfigurationRequest;
-import com.autolendio.autolendio_analytics.adapter.in.web.dto.response.CarModelAnalyticsResponse;
 import com.autolendio.autolendio_analytics.adapter.in.web.dto.response.analytics.ConfigurationResponse;
 import com.autolendio.autolendio_analytics.adapter.in.web.security.CustomUserDetails;
 import com.autolendio.autolendio_analytics.application.dto.model.ModelAnalyticsQuery;
+import com.autolendio.autolendio_analytics.application.dto.model.ModelAnalyticsView;
 import com.autolendio.autolendio_analytics.application.dto.model.configuration.SaveConfigurationCommand;
 import com.autolendio.autolendio_analytics.application.mapper.AnalyticsConfigurationMapper;
 import com.autolendio.autolendio_analytics.domain.port.in.analytics.AnalyticsConfigurationUseCase;
@@ -83,7 +83,7 @@ public class AnalyticsConfigurationController {
     }
 
     @GetMapping("/{id}/analytics")
-    public ResponseEntity<CarModelAnalyticsResponse> getAnalyticsFromConfiguration(
+    public ResponseEntity<ModelAnalyticsView> getAnalyticsFromConfiguration(
             @PathVariable Long id,
             @AuthenticationPrincipal CustomUserDetails userDetails
     ) {
