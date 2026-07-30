@@ -1,7 +1,7 @@
 package com.autolendio.autolendio_analytics.adapter.out.persistence.adapter.emailverification;
 
 import com.autolendio.autolendio_analytics.adapter.out.persistence.entity.EmailVerificationTokenEntity;
-import com.autolendio.autolendio_analytics.domain.model.EmailVerificationToken;
+import com.autolendio.autolendio_analytics.domain.model.auth.EmailVerificationToken;
 
 final class EmailVerificationTokenEntityMapper {
 

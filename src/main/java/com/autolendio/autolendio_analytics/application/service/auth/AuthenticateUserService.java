@@ -1,14 +1,14 @@
 package com.autolendio.autolendio_analytics.application.service.auth;
 
 import com.autolendio.autolendio_analytics.application.dto.auth.AuthenticateUserCommand;
-import com.autolendio.autolendio_analytics.domain.exception.AuthenticationException;
-import com.autolendio.autolendio_analytics.domain.exception.EmailNotVerifiedException;
-import com.autolendio.autolendio_analytics.domain.model.EmailVerificationToken;
-import com.autolendio.autolendio_analytics.domain.model.User;
-import com.autolendio.autolendio_analytics.domain.model.AuthResult;
-import com.autolendio.autolendio_analytics.domain.port.in.AuthenticateUserUseCase;
-import com.autolendio.autolendio_analytics.domain.port.out.EmailVerificationTokenQueryPort;
-import com.autolendio.autolendio_analytics.domain.port.out.UserQueryPort;
+import com.autolendio.autolendio_analytics.domain.exception.auth.AuthenticationException;
+import com.autolendio.autolendio_analytics.domain.exception.auth.EmailNotVerifiedException;
+import com.autolendio.autolendio_analytics.domain.model.auth.EmailVerificationToken;
+import com.autolendio.autolendio_analytics.domain.model.auth.User;
+import com.autolendio.autolendio_analytics.domain.model.auth.AuthResult;
+import com.autolendio.autolendio_analytics.domain.port.in.auth.AuthenticateUserUseCase;
+import com.autolendio.autolendio_analytics.domain.port.out.auth.EmailVerificationTokenQueryPort;
+import com.autolendio.autolendio_analytics.domain.port.out.auth.UserQueryPort;
 import com.autolendio.autolendio_analytics.infrastructure.security.JwtTokenProvider;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;

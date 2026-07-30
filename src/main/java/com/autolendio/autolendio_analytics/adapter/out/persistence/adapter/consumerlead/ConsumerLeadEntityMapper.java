@@ -1,7 +1,7 @@
 package com.autolendio.autolendio_analytics.adapter.out.persistence.adapter.consumerlead;
 
 import com.autolendio.autolendio_analytics.adapter.out.persistence.entity.ConsumerLeadEntity;
-import com.autolendio.autolendio_analytics.domain.model.ConsumerLead;
+import com.autolendio.autolendio_analytics.domain.model.consumer.ConsumerLead;
 
 final class ConsumerLeadEntityMapper {
 

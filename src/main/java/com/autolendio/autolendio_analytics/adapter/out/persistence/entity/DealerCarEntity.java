@@ -1,6 +1,6 @@
 package com.autolendio.autolendio_analytics.adapter.out.persistence.entity;
 
-import com.autolendio.autolendio_analytics.domain.model.DealerCarStatus;
+import com.autolendio.autolendio_analytics.domain.model.car.DealerCarStatus;
 import jakarta.persistence.*;
 import lombok.*;
 

@@ -1,7 +1,7 @@
 package com.autolendio.autolendio_analytics.application.mapper;
 
 import com.autolendio.autolendio_analytics.application.dto.model.ModelAnalyticsQuery;
-import com.autolendio.autolendio_analytics.domain.model.AnalyticsConfiguration;
+import com.autolendio.autolendio_analytics.domain.model.analytics.AnalyticsConfiguration;
 
 public class AnalyticsConfigurationMapper {
 

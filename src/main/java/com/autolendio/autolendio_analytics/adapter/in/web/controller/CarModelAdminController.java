@@ -1,11 +1,11 @@
 package com.autolendio.autolendio_analytics.adapter.in.web.controller;
 
-import com.autolendio.autolendio_analytics.adapter.in.web.dto.request.OnboardCarModelRequest;
-import com.autolendio.autolendio_analytics.adapter.in.web.dto.response.CarModelResponse;
+import com.autolendio.autolendio_analytics.adapter.in.web.dto.request.admin.OnboardCarModelRequest;
+import com.autolendio.autolendio_analytics.adapter.in.web.dto.response.admin.CarModelResponse;
 import com.autolendio.autolendio_analytics.application.dto.carmodel.CarModelView;
 import com.autolendio.autolendio_analytics.application.dto.carmodel.OnboardCarModelCommand;
 import com.autolendio.autolendio_analytics.application.service.admin.CarModelOnboardingService;
-import com.autolendio.autolendio_analytics.domain.port.in.OnboardCarModelUseCase;
+import com.autolendio.autolendio_analytics.domain.port.in.admin.OnboardCarModelUseCase;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;

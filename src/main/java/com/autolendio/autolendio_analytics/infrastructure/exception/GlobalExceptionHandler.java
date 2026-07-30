@@ -1,10 +1,10 @@
 package com.autolendio.autolendio_analytics.infrastructure.exception;
 
 import com.autolendio.autolendio_analytics.adapter.in.web.dto.response.ErrorResponse;
-import com.autolendio.autolendio_analytics.domain.exception.ImportAlreadyRunningException;
-import com.autolendio.autolendio_analytics.domain.exception.ScraperBusyException;
-import com.autolendio.autolendio_analytics.domain.exception.ScraperSelectionNotFoundException;
-import com.autolendio.autolendio_analytics.domain.exception.ScraperUnavailableException;
+import com.autolendio.autolendio_analytics.domain.exception.car.ImportAlreadyRunningException;
+import com.autolendio.autolendio_analytics.domain.exception.system.ScraperBusyException;
+import com.autolendio.autolendio_analytics.domain.exception.system.ScraperSelectionNotFoundException;
+import com.autolendio.autolendio_analytics.domain.exception.system.ScraperUnavailableException;
 import jakarta.validation.ConstraintViolationException;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;

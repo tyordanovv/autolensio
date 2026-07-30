@@ -1,7 +1,7 @@
 package com.autolendio.autolendio_analytics.application.service.car;
 
-import com.autolendio.autolendio_analytics.domain.port.in.StandardizeCarDataUseCase;
-import com.autolendio.autolendio_analytics.domain.port.out.CarOfferStandardizationPort;
+import com.autolendio.autolendio_analytics.domain.port.in.car.StandardizeCarDataUseCase;
+import com.autolendio.autolendio_analytics.domain.port.out.car.CarOfferStandardizationPort;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;

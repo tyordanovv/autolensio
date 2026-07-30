@@ -1,7 +1,7 @@
 package com.autolendio.autolendio_analytics.adapter.out.persistence.adapter.user;
 
 import com.autolendio.autolendio_analytics.adapter.out.persistence.repository.UserJpaRepository;
-import com.autolendio.autolendio_analytics.domain.port.out.DealerStorefrontCommandPort;
+import com.autolendio.autolendio_analytics.domain.port.out.car.DealerStorefrontCommandPort;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;

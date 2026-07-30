@@ -1,7 +1,7 @@
 package com.autolendio.autolendio_analytics.adapter.out.persistence.adapter.passwordreset;
 
 import com.autolendio.autolendio_analytics.adapter.out.persistence.entity.PasswordResetTokenEntity;
-import com.autolendio.autolendio_analytics.domain.model.PasswordResetToken;
+import com.autolendio.autolendio_analytics.domain.model.auth.PasswordResetToken;
 
 final class PasswordResetTokenEntityMapper {
 

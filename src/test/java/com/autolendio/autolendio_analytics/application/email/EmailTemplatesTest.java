@@ -1,6 +1,6 @@
 package com.autolendio.autolendio_analytics.application.email;
 
-import com.autolendio.autolendio_analytics.domain.model.EmailMessage;
+import com.autolendio.autolendio_analytics.domain.model.system.EmailMessage;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.*;

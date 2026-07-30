@@ -2,9 +2,9 @@ package com.autolendio.autolendio_analytics.adapter.out.persistence.adapter.cons
 
 import com.autolendio.autolendio_analytics.adapter.out.persistence.entity.ConsumerLeadEntity;
 import com.autolendio.autolendio_analytics.adapter.out.persistence.repository.ConsumerLeadJpaRepository;
-import com.autolendio.autolendio_analytics.domain.model.ConsumerLead;
-import com.autolendio.autolendio_analytics.domain.port.out.ConsumerLeadCommandPort;
-import com.autolendio.autolendio_analytics.domain.port.out.ConsumerLeadQueryPort;
+import com.autolendio.autolendio_analytics.domain.model.consumer.ConsumerLead;
+import com.autolendio.autolendio_analytics.domain.port.out.consumer.ConsumerLeadCommandPort;
+import com.autolendio.autolendio_analytics.domain.port.out.consumer.ConsumerLeadQueryPort;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;

@@ -2,8 +2,8 @@ package com.autolendio.autolendio_analytics.adapter.out.persistence.adapter.anal
 
 import com.autolendio.autolendio_analytics.adapter.out.persistence.projection.admin.UserCountProjection;
 import com.autolendio.autolendio_analytics.adapter.out.persistence.repository.AnalyticsConfigurationRepository;
-import com.autolendio.autolendio_analytics.domain.model.AnalyticsConfiguration;
-import com.autolendio.autolendio_analytics.domain.port.out.AnalyticsConfigurationQueryPort;
+import com.autolendio.autolendio_analytics.domain.model.analytics.AnalyticsConfiguration;
+import com.autolendio.autolendio_analytics.domain.port.out.analytics.AnalyticsConfigurationQueryPort;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;

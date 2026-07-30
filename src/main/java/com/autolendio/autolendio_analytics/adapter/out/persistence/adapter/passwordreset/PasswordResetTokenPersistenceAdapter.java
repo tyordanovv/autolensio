@@ -2,9 +2,9 @@ package com.autolendio.autolendio_analytics.adapter.out.persistence.adapter.pass
 
 import com.autolendio.autolendio_analytics.adapter.out.persistence.entity.PasswordResetTokenEntity;
 import com.autolendio.autolendio_analytics.adapter.out.persistence.repository.PasswordResetTokenJpaRepository;
-import com.autolendio.autolendio_analytics.domain.model.PasswordResetToken;
-import com.autolendio.autolendio_analytics.domain.port.out.PasswordResetTokenCommandPort;
-import com.autolendio.autolendio_analytics.domain.port.out.PasswordResetTokenQueryPort;
+import com.autolendio.autolendio_analytics.domain.model.auth.PasswordResetToken;
+import com.autolendio.autolendio_analytics.domain.port.out.auth.PasswordResetTokenCommandPort;
+import com.autolendio.autolendio_analytics.domain.port.out.auth.PasswordResetTokenQueryPort;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 

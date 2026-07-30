@@ -1,6 +1,6 @@
 package com.autolendio.autolendio_analytics.application.dto.dealer;
 
-import com.autolendio.autolendio_analytics.domain.model.User;
+import com.autolendio.autolendio_analytics.domain.model.auth.User;
 
 /** Who a dealer is, for admin-facing views. Never carries credentials. */
 public record DealerIdentity(

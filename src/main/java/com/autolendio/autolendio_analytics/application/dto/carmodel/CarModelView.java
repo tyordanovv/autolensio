@@ -1,7 +1,7 @@
 package com.autolendio.autolendio_analytics.application.dto.carmodel;
 
 import com.autolendio.autolendio_analytics.application.dto.scrapeendpoint.ScrapeEndpointView;
-import com.autolendio.autolendio_analytics.domain.model.CarGeneration;
+import com.autolendio.autolendio_analytics.domain.model.car.CarGeneration;
 import lombok.Builder;
 
 import java.util.List;

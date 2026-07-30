@@ -1,16 +1,16 @@
 package com.autolendio.autolendio_analytics.adapter.in.web.controller;
 
-import com.autolendio.autolendio_analytics.adapter.in.web.dto.request.SaveConfigurationRequest;
+import com.autolendio.autolendio_analytics.adapter.in.web.dto.request.analytics.SaveConfigurationRequest;
 import com.autolendio.autolendio_analytics.adapter.in.web.dto.response.CarModelAnalyticsResponse;
-import com.autolendio.autolendio_analytics.adapter.in.web.dto.response.ConfigurationResponse;
+import com.autolendio.autolendio_analytics.adapter.in.web.dto.response.analytics.ConfigurationResponse;
 import com.autolendio.autolendio_analytics.adapter.in.web.security.CustomUserDetails;
 import com.autolendio.autolendio_analytics.application.dto.model.ModelAnalyticsQuery;
 import com.autolendio.autolendio_analytics.application.dto.model.configuration.SaveConfigurationCommand;
 import com.autolendio.autolendio_analytics.application.mapper.AnalyticsConfigurationMapper;
-import com.autolendio.autolendio_analytics.domain.port.in.AnalyticsConfigurationUseCase;
+import com.autolendio.autolendio_analytics.domain.port.in.analytics.AnalyticsConfigurationUseCase;
 import com.autolendio.autolendio_analytics.application.service.analytics.ModelAnalyticsQueryService;
-import com.autolendio.autolendio_analytics.domain.model.AnalyticsConfiguration;
-import com.autolendio.autolendio_analytics.domain.model.UserSubscriptionPlan;
+import com.autolendio.autolendio_analytics.domain.model.analytics.AnalyticsConfiguration;
+import com.autolendio.autolendio_analytics.domain.model.auth.UserSubscriptionPlan;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;

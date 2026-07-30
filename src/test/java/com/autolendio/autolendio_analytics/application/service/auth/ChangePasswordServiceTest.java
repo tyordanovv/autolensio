@@ -1,11 +1,11 @@
 package com.autolendio.autolendio_analytics.application.service.auth;
 
 import com.autolendio.autolendio_analytics.application.dto.auth.ChangePasswordCommand;
-import com.autolendio.autolendio_analytics.domain.exception.InvalidCurrentPasswordException;
-import com.autolendio.autolendio_analytics.domain.model.EmailMessage;
-import com.autolendio.autolendio_analytics.domain.model.User;
-import com.autolendio.autolendio_analytics.domain.port.out.EmailNotificationPort;
-import com.autolendio.autolendio_analytics.domain.port.out.UserQueryPort;
+import com.autolendio.autolendio_analytics.domain.exception.auth.InvalidCurrentPasswordException;
+import com.autolendio.autolendio_analytics.domain.model.system.EmailMessage;
+import com.autolendio.autolendio_analytics.domain.model.auth.User;
+import com.autolendio.autolendio_analytics.domain.port.out.system.EmailNotificationPort;
+import com.autolendio.autolendio_analytics.domain.port.out.auth.UserQueryPort;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;

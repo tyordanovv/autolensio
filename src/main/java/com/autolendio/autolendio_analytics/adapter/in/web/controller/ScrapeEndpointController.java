@@ -1,10 +1,10 @@
 package com.autolendio.autolendio_analytics.adapter.in.web.controller;
 
-import com.autolendio.autolendio_analytics.adapter.in.web.dto.request.SaveScrapeEndpointRequest;
-import com.autolendio.autolendio_analytics.adapter.in.web.dto.response.ScrapeEndpointResponse;
+import com.autolendio.autolendio_analytics.adapter.in.web.dto.request.admin.SaveScrapeEndpointRequest;
+import com.autolendio.autolendio_analytics.adapter.in.web.dto.response.admin.ScrapeEndpointResponse;
 import com.autolendio.autolendio_analytics.application.dto.scrapeendpoint.SaveScrapeEndpointCommand;
 import com.autolendio.autolendio_analytics.application.dto.scrapeendpoint.ScrapeEndpointView;
-import com.autolendio.autolendio_analytics.domain.port.in.ScrapeEndpointUseCase;
+import com.autolendio.autolendio_analytics.domain.port.in.admin.ScrapeEndpointUseCase;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;

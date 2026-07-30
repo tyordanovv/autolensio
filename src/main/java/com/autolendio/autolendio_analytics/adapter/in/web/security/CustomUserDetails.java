@@ -1,6 +1,6 @@
 package com.autolendio.autolendio_analytics.adapter.in.web.security;
 
-import com.autolendio.autolendio_analytics.domain.model.UserSubscriptionPlan;
+import com.autolendio.autolendio_analytics.domain.model.auth.UserSubscriptionPlan;
 import lombok.Builder;
 import lombok.Getter;
 import org.springframework.security.core.GrantedAuthority;

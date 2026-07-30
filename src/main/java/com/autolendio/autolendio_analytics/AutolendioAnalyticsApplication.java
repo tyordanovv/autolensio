@@ -20,7 +20,7 @@ public class AutolendioAnalyticsApplication {
 
 	@Bean
 	public CommandLineRunner testFlyway(DataSource dataSource) {
-		return args -> {
+		return _ -> {
 
 			try {
 				Flyway flyway = Flyway.configure()

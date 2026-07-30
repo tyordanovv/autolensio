@@ -2,9 +2,9 @@ package com.autolendio.autolendio_analytics.adapter.out.persistence.adapter.gene
 
 import com.autolendio.autolendio_analytics.adapter.out.persistence.entity.CarGenerationEntity;
 import com.autolendio.autolendio_analytics.adapter.out.persistence.repository.CarGenerationJpaRepository;
-import com.autolendio.autolendio_analytics.domain.model.CarGeneration;
-import com.autolendio.autolendio_analytics.domain.port.out.CarGenerationCommandPort;
-import com.autolendio.autolendio_analytics.domain.port.out.CarGenerationQueryPort;
+import com.autolendio.autolendio_analytics.domain.model.car.CarGeneration;
+import com.autolendio.autolendio_analytics.domain.port.out.car.CarGenerationCommandPort;
+import com.autolendio.autolendio_analytics.domain.port.out.car.CarGenerationQueryPort;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 

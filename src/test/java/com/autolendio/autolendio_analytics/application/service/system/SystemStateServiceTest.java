@@ -4,8 +4,8 @@ import com.autolendio.autolendio_analytics.application.dto.system.ScraperRunStat
 import com.autolendio.autolendio_analytics.application.dto.system.ScraperRunStatus;
 import com.autolendio.autolendio_analytics.application.dto.system.ScraperState;
 import com.autolendio.autolendio_analytics.application.dto.system.SystemStateDto;
-import com.autolendio.autolendio_analytics.domain.port.out.ScraperMetricsPort;
-import com.autolendio.autolendio_analytics.domain.port.out.ScraperRunPort;
+import com.autolendio.autolendio_analytics.domain.port.out.system.ScraperMetricsPort;
+import com.autolendio.autolendio_analytics.domain.port.out.system.ScraperRunPort;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;

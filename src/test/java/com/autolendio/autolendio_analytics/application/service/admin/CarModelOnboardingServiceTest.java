@@ -2,11 +2,11 @@ package com.autolendio.autolendio_analytics.application.service.admin;
 
 import com.autolendio.autolendio_analytics.application.dto.carmodel.CarModelView;
 import com.autolendio.autolendio_analytics.application.dto.carmodel.OnboardCarModelCommand;
-import com.autolendio.autolendio_analytics.domain.model.CarGeneration;
-import com.autolendio.autolendio_analytics.domain.model.ScrapeEndpoint;
-import com.autolendio.autolendio_analytics.domain.port.out.CarGenerationCommandPort;
-import com.autolendio.autolendio_analytics.domain.port.out.CarGenerationQueryPort;
-import com.autolendio.autolendio_analytics.domain.port.out.ScrapeEndpointCommandPort;
+import com.autolendio.autolendio_analytics.domain.model.car.CarGeneration;
+import com.autolendio.autolendio_analytics.domain.model.admin.ScrapeEndpoint;
+import com.autolendio.autolendio_analytics.domain.port.out.car.CarGenerationCommandPort;
+import com.autolendio.autolendio_analytics.domain.port.out.car.CarGenerationQueryPort;
+import com.autolendio.autolendio_analytics.domain.port.out.admin.ScrapeEndpointCommandPort;
 import com.autolendio.autolendio_analytics.infrastructure.exception.DuplicateNameException;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;

@@ -1,6 +1,6 @@
 package com.autolendio.autolendio_analytics.application.service.auth;
 
-import com.autolendio.autolendio_analytics.domain.port.out.UserOnboardingProgressPort;
+import com.autolendio.autolendio_analytics.domain.port.out.auth.UserOnboardingProgressPort;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;

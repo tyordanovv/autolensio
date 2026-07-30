@@ -1,10 +1,10 @@
 package com.autolendio.autolendio_analytics.adapter.out.scraper;
 
-import com.autolendio.autolendio_analytics.domain.exception.ScraperUnavailableException;
-import com.autolendio.autolendio_analytics.domain.port.out.StorefrontScrapePort.OfferImportOutcome;
-import com.autolendio.autolendio_analytics.domain.port.out.StorefrontScrapePort.OfferImportStatus;
-import com.autolendio.autolendio_analytics.domain.port.out.StorefrontScrapePort.StorefrontListing;
-import com.autolendio.autolendio_analytics.domain.port.out.StorefrontScrapePort.StorefrontScan;
+import com.autolendio.autolendio_analytics.domain.exception.system.ScraperUnavailableException;
+import com.autolendio.autolendio_analytics.domain.port.out.car.StorefrontScrapePort.OfferImportOutcome;
+import com.autolendio.autolendio_analytics.domain.port.out.car.StorefrontScrapePort.OfferImportStatus;
+import com.autolendio.autolendio_analytics.domain.port.out.car.StorefrontScrapePort.StorefrontListing;
+import com.autolendio.autolendio_analytics.domain.port.out.car.StorefrontScrapePort.StorefrontScan;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;

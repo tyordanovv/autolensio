@@ -1,6 +1,6 @@
 package com.autolendio.autolendio_analytics.application.dto.adminemail;
 
-import com.autolendio.autolendio_analytics.domain.model.AdminEmailRecipient;
+import com.autolendio.autolendio_analytics.domain.model.admin.AdminEmailRecipient;
 import lombok.Builder;
 
 import java.time.Instant;

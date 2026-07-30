@@ -2,8 +2,8 @@ package com.autolendio.autolendio_analytics.adapter.out.persistence.adapter.user
 
 import com.autolendio.autolendio_analytics.adapter.out.persistence.entity.UserSubscriptionPlanEntity;
 import com.autolendio.autolendio_analytics.adapter.out.persistence.repository.UserSubscriptionPlanRepository;
-import com.autolendio.autolendio_analytics.domain.model.UserSubscriptionPlan;
-import com.autolendio.autolendio_analytics.domain.port.out.UserSubscriptionPlanQueryPort;
+import com.autolendio.autolendio_analytics.domain.model.auth.UserSubscriptionPlan;
+import com.autolendio.autolendio_analytics.domain.port.out.auth.UserSubscriptionPlanQueryPort;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;

@@ -1,8 +1,8 @@
 package com.autolendio.autolendio_analytics.adapter.in.web.controller;
 
-import com.autolendio.autolendio_analytics.adapter.in.web.dto.response.DealerAnalyticsDetailResponse;
-import com.autolendio.autolendio_analytics.adapter.in.web.dto.response.DealerAnalyticsSummaryResponse;
-import com.autolendio.autolendio_analytics.domain.port.in.DealerAnalyticsAdminUseCase;
+import com.autolendio.autolendio_analytics.adapter.in.web.dto.response.admin.DealerAnalyticsDetailResponse;
+import com.autolendio.autolendio_analytics.adapter.in.web.dto.response.admin.DealerAnalyticsSummaryResponse;
+import com.autolendio.autolendio_analytics.domain.port.in.admin.DealerAnalyticsAdminUseCase;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.format.annotation.DateTimeFormat;

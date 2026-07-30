@@ -1,7 +1,7 @@
 package com.autolendio.autolendio_analytics.application.email;
 
-import com.autolendio.autolendio_analytics.domain.model.EmailMessage;
-import com.autolendio.autolendio_analytics.domain.model.User;
+import com.autolendio.autolendio_analytics.domain.model.system.EmailMessage;
+import com.autolendio.autolendio_analytics.domain.model.auth.User;
 
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;

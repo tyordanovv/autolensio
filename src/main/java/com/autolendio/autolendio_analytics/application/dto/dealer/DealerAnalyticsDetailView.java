@@ -1,6 +1,6 @@
 package com.autolendio.autolendio_analytics.application.dto.dealer;
 
-import com.autolendio.autolendio_analytics.domain.model.AnalyticsConfiguration;
+import com.autolendio.autolendio_analytics.domain.model.analytics.AnalyticsConfiguration;
 
 import java.util.List;
 

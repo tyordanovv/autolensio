@@ -1,9 +1,9 @@
 package com.autolendio.autolendio_analytics.application.service.car;
 
 import com.autolendio.autolendio_analytics.application.dto.dashboard.CarGenerationDto;
-import com.autolendio.autolendio_analytics.domain.model.CarGeneration;
-import com.autolendio.autolendio_analytics.domain.port.in.FetchCarGenerationsUseCase;
-import com.autolendio.autolendio_analytics.domain.port.out.CarGenerationQueryPort;
+import com.autolendio.autolendio_analytics.domain.model.car.CarGeneration;
+import com.autolendio.autolendio_analytics.domain.port.in.car.FetchCarGenerationsUseCase;
+import com.autolendio.autolendio_analytics.domain.port.out.car.CarGenerationQueryPort;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;

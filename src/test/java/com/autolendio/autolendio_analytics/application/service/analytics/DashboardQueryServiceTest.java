@@ -3,7 +3,7 @@ package com.autolendio.autolendio_analytics.application.service.analytics;
 import com.autolendio.autolendio_analytics.application.dto.dashboard.DashboardOverviewRow;
 import com.autolendio.autolendio_analytics.application.dto.dashboard.DashboardRowView;
 import com.autolendio.autolendio_analytics.domain.model.analytics.Confidence;
-import com.autolendio.autolendio_analytics.domain.port.out.CarOfferDashboardAnalyticsQueryPort;
+import com.autolendio.autolendio_analytics.domain.port.out.analytics.CarOfferDashboardAnalyticsQueryPort;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;

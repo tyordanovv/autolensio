@@ -1,6 +1,6 @@
 package com.autolendio.autolendio_analytics.application.dto.scrapeendpoint;
 
-import com.autolendio.autolendio_analytics.domain.model.ScrapeEndpoint;
+import com.autolendio.autolendio_analytics.domain.model.admin.ScrapeEndpoint;
 import lombok.Builder;
 
 import java.time.Instant;

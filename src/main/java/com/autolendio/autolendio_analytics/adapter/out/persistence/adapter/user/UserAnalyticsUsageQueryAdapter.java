@@ -5,8 +5,8 @@ import com.autolendio.autolendio_analytics.adapter.out.persistence.projection.ad
 import com.autolendio.autolendio_analytics.adapter.out.persistence.projection.admin.UserCountProjection;
 import com.autolendio.autolendio_analytics.adapter.out.persistence.repository.UserAnalyticsUsageRepository;
 import com.autolendio.autolendio_analytics.application.dto.dealer.DealerSearchSummary;
-import com.autolendio.autolendio_analytics.domain.model.UserAnalyticsUsage;
-import com.autolendio.autolendio_analytics.domain.port.out.UserAnalyticsUsageQueryPort;
+import com.autolendio.autolendio_analytics.domain.model.analytics.UserAnalyticsUsage;
+import com.autolendio.autolendio_analytics.domain.port.out.analytics.UserAnalyticsUsageQueryPort;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;

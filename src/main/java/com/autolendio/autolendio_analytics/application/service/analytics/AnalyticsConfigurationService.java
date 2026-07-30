@@ -1,10 +1,10 @@
 package com.autolendio.autolendio_analytics.application.service.analytics;
 
 import com.autolendio.autolendio_analytics.application.dto.model.configuration.SaveConfigurationCommand;
-import com.autolendio.autolendio_analytics.domain.model.AnalyticsConfiguration;
-import com.autolendio.autolendio_analytics.domain.port.in.AnalyticsConfigurationUseCase;
-import com.autolendio.autolendio_analytics.domain.port.out.AnalyticsConfigurationCommandPort;
-import com.autolendio.autolendio_analytics.domain.port.out.AnalyticsConfigurationQueryPort;
+import com.autolendio.autolendio_analytics.domain.model.analytics.AnalyticsConfiguration;
+import com.autolendio.autolendio_analytics.domain.port.in.analytics.AnalyticsConfigurationUseCase;
+import com.autolendio.autolendio_analytics.domain.port.out.analytics.AnalyticsConfigurationCommandPort;
+import com.autolendio.autolendio_analytics.domain.port.out.analytics.AnalyticsConfigurationQueryPort;
 import com.autolendio.autolendio_analytics.infrastructure.exception.DuplicateNameException;
 import com.autolendio.autolendio_analytics.infrastructure.exception.NotFoundException;
 import com.autolendio.autolendio_analytics.infrastructure.exception.UnauthorizedAccessException;

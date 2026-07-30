@@ -1,7 +1,7 @@
 package com.autolendio.autolendio_analytics.application.service.auth;
 
-import com.autolendio.autolendio_analytics.domain.port.in.CompleteOnboardingTourUseCase;
-import com.autolendio.autolendio_analytics.domain.port.out.UserOnboardingProgressPort;
+import com.autolendio.autolendio_analytics.domain.port.in.auth.CompleteOnboardingTourUseCase;
+import com.autolendio.autolendio_analytics.domain.port.out.auth.UserOnboardingProgressPort;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;

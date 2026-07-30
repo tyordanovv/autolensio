@@ -1,8 +1,8 @@
 package com.autolendio.autolendio_analytics.adapter.in.web.controller;
 
-import com.autolendio.autolendio_analytics.adapter.in.web.dto.request.ConsumerValuationRequest;
+import com.autolendio.autolendio_analytics.adapter.in.web.dto.request.consumer.ConsumerValuationRequest;
 import com.autolendio.autolendio_analytics.application.service.consumer.ConsumerValuationService;
-import com.autolendio.autolendio_analytics.domain.port.in.ConsumerValuationUseCase;
+import com.autolendio.autolendio_analytics.domain.port.in.consumer.ConsumerValuationUseCase;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;

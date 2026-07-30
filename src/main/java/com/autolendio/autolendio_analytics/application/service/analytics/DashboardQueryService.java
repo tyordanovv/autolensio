@@ -3,7 +3,7 @@ package com.autolendio.autolendio_analytics.application.service.analytics;
 import com.autolendio.autolendio_analytics.application.dto.dashboard.DashboardOverviewRow;
 import com.autolendio.autolendio_analytics.application.dto.dashboard.DashboardRowView;
 import com.autolendio.autolendio_analytics.domain.model.analytics.ConfigStatsView;
-import com.autolendio.autolendio_analytics.domain.port.out.CarOfferDashboardAnalyticsQueryPort;
+import com.autolendio.autolendio_analytics.domain.port.out.analytics.CarOfferDashboardAnalyticsQueryPort;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;

@@ -2,10 +2,14 @@ package com.autolendio.autolendio_analytics.application.service.analytics;
 
 import com.autolendio.autolendio_analytics.application.dto.model.ModelAnalyticsQuery;
 import com.autolendio.autolendio_analytics.application.dto.usage.UsageStatus;
-import com.autolendio.autolendio_analytics.domain.model.UserAnalyticsUsage;
-import com.autolendio.autolendio_analytics.domain.model.UserSubscriptionPlan;
-import com.autolendio.autolendio_analytics.domain.model.UserUsageLimit;
-import com.autolendio.autolendio_analytics.domain.port.out.*;
+import com.autolendio.autolendio_analytics.domain.model.analytics.UserAnalyticsUsage;
+import com.autolendio.autolendio_analytics.domain.model.auth.UserSubscriptionPlan;
+import com.autolendio.autolendio_analytics.domain.model.analytics.UserUsageLimit;
+import com.autolendio.autolendio_analytics.domain.port.out.analytics.UserAnalyticsUsageCommandPort;
+import com.autolendio.autolendio_analytics.domain.port.out.analytics.UserAnalyticsUsageQueryPort;
+import com.autolendio.autolendio_analytics.domain.port.out.auth.UserSubscriptionPlanQueryPort;
+import com.autolendio.autolendio_analytics.domain.port.out.analytics.UserUsageLimitCommandPort;
+import com.autolendio.autolendio_analytics.domain.port.out.analytics.UserUsageLimitQueryPort;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;

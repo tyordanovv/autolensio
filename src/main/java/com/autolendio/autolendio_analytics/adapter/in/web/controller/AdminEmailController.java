@@ -1,12 +1,12 @@
 package com.autolendio.autolendio_analytics.adapter.in.web.controller;
 
-import com.autolendio.autolendio_analytics.adapter.in.web.dto.request.SendAdminEmailRequest;
-import com.autolendio.autolendio_analytics.adapter.in.web.dto.response.AdminEmailResponse;
-import com.autolendio.autolendio_analytics.adapter.in.web.dto.response.SendAdminEmailResponse;
+import com.autolendio.autolendio_analytics.adapter.in.web.dto.request.admin.SendAdminEmailRequest;
+import com.autolendio.autolendio_analytics.adapter.in.web.dto.response.admin.AdminEmailResponse;
+import com.autolendio.autolendio_analytics.adapter.in.web.dto.response.admin.SendAdminEmailResponse;
 import com.autolendio.autolendio_analytics.adapter.in.web.security.CustomUserDetails;
 import com.autolendio.autolendio_analytics.application.dto.adminemail.SendAdminEmailCommand;
 import com.autolendio.autolendio_analytics.application.dto.adminemail.SendAdminEmailResult;
-import com.autolendio.autolendio_analytics.domain.port.in.AdminEmailUseCase;
+import com.autolendio.autolendio_analytics.domain.port.in.admin.AdminEmailUseCase;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;

@@ -5,8 +5,8 @@ import com.autolendio.autolendio_analytics.adapter.out.persistence.entity.UserEn
 import com.autolendio.autolendio_analytics.adapter.out.persistence.repository.AdminEmailJpaRepository;
 import com.autolendio.autolendio_analytics.adapter.out.persistence.repository.AdminEmailRecipientJpaRepository;
 import com.autolendio.autolendio_analytics.adapter.out.persistence.repository.UserJpaRepository;
-import com.autolendio.autolendio_analytics.domain.model.AdminEmail;
-import com.autolendio.autolendio_analytics.domain.model.AdminEmailRecipient;
+import com.autolendio.autolendio_analytics.domain.model.admin.AdminEmail;
+import com.autolendio.autolendio_analytics.domain.model.admin.AdminEmailRecipient;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;

@@ -4,9 +4,9 @@ import com.autolendio.autolendio_analytics.adapter.in.web.dto.response.CarModelA
 import com.autolendio.autolendio_analytics.application.dto.model.MileageVelocityView;
 import com.autolendio.autolendio_analytics.application.dto.model.ModelAnalyticsQuery;
 import com.autolendio.autolendio_analytics.application.dto.model.PriceVelocityView;
-import com.autolendio.autolendio_analytics.domain.exception.UsageLimitExceededException;
-import com.autolendio.autolendio_analytics.domain.port.out.CarOfferModelAnalyticsQueryPort;
-import com.autolendio.autolendio_analytics.domain.model.UserSubscriptionPlan;
+import com.autolendio.autolendio_analytics.domain.exception.analytics.UsageLimitExceededException;
+import com.autolendio.autolendio_analytics.domain.port.out.analytics.CarOfferModelAnalyticsQueryPort;
+import com.autolendio.autolendio_analytics.domain.model.auth.UserSubscriptionPlan;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;

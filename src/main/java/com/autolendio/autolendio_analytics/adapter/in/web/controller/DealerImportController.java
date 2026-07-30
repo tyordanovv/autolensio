@@ -1,11 +1,11 @@
 package com.autolendio.autolendio_analytics.adapter.in.web.controller;
 
-import com.autolendio.autolendio_analytics.adapter.in.web.dto.request.StartDealerImportRequest;
-import com.autolendio.autolendio_analytics.adapter.in.web.dto.request.UpdateImportedOfferPurchasePriceRequest;
-import com.autolendio.autolendio_analytics.adapter.in.web.dto.response.DealerImportStatusResponse;
-import com.autolendio.autolendio_analytics.adapter.in.web.dto.response.DealerImportedOfferResponse;
+import com.autolendio.autolendio_analytics.adapter.in.web.dto.request.car.StartDealerImportRequest;
+import com.autolendio.autolendio_analytics.adapter.in.web.dto.request.car.UpdateImportedOfferPurchasePriceRequest;
+import com.autolendio.autolendio_analytics.adapter.in.web.dto.response.car.DealerImportStatusResponse;
+import com.autolendio.autolendio_analytics.adapter.in.web.dto.response.car.DealerImportedOfferResponse;
 import com.autolendio.autolendio_analytics.adapter.in.web.security.CustomUserDetails;
-import com.autolendio.autolendio_analytics.domain.port.in.DealerOfferImportUseCase;
+import com.autolendio.autolendio_analytics.domain.port.in.car.DealerOfferImportUseCase;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;

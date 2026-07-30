@@ -1,8 +1,8 @@
 package com.autolendio.autolendio_analytics.application.service.car;
 
-import com.autolendio.autolendio_analytics.domain.model.CarGeneration;
-import com.autolendio.autolendio_analytics.domain.port.in.SetCarGenerationActiveUseCase;
-import com.autolendio.autolendio_analytics.domain.port.out.CarGenerationCommandPort;
+import com.autolendio.autolendio_analytics.domain.model.car.CarGeneration;
+import com.autolendio.autolendio_analytics.domain.port.in.car.SetCarGenerationActiveUseCase;
+import com.autolendio.autolendio_analytics.domain.port.out.car.CarGenerationCommandPort;
 import com.autolendio.autolendio_analytics.infrastructure.exception.NotFoundException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;

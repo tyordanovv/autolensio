@@ -1,7 +1,7 @@
 package com.autolendio.autolendio_analytics.adapter.out.persistence.adapter.dealercar;
 
 import com.autolendio.autolendio_analytics.adapter.out.persistence.entity.DealerCarEntity;
-import com.autolendio.autolendio_analytics.domain.model.DealerCar;
+import com.autolendio.autolendio_analytics.domain.model.car.DealerCar;
 
 final class DealerCarEntityMapper {
 

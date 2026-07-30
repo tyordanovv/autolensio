@@ -1,8 +1,8 @@
 package com.autolendio.autolendio_analytics.application.service.system;
 
 import com.autolendio.autolendio_analytics.application.dto.system.SystemStateDto;
-import com.autolendio.autolendio_analytics.domain.port.out.ScraperMetricsPort;
-import com.autolendio.autolendio_analytics.domain.port.out.ScraperRunPort;
+import com.autolendio.autolendio_analytics.domain.port.out.system.ScraperMetricsPort;
+import com.autolendio.autolendio_analytics.domain.port.out.system.ScraperRunPort;
 import org.springframework.stereotype.Service;
 
 import java.time.Instant;

@@ -1,11 +1,11 @@
 package com.autolendio.autolendio_analytics.adapter.in.web.controller;
 
-import com.autolendio.autolendio_analytics.adapter.in.web.dto.request.SaveDealerCarRequest;
-import com.autolendio.autolendio_analytics.adapter.in.web.dto.response.AdminDealerCarResponse;
-import com.autolendio.autolendio_analytics.adapter.in.web.dto.response.DealerCarResponse;
+import com.autolendio.autolendio_analytics.adapter.in.web.dto.request.car.SaveDealerCarRequest;
+import com.autolendio.autolendio_analytics.adapter.in.web.dto.response.admin.AdminDealerCarResponse;
+import com.autolendio.autolendio_analytics.adapter.in.web.dto.response.car.DealerCarResponse;
 import com.autolendio.autolendio_analytics.adapter.in.web.security.CustomUserDetails;
 import com.autolendio.autolendio_analytics.application.dto.dealer.SaveDealerCarCommand;
-import com.autolendio.autolendio_analytics.domain.port.in.DealerCarUseCase;
+import com.autolendio.autolendio_analytics.domain.port.in.car.DealerCarUseCase;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;

@@ -1,6 +1,6 @@
 package com.autolendio.autolendio_analytics.adapter.out.email;
 
-import com.autolendio.autolendio_analytics.domain.model.EmailMessage;
+import com.autolendio.autolendio_analytics.domain.model.system.EmailMessage;
 import com.autolendio.autolendio_analytics.infrastructure.mail.MailProperties;
 import jakarta.mail.Session;
 import jakarta.mail.internet.MimeMessage;

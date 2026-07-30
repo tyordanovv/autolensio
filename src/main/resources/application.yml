@@ -62,7 +62,7 @@ app:
   api-base-url: ${APP_API_BASE_URL:https://api.autolensio.com}
 
   jwt:
-    secret: ${JWT_SECRET}
+    secret: ${JWT_SECRET:secret-secret-secret-secret-secret-secret-secret-secret-secret}
     expiration: ${JWT_EXPIRATION:86400000}
     issuer: ${JWT_ISSUER:car-liquidity-platform}
 

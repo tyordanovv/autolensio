@@ -1,6 +1,6 @@
 package com.autolendio.autolendio_analytics.adapter.in.web.controller;
 
-import com.autolendio.autolendio_analytics.domain.port.in.TrackEmailOpenUseCase;
+import com.autolendio.autolendio_analytics.domain.port.in.admin.TrackEmailOpenUseCase;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.CacheControl;

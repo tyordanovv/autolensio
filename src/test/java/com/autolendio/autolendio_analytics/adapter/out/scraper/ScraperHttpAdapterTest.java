@@ -5,9 +5,9 @@ import com.autolendio.autolendio_analytics.application.dto.scraper.StartScrapeRu
 import com.autolendio.autolendio_analytics.application.dto.system.ScraperRunState;
 import com.autolendio.autolendio_analytics.application.dto.system.ScraperRunStatus;
 import com.autolendio.autolendio_analytics.application.dto.system.ScraperState;
-import com.autolendio.autolendio_analytics.domain.exception.ScraperBusyException;
-import com.autolendio.autolendio_analytics.domain.exception.ScraperSelectionNotFoundException;
-import com.autolendio.autolendio_analytics.domain.exception.ScraperUnavailableException;
+import com.autolendio.autolendio_analytics.domain.exception.system.ScraperBusyException;
+import com.autolendio.autolendio_analytics.domain.exception.system.ScraperSelectionNotFoundException;
+import com.autolendio.autolendio_analytics.domain.exception.system.ScraperUnavailableException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;

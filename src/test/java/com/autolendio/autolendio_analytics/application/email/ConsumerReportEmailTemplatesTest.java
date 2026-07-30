@@ -4,7 +4,7 @@ import com.autolendio.autolendio_analytics.application.dto.consumer.ConsumerPric
 import com.autolendio.autolendio_analytics.application.dto.consumer.ConsumerReportData;
 import com.autolendio.autolendio_analytics.application.dto.consumer.ConsumerValuationCommand;
 import com.autolendio.autolendio_analytics.application.dto.model.CarOfferFilterQuery;
-import com.autolendio.autolendio_analytics.domain.model.EmailMessage;
+import com.autolendio.autolendio_analytics.domain.model.system.EmailMessage;
 import com.autolendio.autolendio_analytics.domain.model.analytics.Confidence;
 import com.autolendio.autolendio_analytics.domain.model.analytics.ConfigStatsView;
 import org.junit.jupiter.api.Test;

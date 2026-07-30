@@ -3,7 +3,7 @@ package com.autolendio.autolendio_analytics.application.email;
 import com.autolendio.autolendio_analytics.application.dto.consumer.ConsumerPriceBand;
 import com.autolendio.autolendio_analytics.application.dto.consumer.ConsumerReportData;
 import com.autolendio.autolendio_analytics.application.dto.consumer.ConsumerValuationCommand;
-import com.autolendio.autolendio_analytics.domain.model.EmailMessage;
+import com.autolendio.autolendio_analytics.domain.model.system.EmailMessage;
 import com.autolendio.autolendio_analytics.domain.model.analytics.ConfigStatsView;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;

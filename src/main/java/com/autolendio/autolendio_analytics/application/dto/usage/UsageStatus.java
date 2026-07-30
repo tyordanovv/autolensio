@@ -1,6 +1,6 @@
 package com.autolendio.autolendio_analytics.application.dto.usage;
 
-import com.autolendio.autolendio_analytics.domain.model.UserSubscriptionPlan;
+import com.autolendio.autolendio_analytics.domain.model.auth.UserSubscriptionPlan;
 import lombok.Builder;
 
 @Builder

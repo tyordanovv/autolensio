@@ -1,10 +1,10 @@
 package com.autolendio.autolendio_analytics.application.service.auth;
 
 import com.autolendio.autolendio_analytics.application.email.EmailTemplates;
-import com.autolendio.autolendio_analytics.domain.model.EmailVerificationToken;
-import com.autolendio.autolendio_analytics.domain.model.User;
-import com.autolendio.autolendio_analytics.domain.port.out.EmailNotificationPort;
-import com.autolendio.autolendio_analytics.domain.port.out.EmailVerificationTokenCommandPort;
+import com.autolendio.autolendio_analytics.domain.model.auth.EmailVerificationToken;
+import com.autolendio.autolendio_analytics.domain.model.auth.User;
+import com.autolendio.autolendio_analytics.domain.port.out.system.EmailNotificationPort;
+import com.autolendio.autolendio_analytics.domain.port.out.auth.EmailVerificationTokenCommandPort;
 import com.autolendio.autolendio_analytics.infrastructure.app.AppProperties;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;

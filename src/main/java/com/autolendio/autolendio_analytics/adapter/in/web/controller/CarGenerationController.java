@@ -1,13 +1,13 @@
 package com.autolendio.autolendio_analytics.adapter.in.web.controller;
 
-import com.autolendio.autolendio_analytics.adapter.in.web.dto.request.SetCarGenerationActiveRequest;
-import com.autolendio.autolendio_analytics.adapter.in.web.dto.request.SetCarGenerationImageRequest;
-import com.autolendio.autolendio_analytics.adapter.in.web.dto.response.CarGenerationResponse;
+import com.autolendio.autolendio_analytics.adapter.in.web.dto.request.car.SetCarGenerationActiveRequest;
+import com.autolendio.autolendio_analytics.adapter.in.web.dto.request.car.SetCarGenerationImageRequest;
+import com.autolendio.autolendio_analytics.adapter.in.web.dto.response.car.CarGenerationResponse;
 import com.autolendio.autolendio_analytics.application.dto.dashboard.CarGenerationDto;
-import com.autolendio.autolendio_analytics.domain.model.CarGeneration;
-import com.autolendio.autolendio_analytics.domain.port.in.FetchCarGenerationsUseCase;
-import com.autolendio.autolendio_analytics.domain.port.in.SetCarGenerationActiveUseCase;
-import com.autolendio.autolendio_analytics.domain.port.in.SetCarGenerationImageUseCase;
+import com.autolendio.autolendio_analytics.domain.model.car.CarGeneration;
+import com.autolendio.autolendio_analytics.domain.port.in.car.FetchCarGenerationsUseCase;
+import com.autolendio.autolendio_analytics.domain.port.in.car.SetCarGenerationActiveUseCase;
+import com.autolendio.autolendio_analytics.domain.port.in.car.SetCarGenerationImageUseCase;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;

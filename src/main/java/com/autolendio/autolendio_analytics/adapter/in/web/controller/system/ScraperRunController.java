@@ -1,6 +1,6 @@
 package com.autolendio.autolendio_analytics.adapter.in.web.controller.system;
 
-import com.autolendio.autolendio_analytics.adapter.in.web.dto.request.StartScrapeRunRequest;
+import com.autolendio.autolendio_analytics.adapter.in.web.dto.request.system.StartScrapeRunRequest;
 import com.autolendio.autolendio_analytics.application.dto.scraper.ScrapeRunStarted;
 import com.autolendio.autolendio_analytics.application.dto.system.ScraperRunState;
 import com.autolendio.autolendio_analytics.application.service.system.ScraperRunService;

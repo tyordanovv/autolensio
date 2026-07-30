@@ -1,6 +1,6 @@
 package com.autolendio.autolendio_analytics.adapter.in.batch;
 
-import com.autolendio.autolendio_analytics.domain.port.in.StandardizeCarDataUseCase;
+import com.autolendio.autolendio_analytics.domain.port.in.car.StandardizeCarDataUseCase;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;

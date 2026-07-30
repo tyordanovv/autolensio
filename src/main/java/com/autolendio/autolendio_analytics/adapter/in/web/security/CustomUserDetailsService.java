@@ -1,9 +1,9 @@
 package com.autolendio.autolendio_analytics.adapter.in.web.security;
 
-import com.autolendio.autolendio_analytics.domain.model.User;
-import com.autolendio.autolendio_analytics.domain.model.UserSubscriptionPlan;
-import com.autolendio.autolendio_analytics.domain.port.out.UserQueryPort;
-import com.autolendio.autolendio_analytics.domain.port.out.UserSubscriptionPlanQueryPort;
+import com.autolendio.autolendio_analytics.domain.model.auth.User;
+import com.autolendio.autolendio_analytics.domain.model.auth.UserSubscriptionPlan;
+import com.autolendio.autolendio_analytics.domain.port.out.auth.UserQueryPort;
+import com.autolendio.autolendio_analytics.domain.port.out.auth.UserSubscriptionPlanQueryPort;
 import com.autolendio.autolendio_analytics.infrastructure.security.SecurityProperties;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;

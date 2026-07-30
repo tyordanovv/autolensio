@@ -1,10 +1,10 @@
 package com.autolendio.autolendio_analytics.adapter.in.web.controller;
 
-import com.autolendio.autolendio_analytics.adapter.in.web.dto.response.UserProfileResponse;
+import com.autolendio.autolendio_analytics.adapter.in.web.dto.response.auth.UserProfileResponse;
 import com.autolendio.autolendio_analytics.adapter.in.web.security.CustomUserDetails;
 import com.autolendio.autolendio_analytics.application.dto.profile.UserProfileView;
-import com.autolendio.autolendio_analytics.domain.port.in.CompleteOnboardingTourUseCase;
-import com.autolendio.autolendio_analytics.domain.port.in.GetUserProfileUseCase;
+import com.autolendio.autolendio_analytics.domain.port.in.auth.CompleteOnboardingTourUseCase;
+import com.autolendio.autolendio_analytics.domain.port.in.auth.GetUserProfileUseCase;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.ResponseEntity;

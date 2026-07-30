@@ -2,7 +2,7 @@ package com.autolendio.autolendio_analytics.adapter.out.persistence.adapter.user
 
 import com.autolendio.autolendio_analytics.adapter.out.persistence.entity.UserOnboardingProgressEntity;
 import com.autolendio.autolendio_analytics.adapter.out.persistence.repository.UserOnboardingProgressRepository;
-import com.autolendio.autolendio_analytics.domain.port.out.UserOnboardingProgressPort;
+import com.autolendio.autolendio_analytics.domain.port.out.auth.UserOnboardingProgressPort;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 

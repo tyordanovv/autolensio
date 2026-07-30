@@ -2,11 +2,11 @@ package com.autolendio.autolendio_analytics.application.service.admin;
 
 import com.autolendio.autolendio_analytics.application.dto.scrapeendpoint.SaveScrapeEndpointCommand;
 import com.autolendio.autolendio_analytics.application.dto.scrapeendpoint.ScrapeEndpointView;
-import com.autolendio.autolendio_analytics.domain.model.ScrapeEndpoint;
-import com.autolendio.autolendio_analytics.domain.port.in.ScrapeEndpointUseCase;
-import com.autolendio.autolendio_analytics.domain.port.out.CarGenerationQueryPort;
-import com.autolendio.autolendio_analytics.domain.port.out.ScrapeEndpointCommandPort;
-import com.autolendio.autolendio_analytics.domain.port.out.ScrapeEndpointQueryPort;
+import com.autolendio.autolendio_analytics.domain.model.admin.ScrapeEndpoint;
+import com.autolendio.autolendio_analytics.domain.port.in.admin.ScrapeEndpointUseCase;
+import com.autolendio.autolendio_analytics.domain.port.out.car.CarGenerationQueryPort;
+import com.autolendio.autolendio_analytics.domain.port.out.admin.ScrapeEndpointCommandPort;
+import com.autolendio.autolendio_analytics.domain.port.out.admin.ScrapeEndpointQueryPort;
 import com.autolendio.autolendio_analytics.infrastructure.exception.DuplicateNameException;
 import com.autolendio.autolendio_analytics.infrastructure.exception.NotFoundException;
 import lombok.RequiredArgsConstructor;

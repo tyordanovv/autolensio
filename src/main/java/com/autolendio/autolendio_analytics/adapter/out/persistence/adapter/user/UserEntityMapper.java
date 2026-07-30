@@ -1,0 +1,54 @@
+package com.autolendio.autolendio_analytics.adapter.out.persistence.adapter.user;
+
+import com.autolendio.autolendio_analytics.adapter.out.persistence.entity.UserEntity;
+import com.autolendio.autolendio_analytics.domain.model.auth.User;
+import org.springframework.stereotype.Component;
+
+@Component
+public class UserEntityMapper {
+
+    public User toDomain(UserEntity entity) {
+        if (entity == null) return null;
+
+        return User.builder()
+                .id(User.UserId.fromString(entity.getId()))
+                .email(new User.Email(entity.getEmail()))
+                .firstName(entity.getFirstName())
+                .lastName(entity.getLastName())
+                .passwordHash(new User.PasswordHash(entity.getPasswordHash()))
+                .phone(entity.getPhone())
+                .country(entity.getCountry())
+                .officialDealer(entity.isOfficialDealer())
+                .dealershipName(entity.getDealershipName())
+                .dealershipCity(entity.getDealershipCity())
+                .emailVerified(entity.isEmailVerified())
+                .isActive(entity.isActive())
+                .createdAt(entity.getCreatedAt())
+                .updatedAt(entity.getUpdatedAt())
+                .lastLoginAt(entity.getLastLoginAt())
+                .build();
+    }
+
+    public UserEntity toEntity(User domain) {
+        if (domain == null) return null;
+
+        UserEntity entity = new UserEntity();
+        entity.setId(domain.getId().value());
+        entity.setEmail(domain.getEmail().value());
+        entity.setFirstName(domain.getFirstName());
+        entity.setLastName(domain.getLastName());
+        entity.setPasswordHash(domain.getPasswordHash().value());
+        entity.setPhone(domain.getPhone());
+        entity.setCountry(domain.getCountry() != null ? domain.getCountry() : User.DEFAULT_COUNTRY);
+        entity.setOfficialDealer(domain.isOfficialDealer());
+        entity.setDealershipName(domain.getDealershipName());
+        entity.setDealershipCity(domain.getDealershipCity());
+        entity.setEmailVerified(domain.isEmailVerified());
+        entity.setActive(domain.isActive());
+        entity.setCreatedAt(domain.getCreatedAt());
+        entity.setUpdatedAt(domain.getUpdatedAt());
+        entity.setLastLoginAt(domain.getLastLoginAt());
+
+        return entity;
+    }
+}

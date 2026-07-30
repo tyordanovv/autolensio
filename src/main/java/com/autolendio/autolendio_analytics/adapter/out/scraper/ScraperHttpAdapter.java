@@ -5,11 +5,11 @@ import com.autolendio.autolendio_analytics.application.dto.scraper.StartScrapeRu
 import com.autolendio.autolendio_analytics.application.dto.system.ScraperRunState;
 import com.autolendio.autolendio_analytics.application.dto.system.ScraperRunStatus;
 import com.autolendio.autolendio_analytics.application.dto.system.ScraperState;
-import com.autolendio.autolendio_analytics.domain.exception.ScraperBusyException;
-import com.autolendio.autolendio_analytics.domain.exception.ScraperSelectionNotFoundException;
-import com.autolendio.autolendio_analytics.domain.exception.ScraperUnavailableException;
-import com.autolendio.autolendio_analytics.domain.port.out.ScraperMetricsPort;
-import com.autolendio.autolendio_analytics.domain.port.out.ScraperRunPort;
+import com.autolendio.autolendio_analytics.domain.exception.system.ScraperBusyException;
+import com.autolendio.autolendio_analytics.domain.exception.system.ScraperSelectionNotFoundException;
+import com.autolendio.autolendio_analytics.domain.exception.system.ScraperUnavailableException;
+import com.autolendio.autolendio_analytics.domain.port.out.system.ScraperMetricsPort;
+import com.autolendio.autolendio_analytics.domain.port.out.system.ScraperRunPort;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import org.slf4j.Logger;

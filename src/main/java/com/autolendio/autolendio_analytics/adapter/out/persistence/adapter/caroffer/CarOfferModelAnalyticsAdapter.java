@@ -4,7 +4,7 @@ import com.autolendio.autolendio_analytics.adapter.out.persistence.repository.Ca
 import com.autolendio.autolendio_analytics.application.dto.model.ActiveCarRaw;
 import com.autolendio.autolendio_analytics.application.dto.model.CarOfferFilterQuery;
 import com.autolendio.autolendio_analytics.application.dto.model.SoldCarRaw;
-import com.autolendio.autolendio_analytics.domain.port.out.CarOfferModelAnalyticsQueryPort;
+import com.autolendio.autolendio_analytics.domain.port.out.analytics.CarOfferModelAnalyticsQueryPort;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.cache.annotation.Cacheable;

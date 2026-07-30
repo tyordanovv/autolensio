@@ -1,6 +1,6 @@
 package com.autolendio.autolendio_analytics.adapter.out.persistence.entity;
 
-import com.autolendio.autolendio_analytics.domain.model.ConsumerLead;
+import com.autolendio.autolendio_analytics.domain.model.consumer.ConsumerLead;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;

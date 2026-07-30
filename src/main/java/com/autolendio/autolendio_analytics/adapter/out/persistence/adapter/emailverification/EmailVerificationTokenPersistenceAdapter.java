@@ -1,9 +1,9 @@
 package com.autolendio.autolendio_analytics.adapter.out.persistence.adapter.emailverification;
 
 import com.autolendio.autolendio_analytics.adapter.out.persistence.repository.EmailVerificationTokenJpaRepository;
-import com.autolendio.autolendio_analytics.domain.model.EmailVerificationToken;
-import com.autolendio.autolendio_analytics.domain.port.out.EmailVerificationTokenCommandPort;
-import com.autolendio.autolendio_analytics.domain.port.out.EmailVerificationTokenQueryPort;
+import com.autolendio.autolendio_analytics.domain.model.auth.EmailVerificationToken;
+import com.autolendio.autolendio_analytics.domain.port.out.auth.EmailVerificationTokenCommandPort;
+import com.autolendio.autolendio_analytics.domain.port.out.auth.EmailVerificationTokenQueryPort;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 

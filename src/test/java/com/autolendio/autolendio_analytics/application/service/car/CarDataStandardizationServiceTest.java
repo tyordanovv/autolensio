@@ -1,6 +1,6 @@
 package com.autolendio.autolendio_analytics.application.service.car;
 
-import com.autolendio.autolendio_analytics.domain.port.out.CarOfferStandardizationPort;
+import com.autolendio.autolendio_analytics.domain.port.out.car.CarOfferStandardizationPort;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;

@@ -1,7 +1,7 @@
 package com.autolendio.autolendio_analytics.application.dto.dealer;
 
-import com.autolendio.autolendio_analytics.domain.model.DealerCar;
-import com.autolendio.autolendio_analytics.domain.model.User;
+import com.autolendio.autolendio_analytics.domain.model.car.DealerCar;
+import com.autolendio.autolendio_analytics.domain.model.auth.User;
 
 /**
  * A dealer car joined with the identity of the dealer who owns it.

@@ -1,12 +1,12 @@
 package com.autolendio.autolendio_analytics.application.service.auth;
 
 import com.autolendio.autolendio_analytics.application.dto.profile.UserProfileView;
-import com.autolendio.autolendio_analytics.domain.model.User;
-import com.autolendio.autolendio_analytics.domain.model.UserSubscriptionPlan;
-import com.autolendio.autolendio_analytics.domain.port.in.GetUserProfileUseCase;
-import com.autolendio.autolendio_analytics.domain.port.out.UserOnboardingProgressPort;
-import com.autolendio.autolendio_analytics.domain.port.out.UserQueryPort;
-import com.autolendio.autolendio_analytics.domain.port.out.UserSubscriptionPlanQueryPort;
+import com.autolendio.autolendio_analytics.domain.model.auth.User;
+import com.autolendio.autolendio_analytics.domain.model.auth.UserSubscriptionPlan;
+import com.autolendio.autolendio_analytics.domain.port.in.auth.GetUserProfileUseCase;
+import com.autolendio.autolendio_analytics.domain.port.out.auth.UserOnboardingProgressPort;
+import com.autolendio.autolendio_analytics.domain.port.out.auth.UserQueryPort;
+import com.autolendio.autolendio_analytics.domain.port.out.auth.UserSubscriptionPlanQueryPort;
 import com.autolendio.autolendio_analytics.infrastructure.exception.NotFoundException;
 import com.autolendio.autolendio_analytics.infrastructure.security.SecurityProperties;
 import lombok.RequiredArgsConstructor;

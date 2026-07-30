@@ -2,12 +2,12 @@ package com.autolendio.autolendio_analytics.application.service.auth;
 
 import com.autolendio.autolendio_analytics.application.dto.auth.ChangePasswordCommand;
 import com.autolendio.autolendio_analytics.application.email.EmailTemplates;
-import com.autolendio.autolendio_analytics.domain.exception.InvalidCurrentPasswordException;
-import com.autolendio.autolendio_analytics.domain.model.EmailMessage;
-import com.autolendio.autolendio_analytics.domain.model.User;
-import com.autolendio.autolendio_analytics.domain.port.in.ChangePasswordUseCase;
-import com.autolendio.autolendio_analytics.domain.port.out.EmailNotificationPort;
-import com.autolendio.autolendio_analytics.domain.port.out.UserQueryPort;
+import com.autolendio.autolendio_analytics.domain.exception.auth.InvalidCurrentPasswordException;
+import com.autolendio.autolendio_analytics.domain.model.system.EmailMessage;
+import com.autolendio.autolendio_analytics.domain.model.auth.User;
+import com.autolendio.autolendio_analytics.domain.port.in.auth.ChangePasswordUseCase;
+import com.autolendio.autolendio_analytics.domain.port.out.system.EmailNotificationPort;
+import com.autolendio.autolendio_analytics.domain.port.out.auth.UserQueryPort;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
@@ -30,7 +30,7 @@ public class ChangePasswordService implements ChangePasswordUseCase {
         User user = userQueryPort.findById(command.userId())
                 .orElseThrow(() -> new UsernameNotFoundException("User not found: " + command.userId()));
 
-        if (!user.isPasswordValid(command.currentPassword(), passwordEncoder)) {
+        if (!user.isPasswordValid(command.currentPassword(), passwordEncoder::matches)) {
             throw new InvalidCurrentPasswordException();
         }
 

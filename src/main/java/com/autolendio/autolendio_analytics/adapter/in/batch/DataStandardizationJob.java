@@ -1,6 +1,6 @@
 package com.autolendio.autolendio_analytics.adapter.in.batch;
 
-import com.autolendio.autolendio_analytics.domain.port.in.StandardizeCarDataUseCase;
+import com.autolendio.autolendio_analytics.domain.port.in.car.StandardizeCarDataUseCase;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.cache.Cache;

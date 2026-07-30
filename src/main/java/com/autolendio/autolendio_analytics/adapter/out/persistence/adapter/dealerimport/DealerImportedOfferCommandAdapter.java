@@ -1,7 +1,7 @@
 package com.autolendio.autolendio_analytics.adapter.out.persistence.adapter.dealerimport;
 
 import com.autolendio.autolendio_analytics.adapter.out.persistence.repository.DealerImportedOfferRepository;
-import com.autolendio.autolendio_analytics.domain.port.out.DealerImportedOfferCommandPort;
+import com.autolendio.autolendio_analytics.domain.port.out.car.DealerImportedOfferCommandPort;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;

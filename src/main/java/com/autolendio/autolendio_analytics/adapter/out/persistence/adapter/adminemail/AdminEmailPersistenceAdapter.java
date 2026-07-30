@@ -3,10 +3,10 @@ package com.autolendio.autolendio_analytics.adapter.out.persistence.adapter.admi
 import com.autolendio.autolendio_analytics.adapter.out.persistence.entity.AdminEmailRecipientEntity;
 import com.autolendio.autolendio_analytics.adapter.out.persistence.repository.AdminEmailJpaRepository;
 import com.autolendio.autolendio_analytics.adapter.out.persistence.repository.AdminEmailRecipientJpaRepository;
-import com.autolendio.autolendio_analytics.domain.model.AdminEmail;
-import com.autolendio.autolendio_analytics.domain.model.AdminEmailRecipient;
-import com.autolendio.autolendio_analytics.domain.port.out.AdminEmailCommandPort;
-import com.autolendio.autolendio_analytics.domain.port.out.AdminEmailQueryPort;
+import com.autolendio.autolendio_analytics.domain.model.admin.AdminEmail;
+import com.autolendio.autolendio_analytics.domain.model.admin.AdminEmailRecipient;
+import com.autolendio.autolendio_analytics.domain.port.out.admin.AdminEmailCommandPort;
+import com.autolendio.autolendio_analytics.domain.port.out.admin.AdminEmailQueryPort;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;

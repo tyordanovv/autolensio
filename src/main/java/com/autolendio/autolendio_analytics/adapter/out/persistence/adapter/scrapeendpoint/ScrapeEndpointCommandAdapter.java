@@ -2,8 +2,8 @@ package com.autolendio.autolendio_analytics.adapter.out.persistence.adapter.scra
 
 import com.autolendio.autolendio_analytics.adapter.out.persistence.entity.ScrapeEndpointEntity;
 import com.autolendio.autolendio_analytics.adapter.out.persistence.repository.ScrapeEndpointRepository;
-import com.autolendio.autolendio_analytics.domain.model.ScrapeEndpoint;
-import com.autolendio.autolendio_analytics.domain.port.out.ScrapeEndpointCommandPort;
+import com.autolendio.autolendio_analytics.domain.model.admin.ScrapeEndpoint;
+import com.autolendio.autolendio_analytics.domain.port.out.admin.ScrapeEndpointCommandPort;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;

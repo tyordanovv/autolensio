@@ -1,7 +1,7 @@
 package com.autolendio.autolendio_analytics.adapter.out.scraper;
 
-import com.autolendio.autolendio_analytics.domain.exception.ScraperUnavailableException;
-import com.autolendio.autolendio_analytics.domain.port.out.StorefrontScrapePort;
+import com.autolendio.autolendio_analytics.domain.exception.system.ScraperUnavailableException;
+import com.autolendio.autolendio_analytics.domain.port.out.car.StorefrontScrapePort;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import org.slf4j.Logger;

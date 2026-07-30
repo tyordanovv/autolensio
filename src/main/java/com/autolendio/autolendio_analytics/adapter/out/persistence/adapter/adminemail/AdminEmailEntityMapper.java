@@ -2,8 +2,8 @@ package com.autolendio.autolendio_analytics.adapter.out.persistence.adapter.admi
 
 import com.autolendio.autolendio_analytics.adapter.out.persistence.entity.AdminEmailEntity;
 import com.autolendio.autolendio_analytics.adapter.out.persistence.entity.AdminEmailRecipientEntity;
-import com.autolendio.autolendio_analytics.domain.model.AdminEmail;
-import com.autolendio.autolendio_analytics.domain.model.AdminEmailRecipient;
+import com.autolendio.autolendio_analytics.domain.model.admin.AdminEmail;
+import com.autolendio.autolendio_analytics.domain.model.admin.AdminEmailRecipient;
 
 final class AdminEmailEntityMapper {
 

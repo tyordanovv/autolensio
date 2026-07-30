@@ -1,10 +1,10 @@
 package com.autolendio.autolendio_analytics.application.service.admin;
 
-import com.autolendio.autolendio_analytics.domain.model.AdminEmailRecipient;
-import com.autolendio.autolendio_analytics.domain.model.EmailMessage;
-import com.autolendio.autolendio_analytics.domain.port.out.AdminEmailCommandPort;
-import com.autolendio.autolendio_analytics.domain.port.out.AdminEmailQueryPort;
-import com.autolendio.autolendio_analytics.domain.port.out.EmailNotificationPort;
+import com.autolendio.autolendio_analytics.domain.model.admin.AdminEmailRecipient;
+import com.autolendio.autolendio_analytics.domain.model.system.EmailMessage;
+import com.autolendio.autolendio_analytics.domain.port.out.admin.AdminEmailCommandPort;
+import com.autolendio.autolendio_analytics.domain.port.out.admin.AdminEmailQueryPort;
+import com.autolendio.autolendio_analytics.domain.port.out.system.EmailNotificationPort;
 import com.autolendio.autolendio_analytics.infrastructure.app.AppProperties;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
