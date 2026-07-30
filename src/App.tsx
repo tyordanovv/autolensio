@@ -13,6 +13,7 @@ import Login from "./pages/Login";
 import ForgotPassword from "./pages/ForgotPassword";
 import ResetPassword from "./pages/ResetPassword";
 import VerifyEmail from "./pages/VerifyEmail";
+import EmailPreferences from "./pages/EmailPreferences";
 import Terms from "./pages/Terms";
 import Privacy from "./pages/Privacy";
 import Details from "./pages/Details";
@@ -48,6 +49,8 @@ const App = () => (
             <Route path="/forgot-password" element={<ForgotPassword />} />
             <Route path="/reset-password" element={<ResetPassword />} />
             <Route path="/verify-email" element={<VerifyEmail />} />
+            {/* Reached via the unsubscribe link in campaign emails — no login required */}
+            <Route path="/email-preferences" element={<EmailPreferences />} />
             {/* Legal documents stay public — they must be readable before an account exists */}
             <Route path="/terms" element={<Terms />} />
             <Route path="/privacy" element={<Privacy />} />

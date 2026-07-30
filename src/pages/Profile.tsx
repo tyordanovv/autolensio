@@ -1,17 +1,19 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import DashboardLayout from '@/components/layout/DashboardLayout';
-import { useUserProfile } from '@/hooks/useDashboard';
+import { useUserProfile, useUpdateEmailPreferences } from '@/hooks/useDashboard';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { User, CreditCard, Lock } from 'lucide-react';
+import { Switch } from '@/components/ui/switch';
+import { User, CreditCard, Lock, Mail } from 'lucide-react';
 import { toast } from 'sonner';
 import { authFetch, getAuthHeaders, isSessionExpiredError } from '@/contexts/AuthContext';
 import { API_ROOT } from '@/lib/config';
+import type { UserProfile } from '@/services/dashboardApi';
 
 const PLAN_BADGE_VARIANT: Record<string, 'default' | 'secondary' | 'outline'> = {
   PRO: 'default',
@@ -141,6 +143,55 @@ const ChangePasswordCard = () => {
   );
 };
 
+const EmailPreferencesCard = ({ profile }: { profile: UserProfile }) => {
+  const { t } = useTranslation();
+  const [marketingConsent, setMarketingConsent] = useState(profile.marketingConsent);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const updateEmailPreferences = useUpdateEmailPreferences();
+
+  const dirty = marketingConsent !== profile.marketingConsent;
+
+  const handleSave = async () => {
+    setIsSubmitting(true);
+    try {
+      await updateEmailPreferences.mutateAsync(marketingConsent);
+      toast.success(t('profile.emailPreferencesSaved'));
+    } catch {
+      toast.error(t('profile.emailPreferencesFailed'));
+      setMarketingConsent(profile.marketingConsent);
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2 text-base">
+          <Mail className="h-4 w-4 text-muted-foreground" />
+          {t('profile.emailPreferences')}
+        </CardTitle>
+      </CardHeader>
+      <CardContent className="space-y-4">
+        <div className="flex items-center justify-between gap-4">
+          <div className="space-y-0.5">
+            <p className="text-sm font-medium">{t('profile.marketingConsentLabel')}</p>
+            <p className="text-sm text-muted-foreground">{t('profile.marketingConsentDescription')}</p>
+          </div>
+          <Switch
+            checked={marketingConsent}
+            onCheckedChange={setMarketingConsent}
+            aria-label={t('profile.marketingConsentLabel')}
+          />
+        </div>
+        <Button onClick={handleSave} disabled={!dirty || isSubmitting} size="sm">
+          {isSubmitting ? t('profile.savingPreferences') : t('profile.savePreferences')}
+        </Button>
+      </CardContent>
+    </Card>
+  );
+};
+
 const Profile = () => {
   const { t, i18n } = useTranslation();
   const { data: profile, isLoading, error } = useUserProfile();
@@ -217,6 +268,7 @@ const Profile = () => {
               </Card>
             </div>
 
+            <EmailPreferencesCard profile={profile} />
             <ChangePasswordCard />
           </>
         ) : null}

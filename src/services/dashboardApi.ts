@@ -38,6 +38,10 @@ export interface UserProfile {
   modelsUsedThisMonth?: number;
   queriesUsedThisMonth?: number;
   completedOnboardingTours: string[];
+  marketingConsent: boolean;
+  marketingConsentUpdatedAt: string | null;
+  termsAcceptedAt: string | null;
+  termsVersion: string | null;
 }
 
 export const fetchUserProfile = async (): Promise<UserProfile> => {
@@ -58,6 +62,45 @@ export const completeOnboardingTour = async (tourKey: string): Promise<void> => 
   if (!response.ok) {
     throw new Error('Failed to record onboarding progress');
   }
+};
+
+export interface EmailPreferences {
+  email: string;
+  marketingConsent: boolean;
+  marketingConsentUpdatedAt: string | null;
+}
+
+export const updateEmailPreferences = async (marketingConsent: boolean): Promise<EmailPreferences> => {
+  const response = await authFetch(`${API_ROOT}/users/me/email-preferences`, {
+    method: 'PATCH',
+    headers: getAuthHeaders(),
+    body: JSON.stringify({ marketingConsent }),
+  });
+  if (!response.ok) throw new Error(await extractApiError(response));
+  return response.json();
+};
+
+const PUBLIC_EMAIL_PREFERENCES_BASE = `${API_ROOT}/public/email-preferences`;
+
+export const fetchPublicEmailPreferences = async (token: string): Promise<EmailPreferences> => {
+  const response = await fetch(`${PUBLIC_EMAIL_PREFERENCES_BASE}?token=${encodeURIComponent(token)}`, {
+    headers: { 'Content-Type': 'application/json', 'ngrok-skip-browser-warning': 'true' },
+  });
+  if (!response.ok) throw new Error(await extractApiError(response));
+  return response.json();
+};
+
+export const updatePublicEmailPreferences = async (
+  token: string,
+  marketingConsent: boolean,
+): Promise<EmailPreferences> => {
+  const response = await fetch(`${PUBLIC_EMAIL_PREFERENCES_BASE}?token=${encodeURIComponent(token)}`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', 'ngrok-skip-browser-warning': 'true' },
+    body: JSON.stringify({ marketingConsent }),
+  });
+  if (!response.ok) throw new Error(await extractApiError(response));
+  return response.json();
 };
 
 export interface CarDetailFilters {
