@@ -22,7 +22,13 @@ public record UserProfileResponse(
         int modelLimitPerMonth,
         int queryLimitPerMonth,
         boolean isAdmin,
-        Set<String> completedOnboardingTours
+        Set<String> completedOnboardingTours,
+        boolean marketingConsent,
+        @JsonFormat(pattern = "yyyy-MM-dd'T'HH:mm:ss'Z'", timezone = "UTC")
+        Instant marketingConsentUpdatedAt,
+        @JsonFormat(pattern = "yyyy-MM-dd'T'HH:mm:ss'Z'", timezone = "UTC")
+        Instant termsAcceptedAt,
+        String termsVersion
 ) {
     public static UserProfileResponse from(UserProfileView view) {
         return UserProfileResponse.builder()
@@ -37,6 +43,10 @@ public record UserProfileResponse(
                 .queryLimitPerMonth(view.queryLimitPerMonth())
                 .isAdmin(view.isAdmin())
                 .completedOnboardingTours(view.completedOnboardingTours())
+                .marketingConsent(view.marketingConsent())
+                .marketingConsentUpdatedAt(view.marketingConsentUpdatedAt())
+                .termsAcceptedAt(view.termsAcceptedAt())
+                .termsVersion(view.termsVersion())
                 .build();
     }
 }

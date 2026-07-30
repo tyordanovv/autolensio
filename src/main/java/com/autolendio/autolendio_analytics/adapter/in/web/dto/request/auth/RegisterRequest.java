@@ -15,7 +15,8 @@ public record RegisterRequest(
         @Size(min = 6, max = 30) String phone,
         Boolean officialDealer,
         @Size(max = 255) String dealershipName,
-        @Size(max = 100) String dealershipCity
+        @Size(max = 100) String dealershipCity,
+        @NotBlank String acceptedTermsVersion
 ) {
     public boolean officialDealerOrDefault() {
         return Boolean.TRUE.equals(officialDealer);

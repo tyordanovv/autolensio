@@ -26,6 +26,11 @@ public class UserEntityMapper {
                 .createdAt(entity.getCreatedAt())
                 .updatedAt(entity.getUpdatedAt())
                 .lastLoginAt(entity.getLastLoginAt())
+                .marketingConsent(entity.isMarketingConsent())
+                .marketingConsentUpdatedAt(entity.getMarketingConsentUpdatedAt())
+                .termsAcceptedAt(entity.getTermsAcceptedAt())
+                .termsVersion(entity.getTermsVersion())
+                .unsubscribeToken(entity.getUnsubscribeToken())
                 .build();
     }
 
@@ -48,6 +53,11 @@ public class UserEntityMapper {
         entity.setCreatedAt(domain.getCreatedAt());
         entity.setUpdatedAt(domain.getUpdatedAt());
         entity.setLastLoginAt(domain.getLastLoginAt());
+        entity.setMarketingConsent(domain.isMarketingConsent());
+        entity.setMarketingConsentUpdatedAt(domain.getMarketingConsentUpdatedAt());
+        entity.setTermsAcceptedAt(domain.getTermsAcceptedAt());
+        entity.setTermsVersion(domain.getTermsVersion());
+        entity.setUnsubscribeToken(domain.getUnsubscribeToken());
 
         return entity;
     }

@@ -10,6 +10,7 @@ import java.util.Optional;
 
 public interface UserJpaRepository extends JpaRepository<UserEntity, String> {
     Optional<UserEntity> findByEmail(String email);
+    Optional<UserEntity> findByUnsubscribeToken(String unsubscribeToken);
     boolean existsByEmail(String email);
 
     /**

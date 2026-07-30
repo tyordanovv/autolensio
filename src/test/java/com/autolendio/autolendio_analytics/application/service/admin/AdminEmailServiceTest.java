@@ -39,6 +39,10 @@ class AdminEmailServiceTest {
     @InjectMocks private AdminEmailService service;
 
     private User user(String id, String email, boolean active) {
+        return user(id, email, active, true);
+    }
+
+    private User user(String id, String email, boolean active, boolean marketingConsent) {
         return User.builder()
                 .id(new User.UserId(id))
                 .email(new User.Email(email))
@@ -46,6 +50,7 @@ class AdminEmailServiceTest {
                 .lastName("User")
                 .passwordHash(new User.PasswordHash(VALID_HASH))
                 .isActive(active)
+                .marketingConsent(marketingConsent)
                 .createdAt(Instant.now())
                 .updatedAt(Instant.now())
                 .build();
@@ -139,6 +144,26 @@ class AdminEmailServiceTest {
 
         assertThrows(IllegalArgumentException.class,
                 () -> service.send(baseCommand().sendToAllActive(true).build()));
+    }
+
+    @Test
+    void shouldExcludeOptedOutRecipientsEvenWhenExplicitlyTargeted() {
+        when(userQueryPort.findAll()).thenReturn(List.of(
+                user("u-1", "a@example.com", true, true),
+                user("u-2", "b@example.com", true, false)));
+
+        SendAdminEmailResult result = service.send(
+                baseCommand().recipientUserIds(List.of("u-1", "u-2")).build());
+
+        assertEquals(1, result.recipientCount());
+    }
+
+    @Test
+    void shouldRejectWhenAllTargetedRecipientsOptedOut() {
+        when(userQueryPort.findAll()).thenReturn(List.of(user("u-1", "a@example.com", true, false)));
+
+        assertThrows(IllegalArgumentException.class,
+                () -> service.send(baseCommand().recipientUserIds(List.of("u-1")).build()));
     }
 
     @Test

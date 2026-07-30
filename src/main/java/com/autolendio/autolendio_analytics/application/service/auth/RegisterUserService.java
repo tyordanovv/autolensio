@@ -5,6 +5,7 @@ import com.autolendio.autolendio_analytics.domain.exception.auth.EmailAlreadyExi
 import com.autolendio.autolendio_analytics.domain.model.auth.User;
 import com.autolendio.autolendio_analytics.domain.port.in.auth.RegisterUserUseCase;
 import com.autolendio.autolendio_analytics.domain.port.out.auth.UserQueryPort;
+import com.autolendio.autolendio_analytics.infrastructure.app.AppProperties;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -21,11 +22,16 @@ public class RegisterUserService implements RegisterUserUseCase {
     private final PasswordEncoder passwordEncoder;
     private final VerificationEmailSender verificationEmailSender;
     private final RegistrationNotificationSender registrationNotificationSender;
+    private final AppProperties appProperties;
 
     @Override
     public void register(RegisterUserCommand command) {
         if (userQueryPort.existsByEmail(command.email())) {
             throw new EmailAlreadyExistsException(command.email());
+        }
+        if (!appProperties.legalTermsVersion().equals(command.acceptedTermsVersion())) {
+            throw new IllegalArgumentException(
+                    "Terms version mismatch — please refresh and accept the latest Terms of Service.");
         }
 
         User user = User.create(
@@ -36,7 +42,8 @@ public class RegisterUserService implements RegisterUserUseCase {
                 command.phone(),
                 command.officialDealer(),
                 command.officialDealer() ? command.dealershipName() : null,
-                command.officialDealer() ? command.dealershipCity() : null
+                command.officialDealer() ? command.dealershipCity() : null,
+                command.acceptedTermsVersion()
         );
 
         User savedUser = userQueryPort.save(user);

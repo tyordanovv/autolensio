@@ -12,5 +12,6 @@ public record RegisterUserCommand(
         @Size(min = 6, max = 30) String phone,
         boolean officialDealer,
         String dealershipName,
-        String dealershipCity
+        String dealershipCity,
+        @NotBlank String acceptedTermsVersion
 ) {}

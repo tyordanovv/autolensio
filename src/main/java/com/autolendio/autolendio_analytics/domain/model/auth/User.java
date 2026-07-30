@@ -29,6 +29,11 @@ public class User {
     private final Instant createdAt;
     private final Instant updatedAt;
     private final Instant lastLoginAt;
+    private final boolean marketingConsent;
+    private final Instant marketingConsentUpdatedAt;
+    private final Instant termsAcceptedAt;
+    private final String termsVersion;
+    private final String unsubscribeToken;
 
     public static User create(String email,
                               String passwordHash,
@@ -37,7 +42,9 @@ public class User {
                               String phone,
                               boolean officialDealer,
                               String dealershipName,
-                              String dealershipCity) {
+                              String dealershipCity,
+                              String termsVersion) {
+        Instant now = Instant.now();
         return User.builder()
                 .id(UserId.generate())
                 .email(new Email(email))
@@ -51,8 +58,12 @@ public class User {
                 .dealershipCity(dealershipCity)
                 .emailVerified(false)
                 .isActive(false)
-                .createdAt(Instant.now())
-                .updatedAt(Instant.now())
+                .createdAt(now)
+                .updatedAt(now)
+                .marketingConsent(false)
+                .termsAcceptedAt(now)
+                .termsVersion(termsVersion)
+                .unsubscribeToken(UUID.randomUUID().toString().replace("-", ""))
                 .build();
     }
 
@@ -79,6 +90,15 @@ public class User {
     public User withLastLogin() {
         return toBuilder()
                 .lastLoginAt(Instant.now())
+                .build();
+    }
+
+    public User withMarketingConsent(boolean consent) {
+        Instant now = Instant.now();
+        return toBuilder()
+                .marketingConsent(consent)
+                .marketingConsentUpdatedAt(now)
+                .updatedAt(now)
                 .build();
     }
 

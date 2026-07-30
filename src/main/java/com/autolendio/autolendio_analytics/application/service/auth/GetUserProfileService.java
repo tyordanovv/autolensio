@@ -63,7 +63,11 @@ public class GetUserProfileService implements GetUserProfileUseCase {
                 plan.getModelLimitPerMonth(),
                 plan.getQueryLimitPerMonth(),
                 securityProperties.isAdmin(user.getEmail().value()),
-                completedOnboardingTours
+                completedOnboardingTours,
+                user.isMarketingConsent(),
+                user.getMarketingConsentUpdatedAt(),
+                user.getTermsAcceptedAt(),
+                user.getTermsVersion()
         );
     }
 

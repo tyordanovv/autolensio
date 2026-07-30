@@ -8,6 +8,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -33,6 +34,12 @@ public class UserPersistenceAdapter
     }
 
     @Override
+    public Optional<User> findByUnsubscribeToken(String unsubscribeToken) {
+        return repository.findByUnsubscribeToken(unsubscribeToken)
+                .map(mapper::toDomain);
+    }
+
+    @Override
     public User save(User user) {
         UserEntity entity = mapper.toEntity(user);
         UserEntity saved = repository.save(entity);
@@ -47,5 +54,10 @@ public class UserPersistenceAdapter
     @Override
     public List<User> findAll() {
         return repository.findAll().stream().map(mapper::toDomain).toList();
+    }
+
+    @Override
+    public List<User> findByIds(Collection<String> ids) {
+        return repository.findAllById(ids).stream().map(mapper::toDomain).toList();
     }
 }

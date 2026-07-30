@@ -16,5 +16,9 @@ public record UserProfileView(
         int modelLimitPerMonth,
         int queryLimitPerMonth,
         boolean isAdmin,
-        Set<String> completedOnboardingTours
+        Set<String> completedOnboardingTours,
+        boolean marketingConsent,
+        Instant marketingConsentUpdatedAt,
+        Instant termsAcceptedAt,
+        String termsVersion
 ) {}

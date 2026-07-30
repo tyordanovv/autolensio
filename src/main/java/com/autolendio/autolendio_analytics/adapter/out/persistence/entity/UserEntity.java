@@ -72,6 +72,21 @@ public class UserEntity {
     @Column(name = "last_login_at")
     private Instant lastLoginAt;
 
+    @Column(name = "marketing_consent", nullable = false)
+    private boolean marketingConsent;
+
+    @Column(name = "marketing_consent_updated_at")
+    private Instant marketingConsentUpdatedAt;
+
+    @Column(name = "terms_accepted_at")
+    private Instant termsAcceptedAt;
+
+    @Column(name = "terms_version", length = 40)
+    private String termsVersion;
+
+    @Column(name = "unsubscribe_token", nullable = false, length = 64)
+    private String unsubscribeToken;
+
     // JPA lifecycle methods
     @PrePersist
     protected void onCreate() {

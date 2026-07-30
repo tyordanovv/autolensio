@@ -1,9 +1,11 @@
 package com.autolendio.autolendio_analytics.application.service.admin;
 
 import com.autolendio.autolendio_analytics.domain.model.admin.AdminEmailRecipient;
+import com.autolendio.autolendio_analytics.domain.model.auth.User;
 import com.autolendio.autolendio_analytics.domain.model.system.EmailMessage;
 import com.autolendio.autolendio_analytics.domain.port.out.admin.AdminEmailCommandPort;
 import com.autolendio.autolendio_analytics.domain.port.out.admin.AdminEmailQueryPort;
+import com.autolendio.autolendio_analytics.domain.port.out.auth.UserQueryPort;
 import com.autolendio.autolendio_analytics.domain.port.out.system.EmailNotificationPort;
 import com.autolendio.autolendio_analytics.infrastructure.app.AppProperties;
 import org.junit.jupiter.api.Test;
@@ -25,9 +27,12 @@ import static org.mockito.Mockito.*;
 @ExtendWith(MockitoExtension.class)
 class AdminEmailDispatcherTest {
 
+    private static final String VALID_HASH = "$2a$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy";
+
     @Mock private EmailNotificationPort emailNotificationPort;
     @Mock private AdminEmailCommandPort commandPort;
     @Mock private AdminEmailQueryPort queryPort;
+    @Mock private UserQueryPort userQueryPort;
     @Mock private AppProperties appProperties;
 
     @InjectMocks private AdminEmailDispatcher dispatcher;
@@ -43,11 +48,27 @@ class AdminEmailDispatcherTest {
                 .build();
     }
 
+    private User userWithUnsubscribeToken(String userId, String unsubscribeToken) {
+        return User.builder()
+                .id(new User.UserId(userId))
+                .email(new User.Email("u@example.com"))
+                .firstName("Test")
+                .lastName("User")
+                .passwordHash(new User.PasswordHash(VALID_HASH))
+                .unsubscribeToken(unsubscribeToken)
+                .createdAt(Instant.now())
+                .updatedAt(Instant.now())
+                .build();
+    }
+
     @Test
     void shouldMarkRecipientsSentAndEmbedTrackingPixel() {
         when(appProperties.apiBaseUrl()).thenReturn("http://localhost:8081");
+        when(appProperties.frontendUrl()).thenReturn("http://localhost:3000");
         when(queryPort.findPendingRecipients("e-1")).thenReturn(List.of(
                 recipient("r-1", "a@example.com", "tok1")));
+        when(userQueryPort.findByIds(any())).thenReturn(List.of(
+                userWithUnsubscribeToken("u-r-1", "unsub1")));
 
         dispatcher.dispatch("e-1", "Hello", "<p>Hi</p>");
 
@@ -57,6 +78,7 @@ class AdminEmailDispatcherTest {
         assertEquals("a@example.com", sent.to());
         assertEquals("Hello", sent.subject());
         assertTrue(sent.htmlBody().contains("http://localhost:8081/api/public/email-tracking/tok1"));
+        assertTrue(sent.htmlBody().contains("http://localhost:3000/email-preferences?token=unsub1"));
 
         verify(commandPort).markRecipientSent(eq("r-1"), any(Instant.class));
         verify(commandPort, never()).markRecipientFailed(anyString(), any(), anyString());
@@ -69,6 +91,7 @@ class AdminEmailDispatcherTest {
                 recipient("r-1", "a@example.com", "tok1"),
                 recipient("r-2", "b@example.com", "tok2"),
                 recipient("r-3", "c@example.com", "tok3")));
+        when(userQueryPort.findByIds(any())).thenReturn(List.of());
         doAnswer(inv -> {
             EmailMessage msg = inv.getArgument(0);
             if (msg.to().equals("b@example.com")) {
@@ -101,5 +124,15 @@ class AdminEmailDispatcherTest {
         assertTrue(result.startsWith("<p>Hi</p>"));
         assertTrue(result.endsWith("style=\"border:0;height:1px;width:1px;\">"));
         assertTrue(result.contains("http://x/t/tok"));
+    }
+
+    @Test
+    void shouldInsertUnsubscribeFooterBeforeClosingBodyTag() {
+        String html = "<html><body><p>Hi</p></body></html>";
+
+        String result = AdminEmailDispatcher.appendUnsubscribeFooter(html, "http://x/email-preferences?token=tok");
+
+        assertTrue(result.contains("href=\"http://x/email-preferences?token=tok\""));
+        assertTrue(result.indexOf("<a href") < result.indexOf("</body>"));
     }
 }

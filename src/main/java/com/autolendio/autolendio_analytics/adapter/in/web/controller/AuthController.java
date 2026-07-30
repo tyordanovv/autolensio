@@ -62,7 +62,8 @@ public class AuthController {
                     request.phoneOrNull(),
                     request.officialDealerOrDefault(),
                     request.dealershipName(),
-                    request.dealershipCity()
+                    request.dealershipCity(),
+                    request.acceptedTermsVersion()
             ));
             log.info("Registration successful, verification email sent: email={}, ip={}", request.email(), ip);
             return ResponseEntity.status(HttpStatus.CREATED)

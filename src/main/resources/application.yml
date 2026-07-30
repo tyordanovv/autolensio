@@ -60,6 +60,9 @@ app:
   # Must be reachable from the recipient's mail client (Gmail fetches the pixel from
   # Google's own servers), so this cannot default to localhost or opens never register.
   api-base-url: ${APP_API_BASE_URL:https://api.autolensio.com}
+  # Must match login-anchor's TERMS_VERSION (src/lib/legal.ts) exactly — registration is
+  # rejected when the client's acceptedTermsVersion doesn't match this value.
+  legal-terms-version: ${APP_LEGAL_TERMS_VERSION:2026-07-13-draft}
 
   jwt:
     secret: ${JWT_SECRET:secret-secret-secret-secret-secret-secret-secret-secret-secret}

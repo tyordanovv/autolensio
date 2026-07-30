@@ -59,30 +59,35 @@ public class AdminEmailService implements AdminEmailUseCase, TrackEmailOpenUseCa
                     "Provide either recipientUserIds or sendToAllActive, not both or neither");
         }
 
+        List<User> candidates;
         if (command.sendToAllActive()) {
-            List<User> active = userQueryPort.findAll().stream()
+            candidates = userQueryPort.findAll().stream()
                     .filter(User::isActive)
                     .toList();
-            if (active.isEmpty()) {
-                throw new IllegalArgumentException("No active users to send to");
+        } else {
+            Set<String> requestedIds = new HashSet<>(command.recipientUserIds());
+            List<User> users = userQueryPort.findAll().stream()
+                    .filter(user -> requestedIds.contains(user.getId().value()))
+                    .toList();
+
+            Set<String> foundIds = users.stream()
+                    .map(user -> user.getId().value())
+                    .collect(Collectors.toSet());
+            Set<String> unknown = new HashSet<>(requestedIds);
+            unknown.removeAll(foundIds);
+            if (!unknown.isEmpty()) {
+                throw new IllegalArgumentException("Unknown user ids: " + String.join(", ", unknown));
             }
-            return active;
+            candidates = users;
         }
 
-        Set<String> requestedIds = new HashSet<>(command.recipientUserIds());
-        List<User> users = userQueryPort.findAll().stream()
-                .filter(user -> requestedIds.contains(user.getId().value()))
-                .toList();
-
-        Set<String> foundIds = users.stream()
-                .map(user -> user.getId().value())
-                .collect(Collectors.toSet());
-        Set<String> unknown = new HashSet<>(requestedIds);
-        unknown.removeAll(foundIds);
-        if (!unknown.isEmpty()) {
-            throw new IllegalArgumentException("Unknown user ids: " + String.join(", ", unknown));
+        // This is the only bulk-email tool in the app, so every send — broadcast or targeted —
+        // counts as a campaign/update and skips dealers who opted out of marketing consent.
+        List<User> consented = candidates.stream().filter(User::isMarketingConsent).toList();
+        if (consented.isEmpty()) {
+            throw new IllegalArgumentException("No recipients with marketing consent to send to");
         }
-        return users;
+        return consented;
     }
 
     @Override

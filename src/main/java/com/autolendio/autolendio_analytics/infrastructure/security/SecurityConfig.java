@@ -47,6 +47,8 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/api/public/email-tracking/**").permitAll()
                         // Landing-page valuation form (lead capture) — IP rate limit applies
                         .requestMatchers(HttpMethod.POST, "/api/public/consumer-reports/**").permitAll()
+                        // Unsubscribe/email-preferences page reached via a token link in campaign emails
+                        .requestMatchers("/api/public/email-preferences").permitAll()
                         // Catalog is public so the landing-page form can build its make/model/generation selects
                         .requestMatchers(HttpMethod.GET, "/api/v1/car-generations").permitAll()
                         .requestMatchers("/actuator/health").permitAll()
