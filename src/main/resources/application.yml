@@ -114,6 +114,14 @@ analytics:
     # [high-km-bucket-from, open-top-km-from) and [open-top-km-from, ∞).
     high-km-bucket-from: 250000
     open-top-km-from: 300000
+  best-sellers:
+    # Trailing window the monthly "best sellers" campaign ranks over.
+    window-days: 30
+    # Confidence floor — a generation needs at least this many sold offers in the window
+    # before it can be called a "best seller" in a marketing email.
+    min-sold-count: 8
+    # How many ranked generations appear in the campaign.
+    top-n: 5
 
 # Admin stuff:
 security:

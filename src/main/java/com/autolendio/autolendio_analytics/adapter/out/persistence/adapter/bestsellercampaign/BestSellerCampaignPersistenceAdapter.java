@@ -1,0 +1,42 @@
+package com.autolendio.autolendio_analytics.adapter.out.persistence.adapter.bestsellercampaign;
+
+import com.autolendio.autolendio_analytics.adapter.out.persistence.repository.EmailCampaignJpaRepository;
+import com.autolendio.autolendio_analytics.domain.model.admin.BestSellerCampaign;
+import com.autolendio.autolendio_analytics.domain.port.out.admin.BestSellerCampaignCommandPort;
+import com.autolendio.autolendio_analytics.domain.port.out.admin.BestSellerCampaignQueryPort;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.List;
+import java.util.Optional;
+
+@Component
+@RequiredArgsConstructor
+public class BestSellerCampaignPersistenceAdapter implements BestSellerCampaignCommandPort, BestSellerCampaignQueryPort {
+
+    private final EmailCampaignJpaRepository campaignRepository;
+
+    @Override
+    @Transactional
+    public void save(BestSellerCampaign campaign) {
+        campaignRepository.save(BestSellerCampaignEntityMapper.toEntity(campaign));
+    }
+
+    @Override
+    public Optional<BestSellerCampaign> findById(String id) {
+        return campaignRepository.findById(id).map(BestSellerCampaignEntityMapper::toDomain);
+    }
+
+    @Override
+    public Optional<BestSellerCampaign> findByPeriod(String period) {
+        return campaignRepository.findByPeriod(period).map(BestSellerCampaignEntityMapper::toDomain);
+    }
+
+    @Override
+    public List<BestSellerCampaign> findAllOrderByPeriodDesc() {
+        return campaignRepository.findAllByOrderByPeriodDesc().stream()
+                .map(BestSellerCampaignEntityMapper::toDomain)
+                .toList();
+    }
+}

@@ -1,6 +1,7 @@
 package com.autolendio.autolendio_analytics.infrastructure.exception;
 
 import com.autolendio.autolendio_analytics.adapter.in.web.dto.response.ErrorResponse;
+import com.autolendio.autolendio_analytics.domain.exception.admin.CampaignNotDraftException;
 import com.autolendio.autolendio_analytics.domain.exception.car.ImportAlreadyRunningException;
 import com.autolendio.autolendio_analytics.domain.exception.system.ScraperBusyException;
 import com.autolendio.autolendio_analytics.domain.exception.system.ScraperSelectionNotFoundException;
@@ -134,6 +135,16 @@ public class GlobalExceptionHandler {
 
         return ResponseEntity.status(HttpStatus.CONFLICT)
                 .body(ErrorResponse.of("IMPORT_ALREADY_RUNNING", ex.getMessage()));
+    }
+
+    // A campaign is frozen once sent — this fires on a regenerate/edit/send attempt made after
+    // the fact, e.g. two admin tabs open on the same campaign.
+    @ExceptionHandler(CampaignNotDraftException.class)
+    public ResponseEntity<ErrorResponse> handleCampaignNotDraft(CampaignNotDraftException ex) {
+        log.info("Campaign action rejected — already sent: {}", ex.getMessage());
+
+        return ResponseEntity.status(HttpStatus.CONFLICT)
+                .body(ErrorResponse.of("CAMPAIGN_NOT_DRAFT", ex.getMessage()));
     }
 
     @ExceptionHandler(ScraperSelectionNotFoundException.class)

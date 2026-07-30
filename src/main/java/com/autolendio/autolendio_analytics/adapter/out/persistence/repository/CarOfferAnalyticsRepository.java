@@ -1,6 +1,7 @@
 package com.autolendio.autolendio_analytics.adapter.out.persistence.repository;
 
 import com.autolendio.autolendio_analytics.adapter.out.persistence.entity.CarOfferEntity;
+import com.autolendio.autolendio_analytics.adapter.out.persistence.projection.bestsellers.BestSellerProjection;
 import com.autolendio.autolendio_analytics.adapter.out.persistence.projection.dashboard.DashboardOverviewProjection;
 import com.autolendio.autolendio_analytics.adapter.out.persistence.projection.model.ActiveCarRawProjection;
 import com.autolendio.autolendio_analytics.adapter.out.persistence.projection.model.SoldCarRawProjection;
@@ -170,6 +171,50 @@ public interface CarOfferAnalyticsRepository extends JpaRepository<CarOfferEntit
             OR COUNT(*) FILTER (WHERE sold_valid) > 0
         """, nativeQuery = true)
     List<DashboardOverviewProjection> findDashboardOverview();
+
+    /**
+     * Same grain and {@code sold_valid} derivation as {@link #findDashboardOverview}, but for a
+     * "best sellers this month" ranking: window is parameterized (trailing N days, not a fixed
+     * 90) and a {@code minSoldCount} floor drops any generation whose sample is too thin to
+     * responsibly call a "best seller" in a marketing email — a stronger claim than an internal
+     * dashboard badge.
+     */
+    @Query(value = """
+        SELECT
+          make,
+          model,
+          computed_generation AS computedGeneration,
+          COUNT(*) FILTER (WHERE sold_valid) AS soldCount,
+          PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY last_price) FILTER (WHERE sold_valid) AS priceMedian
+        FROM (
+          SELECT
+            make,
+            model,
+            computed_generation,
+            (NOT COALESCE(is_for_sale, true)
+              AND delisted_at >= CURRENT_DATE - make_interval(days => :windowDays)
+              AND (delisted_at - listing_created_at) >= 2) AS sold_valid,
+            (prices->-1->>'price')::NUMERIC AS last_price
+          FROM car_offers co
+          WHERE computed_generation IS NOT NULL
+            AND listing_created_at IS NOT NULL
+            AND EXISTS (
+              SELECT 1 FROM car_generations cg
+              WHERE cg.is_active
+                AND LOWER(cg.make) = LOWER(co.make)
+                AND LOWER(cg.model) = LOWER(co.model)
+                AND cg.generation_name = co.computed_generation
+            )
+        ) t
+        GROUP BY make, model, computed_generation
+        HAVING COUNT(*) FILTER (WHERE sold_valid) >= :minSoldCount
+        ORDER BY COUNT(*) FILTER (WHERE sold_valid) DESC
+        LIMIT :limit
+        """, nativeQuery = true)
+    List<BestSellerProjection> findBestSellers(
+            @Param("windowDays") int windowDays,
+            @Param("minSoldCount") int minSoldCount,
+            @Param("limit") int limit);
 
     /**
      * Sold offers for the detail page. Same 90-day delist window and ≥2-day lifetime
