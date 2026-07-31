@@ -335,6 +335,18 @@ export const updateImportedOfferPurchasePrice = async (
   return response.json();
 };
 
+// Forces a fresh detail-page fetch for one already-known imported offer, for
+// when its price/km/status looks stale — the model may have no scrape run
+// scheduled to revisit it, so re-running the whole import is the only other way.
+export const refreshImportedOffer = async (id: number): Promise<DealerImportedOfferResponse> => {
+  const response = await authFetch(`${IMPORTS_BASE}/${id}/refresh`, {
+    method: 'POST',
+    headers: getAuthHeaders(),
+  });
+  if (!response.ok) throw new Error(await extractApiError(response));
+  return response.json();
+};
+
 export const fetchCarDetail = async (make: string, model: string, generation: string, filters?: CarDetailFilters): Promise<CarDetailResponse> => {
   const params = new URLSearchParams();
   if (filters?.minPs != null) params.set('minPs', String(filters.minPs));

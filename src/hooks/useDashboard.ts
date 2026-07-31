@@ -1,5 +1,5 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { fetchDashboardOverview, fetchCarGenerations, fetchCarDetail, fetchUserProfile, completeOnboardingTour, CarDetailFilters, fetchAnalyticsConfigurations, createAnalyticsConfiguration, deleteAnalyticsConfiguration, CreateAnalyticsConfigurationRequest, fetchDealerCars, createDealerCar, updateDealerCar, SaveDealerCarRequest, startDealerImport, fetchImportStatus, fetchDealerImports, updateImportedOfferPurchasePrice, updateEmailPreferences } from '@/services/dashboardApi';
+import { fetchDashboardOverview, fetchCarGenerations, fetchCarDetail, fetchUserProfile, completeOnboardingTour, CarDetailFilters, fetchAnalyticsConfigurations, createAnalyticsConfiguration, deleteAnalyticsConfiguration, CreateAnalyticsConfigurationRequest, fetchDealerCars, createDealerCar, updateDealerCar, SaveDealerCarRequest, startDealerImport, fetchImportStatus, fetchDealerImports, updateImportedOfferPurchasePrice, refreshImportedOffer, updateEmailPreferences } from '@/services/dashboardApi';
 
 export const useDashboardOverview = () => {
   return useQuery({
@@ -147,6 +147,16 @@ export const useUpdateImportedOfferPurchasePrice = () => {
   return useMutation({
     mutationFn: ({ id, purchasePrice }: { id: number; purchasePrice: number | null }) =>
       updateImportedOfferPurchasePrice(id, purchasePrice),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['dealerImports'] });
+    },
+  });
+};
+
+export const useRefreshImportedOffer = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (id: number) => refreshImportedOffer(id),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['dealerImports'] });
     },

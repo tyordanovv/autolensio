@@ -1,7 +1,7 @@
 import { useState, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import DashboardLayout from '@/components/layout/DashboardLayout';
-import { useDealerCars, useCreateDealerCar, useUpdateDealerCar, useCarGenerations, useDealerImports } from '@/hooks/useDashboard';
+import { useDealerCars, useCreateDealerCar, useUpdateDealerCar, useCarGenerations, useDealerImports, useRefreshImportedOffer } from '@/hooks/useDashboard';
 import { isSessionExpiredError } from '@/contexts/AuthContext';
 import { DealerCarResponse, DealerImportedOfferResponse, SaveDealerCarRequest } from '@/services/dashboardApi';
 import { CarGenerationDto } from '@/types/dashboard';
@@ -26,7 +26,7 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { Checkbox } from '@/components/ui/checkbox';
-import { Car, Plus, Pencil, CalendarDays, Gauge, Fuel, Euro, ExternalLink, Search } from 'lucide-react';
+import { Car, Plus, Pencil, CalendarDays, Gauge, Fuel, Euro, ExternalLink, Search, RefreshCw } from 'lucide-react';
 import { toast } from 'sonner';
 import { AutoStartTour } from '@/contexts/OnboardingContext';
 import mobileBgIconSrc from '@/assets/mobile-bg-icon.png';
@@ -274,6 +274,7 @@ const Garage = () => {
   const { data: generations } = useCarGenerations();
   const createMutation = useCreateDealerCar();
   const updateMutation = useUpdateDealerCar();
+  const refreshMutation = useRefreshImportedOffer();
 
   const [dialogOpen, setDialogOpen] = useState(false);
   const [importDialogOpen, setImportDialogOpen] = useState(false);
@@ -334,6 +335,16 @@ const Garage = () => {
   /* form handlers */
   const openAdd = () => { setEditTarget(null); setForm(emptyForm()); setDialogOpen(true); };
   const openEdit = (car: DealerCarResponse) => { setEditTarget(car); setForm(carToForm(car)); setDialogOpen(true); };
+
+  const handleRefreshOffer = async (offer: DealerImportedOfferResponse) => {
+    try {
+      await refreshMutation.mutateAsync(offer.id);
+      toast.success(t('garage.refreshedSuccess'));
+    } catch (err) {
+      if (isSessionExpiredError(err)) return;
+      toast.error((err as Error).message || t('garage.refreshFailed'));
+    }
+  };
 
   const set = (field: keyof CarFormState) => (value: string | boolean) =>
     setForm(prev => ({ ...prev, [field]: value }));
@@ -482,6 +493,8 @@ const Garage = () => {
                 index={i}
                 onEdit={openEdit}
                 onEditPurchasePrice={setPurchasePriceTarget}
+                onRefresh={handleRefreshOffer}
+                isRefreshing={refreshMutation.isPending && refreshMutation.variables === (item.raw as DealerImportedOfferResponse).id}
                 fmt={fmt}
                 t={t}
               />
@@ -526,11 +539,13 @@ interface CarCardProps {
   index: number;
   onEdit: (car: DealerCarResponse) => void;
   onEditPurchasePrice: (offer: DealerImportedOfferResponse) => void;
+  onRefresh: (offer: DealerImportedOfferResponse) => void;
+  isRefreshing: boolean;
   fmt: (iso: string | null | undefined) => string | null;
   t: (key: string) => string;
 }
 
-const CarCard = ({ item, index, onEdit, onEditPurchasePrice, fmt, t }: CarCardProps) => {
+const CarCard = ({ item, index, onEdit, onEditPurchasePrice, onRefresh, isRefreshing, fmt, t }: CarCardProps) => {
   const isImported = item.source === 'imported';
   const isClosed = item.status === 'SOLD' || item.status === 'DELISTED';
   const meta = isImported
@@ -666,18 +681,31 @@ const CarCard = ({ item, index, onEdit, onEditPurchasePrice, fmt, t }: CarCardPr
           )}
         </div>
         {isImported ? (
-          item.offerUrl && (
+          <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
             <Button
-              asChild
               size="sm"
               variant="outline"
-              className="opacity-0 group-hover:opacity-100 transition-opacity h-8 w-8 p-0"
+              onClick={() => onRefresh(item.raw as DealerImportedOfferResponse)}
+              disabled={isRefreshing}
+              className="h-8 w-8 p-0"
+              aria-label={t('garage.refreshOffer')}
+              title={t('garage.refreshOffer')}
             >
-              <a href={item.offerUrl} target="_blank" rel="noopener noreferrer" aria-label={t('garage.viewOnMobileBg')}>
-                <ExternalLink className="h-3.5 w-3.5" />
-              </a>
+              <RefreshCw className={`h-3.5 w-3.5 ${isRefreshing ? 'animate-spin' : ''}`} />
             </Button>
-          )
+            {item.offerUrl && (
+              <Button
+                asChild
+                size="sm"
+                variant="outline"
+                className="h-8 w-8 p-0"
+              >
+                <a href={item.offerUrl} target="_blank" rel="noopener noreferrer" aria-label={t('garage.viewOnMobileBg')}>
+                  <ExternalLink className="h-3.5 w-3.5" />
+                </a>
+              </Button>
+            )}
+          </div>
         ) : (
           <Button
             size="sm"
