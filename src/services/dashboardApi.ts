@@ -190,6 +190,7 @@ export interface DealerCarResponse {
   color: string | null;
   awd: boolean | null;
   price: number;
+  purchasePrice: number | null;
   status: string | null;
   publishedAt: string | null;
   soldAt: string | null;
@@ -213,6 +214,7 @@ export interface SaveDealerCarRequest {
   color?: string;
   awd?: boolean;
   price: number;
+  purchasePrice?: number;
   status?: string;
   publishedAt?: string;
   soldAt?: string;
@@ -250,6 +252,84 @@ export const updateDealerCar = async (id: number, data: SaveDealerCarRequest): P
     method: 'PUT',
     headers: getAuthHeaders(),
     body: JSON.stringify(data),
+  });
+  if (!response.ok) throw new Error(await extractApiError(response));
+  return response.json();
+};
+
+export interface DealerImportStatusResponse {
+  status: 'NONE' | 'SCANNING' | 'IMPORTING' | 'COMPLETED' | 'FAILED';
+  totalListings: number;
+  alreadyKnown: number;
+  created: number;
+  unmatched: number;
+  failed: number;
+  delisted: number;
+  startedAt: string | null;
+  finishedAt: string | null;
+  error: string | null;
+}
+
+export interface DealerImportedOfferResponse {
+  id: number;
+  carOfferId: number;
+  make: string;
+  model: string;
+  name: string | null;
+  year: number | null;
+  km: number | null;
+  price: number | null;
+  status: 'FOR_SALE' | 'DELISTED';
+  delistedAt: string | null;
+  photoUrl: string | null;
+  offerUrl: string;
+  purchasePrice: number | null;
+  importedAt: string;
+}
+
+const IMPORTS_BASE = `${API_ROOT}/dealer/imports`;
+
+export type StartDealerImportResult =
+  | { ok: true; status: DealerImportStatusResponse }
+  | { ok: false; alreadyRunning: true };
+
+export const startDealerImport = async (storefrontUrl: string): Promise<StartDealerImportResult> => {
+  const response = await authFetch(IMPORTS_BASE, {
+    method: 'POST',
+    headers: getAuthHeaders(),
+    body: JSON.stringify({ storefrontUrl }),
+  });
+  if (response.status === 409) {
+    return { ok: false, alreadyRunning: true };
+  }
+  if (!response.ok) throw new Error(await extractApiError(response));
+  return { ok: true, status: await response.json() };
+};
+
+export const fetchImportStatus = async (): Promise<DealerImportStatusResponse> => {
+  const response = await authFetch(`${IMPORTS_BASE}/status`, {
+    headers: { ...getAuthHeaders(), 'ngrok-skip-browser-warning': 'true' },
+  });
+  if (!response.ok) throw new Error(await extractApiError(response));
+  return response.json();
+};
+
+export const fetchDealerImports = async (): Promise<DealerImportedOfferResponse[]> => {
+  const response = await authFetch(IMPORTS_BASE, {
+    headers: { ...getAuthHeaders(), 'ngrok-skip-browser-warning': 'true' },
+  });
+  if (!response.ok) throw new Error(await extractApiError(response));
+  return response.json();
+};
+
+export const updateImportedOfferPurchasePrice = async (
+  id: number,
+  purchasePrice: number | null,
+): Promise<DealerImportedOfferResponse> => {
+  const response = await authFetch(`${IMPORTS_BASE}/${id}/purchase-price`, {
+    method: 'PATCH',
+    headers: getAuthHeaders(),
+    body: JSON.stringify({ purchasePrice }),
   });
   if (!response.ok) throw new Error(await extractApiError(response));
   return response.json();

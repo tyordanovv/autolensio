@@ -1,10 +1,12 @@
 import { useState, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import DashboardLayout from '@/components/layout/DashboardLayout';
-import { useDealerCars, useCreateDealerCar, useUpdateDealerCar, useCarGenerations } from '@/hooks/useDashboard';
+import { useDealerCars, useCreateDealerCar, useUpdateDealerCar, useCarGenerations, useDealerImports } from '@/hooks/useDashboard';
 import { isSessionExpiredError } from '@/contexts/AuthContext';
-import { DealerCarResponse, SaveDealerCarRequest } from '@/services/dashboardApi';
+import { DealerCarResponse, DealerImportedOfferResponse, SaveDealerCarRequest } from '@/services/dashboardApi';
 import { CarGenerationDto } from '@/types/dashboard';
+import ImportDialog from '@/pages/garage/ImportDialog';
+import PurchasePriceDialog from '@/pages/garage/PurchasePriceDialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -24,9 +26,10 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { Checkbox } from '@/components/ui/checkbox';
-import { Car, Plus, Pencil, CalendarDays, Gauge, Fuel, Euro, TrendingDown } from 'lucide-react';
+import { Car, Plus, Pencil, CalendarDays, Gauge, Fuel, Euro, ExternalLink, Search } from 'lucide-react';
 import { toast } from 'sonner';
 import { AutoStartTour } from '@/contexts/OnboardingContext';
+import mobileBgIconSrc from '@/assets/mobile-bg-icon.png';
 
 const FUEL_TYPES = ['petrol', 'diesel', 'lpg', 'electric', 'hybrid'];
 const GEARBOX_TYPES: { value: string; tKey: string }[] = [
@@ -43,6 +46,85 @@ const STATUS_META: Record<DealerCarStatus, { tKey: string; color: string }> = {
   PREPAID:   { tKey: 'garage.statusPrepaid',   color: 'bg-purple-500/10 text-purple-600 dark:text-purple-400 border-purple-500/20' },
   SOLD:      { tKey: 'garage.statusSold',      color: 'bg-green-500/10 text-green-600 dark:text-green-400 border-green-500/20' },
 };
+
+// Imported (mobile.bg) offers only ever carry FOR_SALE/DELISTED from the
+// scraper, but the dealer thinks in the same Active/Prepaid/Sold vocabulary
+// as manually-added cars — so reuse those labels and colors verbatim rather
+// than inventing a parallel one.
+const IMPORTED_STATUS_META: Record<'FOR_SALE' | 'DELISTED', { tKey: string; color: string }> = {
+  FOR_SALE: STATUS_META.WAITING,
+  DELISTED: STATUS_META.SOLD,
+};
+
+const MobileBgIcon = ({ className }: { className?: string }) => (
+  <img src={mobileBgIconSrc} alt="" className={className} />
+);
+
+/* ── Unified card view-model: manual (dealer_cars) + imported (mobile.bg) ── */
+interface GarageCardItem {
+  id: string;
+  source: 'manual' | 'imported';
+  make: string;
+  model: string;
+  generation?: string | null;
+  year: number | null;
+  km: number | null;
+  ps?: number | null;
+  fuelType?: string | null;
+  gearbox?: string | null;
+  awd?: boolean | null;
+  price: number | null;
+  purchasePrice?: number | null;
+  status: string | null;
+  photoUrl?: string | null;
+  daysOnMarket?: number | null;
+  soldAt?: string | null;
+  offerUrl?: string | null;
+  editable: boolean;
+  raw: DealerCarResponse | DealerImportedOfferResponse;
+}
+
+const manualCarToItem = (car: DealerCarResponse): GarageCardItem => ({
+  id: `manual-${car.id}`,
+  source: 'manual',
+  make: car.make,
+  model: car.model,
+  generation: car.generation,
+  year: car.year,
+  km: car.km,
+  ps: car.ps,
+  fuelType: car.fuelType,
+  gearbox: car.gearbox,
+  awd: car.awd,
+  price: car.price,
+  purchasePrice: car.purchasePrice,
+  status: car.status,
+  photoUrl: null,
+  daysOnMarket: car.daysOnMarket,
+  soldAt: car.soldAt,
+  offerUrl: null,
+  editable: true,
+  raw: car,
+});
+
+const importedOfferToItem = (offer: DealerImportedOfferResponse): GarageCardItem => ({
+  id: `imported-${offer.id}`,
+  source: 'imported',
+  make: offer.make,
+  model: offer.model,
+  generation: null,
+  year: offer.year,
+  km: offer.km,
+  price: offer.price,
+  purchasePrice: offer.purchasePrice,
+  status: offer.status,
+  photoUrl: offer.photoUrl,
+  daysOnMarket: null,
+  soldAt: offer.delistedAt,
+  offerUrl: offer.offerUrl,
+  editable: false,
+  raw: offer,
+});
 
 // Selectable statuses based on the SAVED (persisted) status of the car.
 // While the dialog is open the user can freely pick any allowed value —
@@ -79,6 +161,7 @@ interface CarFormState {
   color: string;
   awd: boolean;
   price: string;
+  purchasePrice: string;
   status: string;
   publishedAt: string;
   soldAt: string;
@@ -97,6 +180,7 @@ const emptyForm = (): CarFormState => ({
   color: '',
   awd: false,
   price: '',
+  purchasePrice: '',
   status: 'WAITING',
   publishedAt: '',
   soldAt: '',
@@ -115,6 +199,7 @@ const carToForm = (car: DealerCarResponse): CarFormState => ({
   color: car.color ?? '',
   awd: car.awd ?? false,
   price: String(car.price),
+  purchasePrice: car.purchasePrice != null ? String(car.purchasePrice) : '',
   status: car.status ?? 'sold',
   publishedAt: toDateInputValue(car.publishedAt),
   soldAt: toDateInputValue(car.soldAt),
@@ -133,6 +218,7 @@ const formToRequest = (f: CarFormState): SaveDealerCarRequest => ({
   color: f.color || undefined,
   awd: f.awd || undefined,
   price: parseInt(f.price, 10),
+  purchasePrice: f.purchasePrice ? parseInt(f.purchasePrice, 10) : undefined,
   status: f.status || undefined,
   publishedAt: toInstant(f.publishedAt),
   soldAt: toInstant(f.soldAt),
@@ -154,17 +240,10 @@ const FormField = ({ label, required, children }: FormFieldProps) => (
   </div>
 );
 
-const StatCard = ({ icon: Icon, label, value, color }: {
-  icon: React.ElementType; label: string; value: string; color: string;
-}) => (
-  <div className="card-glass p-4 flex items-center gap-3">
-    <div className={`w-9 h-9 rounded-lg flex items-center justify-center flex-shrink-0 ${color}`}>
-      <Icon className="h-4 w-4" />
-    </div>
-    <div className="min-w-0">
-      <p className="text-xs text-muted-foreground truncate">{label}</p>
-      <p className="text-lg font-bold text-foreground leading-tight">{value}</p>
-    </div>
+const StatCard = ({ label, value }: { label: string; value: string }) => (
+  <div className="card-glass p-4">
+    <p className="text-xs text-muted-foreground truncate">{label}</p>
+    <p className="text-lg font-bold text-foreground leading-tight">{value}</p>
   </div>
 );
 
@@ -191,13 +270,30 @@ const CarCardSkeleton = () => (
 const Garage = () => {
   const { t, i18n } = useTranslation();
   const { data: cars, isLoading, error } = useDealerCars();
+  const { data: importedOffers, isLoading: isImportsLoading } = useDealerImports();
   const { data: generations } = useCarGenerations();
   const createMutation = useCreateDealerCar();
   const updateMutation = useUpdateDealerCar();
 
   const [dialogOpen, setDialogOpen] = useState(false);
+  const [importDialogOpen, setImportDialogOpen] = useState(false);
   const [editTarget, setEditTarget] = useState<DealerCarResponse | null>(null);
   const [form, setForm] = useState<CarFormState>(emptyForm());
+  const [purchasePriceTarget, setPurchasePriceTarget] = useState<DealerImportedOfferResponse | null>(null);
+  const [search, setSearch] = useState('');
+
+  /* unified inventory: manually-entered cars + mobile.bg imported offers */
+  const items = useMemo((): GarageCardItem[] => [
+    ...(cars ?? []).map(manualCarToItem),
+    ...(importedOffers ?? []).map(importedOfferToItem),
+  ], [cars, importedOffers]);
+
+  /* search filters the visible grid only — stats above stay based on the full inventory */
+  const filteredItems = useMemo(() => {
+    const query = search.trim().toLowerCase();
+    if (!query) return items;
+    return items.filter(i => `${i.make} ${i.model}`.toLowerCase().includes(query));
+  }, [items, search]);
 
   /* cascading dropdown data */
   const makes = useMemo(() => (generations ? Object.keys(generations).sort() : []), [generations]);
@@ -224,16 +320,16 @@ const Garage = () => {
     return years;
   }, [selectedGenDto]);
 
-  /* stats */
+  /* stats — combined manual + imported inventory */
   const stats = useMemo(() => {
-    const total = cars?.length ?? 0;
-    const sold = cars?.filter(c => c.status === 'SOLD').length ?? 0;
-    const withDays = cars?.filter(c => c.daysOnMarket != null) ?? [];
+    const total = items.length;
+    const sold = items.filter(i => i.status === 'SOLD' || i.status === 'DELISTED').length;
+    const withDays = items.filter(i => i.daysOnMarket != null);
     const avgDays = withDays.length
-      ? Math.round(withDays.reduce((s, c) => s + (c.daysOnMarket ?? 0), 0) / withDays.length)
+      ? Math.round(withDays.reduce((s, i) => s + (i.daysOnMarket ?? 0), 0) / withDays.length)
       : 0;
     return { total, sold, avgDays };
-  }, [cars]);
+  }, [items]);
 
   /* form handlers */
   const openAdd = () => { setEditTarget(null); setForm(emptyForm()); setDialogOpen(true); };
@@ -270,6 +366,8 @@ const Garage = () => {
     if (isNaN(kmNum)   || kmNum < 0)        return toast.error(`${t('garage.km')} е невалидно`);
     if (isNaN(psNum)   || psNum < 0)        return toast.error(`${t('garage.ps')} е невалидно`);
     if (isNaN(priceNum) || priceNum < 0)    return toast.error(`${t('garage.price')} е невалидна`);
+    if (form.purchasePrice && (isNaN(parseInt(form.purchasePrice, 10)) || parseInt(form.purchasePrice, 10) < 0))
+      return toast.error(`${t('garage.purchasePrice')} е невалидна`);
 
     try {
       if (editTarget) {
@@ -305,9 +403,11 @@ const Garage = () => {
     );
   }
 
+  const combinedLoading = isLoading || isImportsLoading;
+
   return (
     <DashboardLayout>
-      <AutoStartTour tourId="garage" ready={!isLoading} />
+      <AutoStartTour tourId="garage" ready={!combinedLoading} />
       <div className="space-y-6 max-w-7xl mx-auto animate-fade-in">
 
         <div className="flex items-start justify-between gap-4">
@@ -315,23 +415,41 @@ const Garage = () => {
             <h1 className="text-2xl sm:text-3xl font-bold text-foreground">{t('garage.title')}</h1>
             <p className="text-muted-foreground mt-1 text-sm">{t('garage.subtitle')}</p>
           </div>
-          <Button data-tour="garage-add-button" onClick={openAdd} className="gap-2 flex-shrink-0">
-            <Plus className="h-4 w-4" />
-            <span className="hidden sm:inline">{t('garage.addCar')}</span>
-          </Button>
+          <div className="flex items-center gap-2 flex-shrink-0">
+            <Button variant="outline" onClick={() => setImportDialogOpen(true)} className="gap-2 flex-shrink-0">
+              <MobileBgIcon className="h-4 w-4" />
+              <span className="hidden sm:inline">{t('garage.importFromMobileBg')}</span>
+            </Button>
+            <Button data-tour="garage-add-button" onClick={openAdd} className="gap-2 flex-shrink-0">
+              <Plus className="h-4 w-4" />
+              <span className="hidden sm:inline">{t('garage.addCar')}</span>
+            </Button>
+          </div>
         </div>
 
         <div data-tour="garage-cars" className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4">
-          <StatCard icon={Car}          label={t('garage.title')}        value={isLoading ? '—' : String(stats.total)}                              color="bg-primary/10 text-primary" />
-          <StatCard icon={TrendingDown} label={t('garage.statusSold')}   value={isLoading ? '—' : String(stats.sold)}                              color="bg-green-500/10 text-green-500" />
-          <StatCard icon={CalendarDays} label={t('garage.daysOnMarket')} value={isLoading ? '—' : stats.avgDays > 0 ? `${stats.avgDays}д` : '—'}  color="bg-yellow-500/10 text-yellow-500" />
+          <StatCard label={t('garage.title')}        value={combinedLoading ? '—' : String(stats.total)} />
+          <StatCard label={t('garage.statusSold')}   value={combinedLoading ? '—' : String(stats.sold)} />
+          <StatCard label={t('garage.daysOnMarket')} value={combinedLoading ? '—' : stats.avgDays > 0 ? `${stats.avgDays}д` : '—'} />
         </div>
 
-        {isLoading ? (
+        {!combinedLoading && items.length > 0 && (
+          <div className="relative max-w-sm">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+            <Input
+              value={search}
+              onChange={e => setSearch(e.target.value)}
+              placeholder={t('garage.searchPlaceholder')}
+              className="pl-9"
+            />
+          </div>
+        )}
+
+        {combinedLoading ? (
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {[0, 1, 2, 3, 4, 5].map(i => <CarCardSkeleton key={i} />)}
           </div>
-        ) : !cars || cars.length === 0 ? (
+        ) : items.length === 0 ? (
           <div className="card-glass flex flex-col items-center justify-center py-24 text-center gap-5">
             <div className="w-16 h-16 rounded-2xl bg-primary/10 flex items-center justify-center">
               <Car className="h-8 w-8 text-primary/60" />
@@ -340,19 +458,45 @@ const Garage = () => {
               <p className="text-base font-semibold text-foreground">{t('garage.noGarage')}</p>
               <p className="text-sm text-muted-foreground mt-1">{t('garage.noGarageDesc')}</p>
             </div>
-            <Button onClick={openAdd} className="gap-2">
-              <Plus className="h-4 w-4" />
-              {t('garage.addCar')}
-            </Button>
+            <div className="flex items-center gap-2">
+              <Button variant="outline" onClick={() => setImportDialogOpen(true)} className="gap-2 flex-shrink-0">
+                <MobileBgIcon className="h-4 w-4" />
+                {t('garage.importFromMobileBg')}
+              </Button>
+              <Button onClick={openAdd} className="gap-2">
+                <Plus className="h-4 w-4" />
+                {t('garage.addCar')}
+              </Button>
+            </div>
+          </div>
+        ) : filteredItems.length === 0 ? (
+          <div className="card-glass flex flex-col items-center justify-center py-16 text-center gap-2">
+            <p className="text-sm text-muted-foreground">{t('garage.noSearchResults', { query: search })}</p>
           </div>
         ) : (
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {cars.map((car, i) => (
-              <CarCard key={car.id} car={car} index={i} onEdit={openEdit} fmt={fmt} t={t} />
+            {filteredItems.map((item, i) => (
+              <CarCard
+                key={item.id}
+                item={item}
+                index={i}
+                onEdit={openEdit}
+                onEditPurchasePrice={setPurchasePriceTarget}
+                fmt={fmt}
+                t={t}
+              />
             ))}
           </div>
         )}
       </div>
+
+      <ImportDialog open={importDialogOpen} onOpenChange={setImportDialogOpen} />
+
+      <PurchasePriceDialog
+        offerId={purchasePriceTarget?.id ?? null}
+        initialValue={purchasePriceTarget?.purchasePrice ?? null}
+        onClose={() => setPurchasePriceTarget(null)}
+      />
 
       <CarFormDialog
         open={dialogOpen}
@@ -378,19 +522,22 @@ const Garage = () => {
 
 /* ── Car Card ── */
 interface CarCardProps {
-  car: DealerCarResponse;
+  item: GarageCardItem;
   index: number;
   onEdit: (car: DealerCarResponse) => void;
+  onEditPurchasePrice: (offer: DealerImportedOfferResponse) => void;
   fmt: (iso: string | null | undefined) => string | null;
   t: (key: string) => string;
 }
 
-const CarCard = ({ car, index, onEdit, fmt, t }: CarCardProps) => {
-  const isSold = car.status === 'SOLD';
-  const statusKey = (car.status ?? 'WAITING') as DealerCarStatus;
-  const meta = STATUS_META[statusKey] ?? STATUS_META.WAITING;
+const CarCard = ({ item, index, onEdit, onEditPurchasePrice, fmt, t }: CarCardProps) => {
+  const isImported = item.source === 'imported';
+  const isClosed = item.status === 'SOLD' || item.status === 'DELISTED';
+  const meta = isImported
+    ? IMPORTED_STATUS_META[(item.status as 'FOR_SALE' | 'DELISTED') ?? 'FOR_SALE'] ?? IMPORTED_STATUS_META.FOR_SALE
+    : STATUS_META[(item.status as DealerCarStatus) ?? 'WAITING'] ?? STATUS_META.WAITING;
 
-  const gearboxLabel = (val: string | null) => {
+  const gearboxLabel = (val: string | null | undefined) => {
     if (!val) return null;
     const map: Record<string, string> = {
       manual: t('gearbox.manual'),
@@ -402,16 +549,36 @@ const CarCard = ({ car, index, onEdit, fmt, t }: CarCardProps) => {
 
   return (
     <div
-      className="card-glass p-5 flex flex-col gap-4 animate-fade-in group"
+      className="card-glass overflow-hidden flex flex-col animate-fade-in group"
       style={{ animationDelay: `${index * 60}ms` }}
     >
+      {item.photoUrl && (
+        // mobile.bg only ever serves 280x210 photos, even in its own gallery. The wrapper has no
+        // fixed size of its own — it just centers and hugs the image — so at its native size (or
+        // shrunk to fit a narrow card) there's no leftover box to letterbox and nothing upscales.
+        <div className="w-full flex justify-center pt-4 px-4 flex-shrink-0">
+          <img src={item.photoUrl} alt="" className="max-w-full h-auto rounded-lg" />
+        </div>
+      )}
+      <div className="p-5 flex flex-col gap-4">
+
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
-          <p className="text-base font-bold text-foreground leading-tight truncate">
-            {car.make.charAt(0).toUpperCase() + car.make.slice(1)} {car.model}
-          </p>
-          {car.generation && (
-            <p className="text-xs text-muted-foreground mt-0.5 truncate">{car.generation}</p>
+          <div className="flex items-center gap-1.5 flex-wrap">
+            <p className="text-base font-bold text-foreground leading-tight truncate">
+              {item.make.charAt(0).toUpperCase() + item.make.slice(1)} {item.model}
+            </p>
+            {isImported && (
+              <img
+                src={mobileBgIconSrc}
+                alt={t('garage.importedBadge')}
+                title={t('garage.importedBadge')}
+                className="h-4 w-4 rounded-sm flex-shrink-0"
+              />
+            )}
+          </div>
+          {item.generation && (
+            <p className="text-xs text-muted-foreground mt-0.5 truncate">{item.generation}</p>
           )}
         </div>
         <span className={`flex-shrink-0 inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold border ${meta.color}`}>
@@ -420,29 +587,35 @@ const CarCard = ({ car, index, onEdit, fmt, t }: CarCardProps) => {
       </div>
 
       <div className="flex items-center gap-2 flex-wrap">
-        <span className="px-2 py-0.5 rounded bg-muted text-muted-foreground text-xs font-medium">{car.year}</span>
-        {car.fuelType && (
+        {item.year != null && (
+          <span className="px-2 py-0.5 rounded bg-muted text-muted-foreground text-xs font-medium">{item.year}</span>
+        )}
+        {item.fuelType && (
           <span className="flex items-center gap-1 text-xs text-muted-foreground">
             <Fuel className="h-3 w-3" />
-            {t(`fuel.${car.fuelType}`)}
+            {t(`fuel.${item.fuelType}`)}
           </span>
         )}
-        {car.gearbox && (
-          <span className="text-xs text-muted-foreground">{gearboxLabel(car.gearbox)}</span>
+        {item.gearbox && (
+          <span className="text-xs text-muted-foreground">{gearboxLabel(item.gearbox)}</span>
         )}
       </div>
 
       <div className="grid grid-cols-2 gap-2">
-        <div className="flex items-center gap-1.5 text-sm">
-          <Gauge className="h-3.5 w-3.5 text-muted-foreground flex-shrink-0" />
-          <span className="text-foreground font-medium">{car.km.toLocaleString()}</span>
-          <span className="text-muted-foreground text-xs">km</span>
-        </div>
-        <div className="flex items-center gap-1.5 text-sm">
-          <span className="text-foreground font-medium">{car.ps}</span>
-          <span className="text-muted-foreground text-xs">PS</span>
-          {car.awd && <span className="text-xs text-primary font-medium">AWD</span>}
-        </div>
+        {item.km != null && (
+          <div className="flex items-center gap-1.5 text-sm">
+            <Gauge className="h-3.5 w-3.5 text-muted-foreground flex-shrink-0" />
+            <span className="text-foreground font-medium">{item.km.toLocaleString()}</span>
+            <span className="text-muted-foreground text-xs">km</span>
+          </div>
+        )}
+        {item.ps != null && (
+          <div className="flex items-center gap-1.5 text-sm">
+            <span className="text-foreground font-medium">{item.ps}</span>
+            <span className="text-muted-foreground text-xs">PS</span>
+            {item.awd && <span className="text-xs text-primary font-medium">AWD</span>}
+          </div>
+        )}
       </div>
 
       <div className="border-t border-border" />
@@ -451,26 +624,72 @@ const CarCard = ({ car, index, onEdit, fmt, t }: CarCardProps) => {
         <div>
           <div className="flex items-center gap-1 text-foreground">
             <Euro className="h-4 w-4 text-muted-foreground" />
-            <span className="text-xl font-bold">{car.price.toLocaleString()}</span>
+            <span className="text-xl font-bold">{item.price != null ? item.price.toLocaleString() : '—'}</span>
           </div>
-          {car.daysOnMarket != null && (
+          {item.purchasePrice != null && item.price != null ? (
+            <p className="text-xs text-muted-foreground mt-0.5 flex items-center gap-1">
+              <span>
+                {t('garage.purchasePriceShort')}: {item.purchasePrice.toLocaleString()} € ·{' '}
+                <span className={item.price - item.purchasePrice >= 0 ? 'text-green-600 dark:text-green-400' : 'text-destructive'}>
+                  {item.price - item.purchasePrice >= 0 ? '+' : ''}{(item.price - item.purchasePrice).toLocaleString()} €
+                </span>
+              </span>
+              {isImported && (
+                <button
+                  type="button"
+                  onClick={() => onEditPurchasePrice(item.raw as DealerImportedOfferResponse)}
+                  className="text-muted-foreground hover:text-foreground transition-colors"
+                  aria-label={t('garage.purchasePrice')}
+                >
+                  <Pencil className="h-3 w-3" />
+                </button>
+              )}
+            </p>
+          ) : isImported && (
+            <button
+              type="button"
+              onClick={() => onEditPurchasePrice(item.raw as DealerImportedOfferResponse)}
+              className="text-xs text-primary hover:underline mt-0.5 flex items-center gap-1"
+            >
+              <Plus className="h-3 w-3" />
+              {t('garage.addPurchasePrice')}
+            </button>
+          )}
+          {item.daysOnMarket != null && (
             <p className="text-xs text-muted-foreground flex items-center gap-1 mt-0.5">
               <CalendarDays className="h-3 w-3" />
-              {car.daysOnMarket} {t('garage.daysOnMarket').toLowerCase()}
+              {item.daysOnMarket} {t('garage.daysOnMarket').toLowerCase()}
             </p>
           )}
-          {isSold && car.soldAt && (
-            <p className="text-xs text-muted-foreground mt-0.5">{fmt(car.soldAt)}</p>
+          {isClosed && item.soldAt && (
+            <p className="text-xs text-muted-foreground mt-0.5">{fmt(item.soldAt)}</p>
           )}
         </div>
-        <Button
-          size="sm"
-          variant="outline"
-          onClick={() => onEdit(car)}
-          className="opacity-0 group-hover:opacity-100 transition-opacity h-8 w-8 p-0"
-        >
-          <Pencil className="h-3.5 w-3.5" />
-        </Button>
+        {isImported ? (
+          item.offerUrl && (
+            <Button
+              asChild
+              size="sm"
+              variant="outline"
+              className="opacity-0 group-hover:opacity-100 transition-opacity h-8 w-8 p-0"
+            >
+              <a href={item.offerUrl} target="_blank" rel="noopener noreferrer" aria-label={t('garage.viewOnMobileBg')}>
+                <ExternalLink className="h-3.5 w-3.5" />
+              </a>
+            </Button>
+          )
+        ) : (
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => onEdit(item.raw as DealerCarResponse)}
+            className="opacity-0 group-hover:opacity-100 transition-opacity h-8 w-8 p-0"
+          >
+            <Pencil className="h-3.5 w-3.5" />
+          </Button>
+        )}
+      </div>
+
       </div>
     </div>
   );
@@ -630,6 +849,11 @@ const CarFormDialog = ({
 
             <FormField label={`${t('garage.price')} (€)`} required>
               <Input type="number" min={0} value={form.price} onChange={e => set('price')(e.target.value)} placeholder="25000" />
+            </FormField>
+
+            <FormField label={`${t('garage.purchasePrice')} (€)`}>
+              <Input type="number" min={0} value={form.purchasePrice} onChange={e => set('purchasePrice')(e.target.value)} placeholder="20000" />
+              <p className="text-xs text-muted-foreground mt-1">{t('garage.purchasePriceHelp')}</p>
             </FormField>
 
             <FormField label={t('garage.status')}>

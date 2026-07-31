@@ -1,5 +1,5 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { fetchDashboardOverview, fetchCarGenerations, fetchCarDetail, fetchUserProfile, completeOnboardingTour, CarDetailFilters, fetchAnalyticsConfigurations, createAnalyticsConfiguration, deleteAnalyticsConfiguration, CreateAnalyticsConfigurationRequest, fetchDealerCars, createDealerCar, updateDealerCar, SaveDealerCarRequest, updateEmailPreferences } from '@/services/dashboardApi';
+import { fetchDashboardOverview, fetchCarGenerations, fetchCarDetail, fetchUserProfile, completeOnboardingTour, CarDetailFilters, fetchAnalyticsConfigurations, createAnalyticsConfiguration, deleteAnalyticsConfiguration, CreateAnalyticsConfigurationRequest, fetchDealerCars, createDealerCar, updateDealerCar, SaveDealerCarRequest, startDealerImport, fetchImportStatus, fetchDealerImports, updateImportedOfferPurchasePrice, updateEmailPreferences } from '@/services/dashboardApi';
 
 export const useDashboardOverview = () => {
   return useQuery({
@@ -107,6 +107,48 @@ export const useUpdateDealerCar = () => {
     mutationFn: ({ id, data }: { id: number; data: SaveDealerCarRequest }) => updateDealerCar(id, data),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['dealerCars'] });
+    },
+  });
+};
+
+export const useStartImport = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (storefrontUrl: string) => startDealerImport(storefrontUrl),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['dealerImportStatus'] });
+      queryClient.invalidateQueries({ queryKey: ['dealerImports'] });
+    },
+  });
+};
+
+export const useImportStatus = (enabled: boolean) => {
+  return useQuery({
+    queryKey: ['dealerImportStatus'],
+    queryFn: fetchImportStatus,
+    enabled,
+    refetchInterval: (query) => {
+      const status = query.state.data?.status;
+      return status === 'SCANNING' || status === 'IMPORTING' ? 2000 : false;
+    },
+  });
+};
+
+export const useDealerImports = () => {
+  return useQuery({
+    queryKey: ['dealerImports'],
+    queryFn: fetchDealerImports,
+    staleTime: 5 * 60 * 1000,
+  });
+};
+
+export const useUpdateImportedOfferPurchasePrice = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, purchasePrice }: { id: number; purchasePrice: number | null }) =>
+      updateImportedOfferPurchasePrice(id, purchasePrice),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['dealerImports'] });
     },
   });
 };
