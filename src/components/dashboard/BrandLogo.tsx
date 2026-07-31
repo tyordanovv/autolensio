@@ -17,7 +17,7 @@ const BrandLogo = ({ make, className }: BrandLogoProps) => {
 
   return (
     <span className={cn('inline-flex items-center justify-center shrink-0 rounded-md bg-white p-1', className)}>
-      <svg role="img" aria-label={icon.title} viewBox="0 0 24 24" fill={`#${icon.hex}`} className="w-full h-full">
+      <svg role="img" aria-label={icon.title} viewBox={icon.viewBox} fill={`#${icon.hex}`} className="w-full h-full">
         <path d={icon.path} />
       </svg>
     </span>
