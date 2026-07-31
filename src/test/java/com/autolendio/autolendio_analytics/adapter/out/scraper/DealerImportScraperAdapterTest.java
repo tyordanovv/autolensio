@@ -167,4 +167,41 @@ class DealerImportScraperAdapterTest {
 
         assertThrows(ScraperUnavailableException.class, () -> adapter.markDelisted(List.of("123")));
     }
+
+    // ── /offers/{id}/refresh ────────────────────────────────────────────────
+
+    @Test
+    void shouldRefreshOfferWithoutThrowingWhenStatusIsRefreshed() {
+        server.expect(requestTo("http://localhost:8080/offers/123/refresh"))
+                .andExpect(jsonPath("$.url").value("https://x/obiava-123"))
+                .andExpect(jsonPath("$.make").value("BMW"))
+                .andExpect(jsonPath("$.model").value("X3"))
+                .andRespond(withSuccess("""
+                        {"platform_id": "123", "status": "refreshed"}
+                        """, MediaType.APPLICATION_JSON));
+
+        adapter.refreshOffer("123", "https://x/obiava-123", "BMW", "X3");
+    }
+
+    @Test
+    void shouldThrowUnavailableWhenRefreshOutcomeIsFailed() {
+        server.expect(requestTo("http://localhost:8080/offers/123/refresh"))
+                .andRespond(withSuccess("""
+                        {"platform_id": "123", "status": "failed", "error": "detail page fetch failed"}
+                        """, MediaType.APPLICATION_JSON));
+
+        ScraperUnavailableException thrown = assertThrows(ScraperUnavailableException.class,
+                () -> adapter.refreshOffer("123", "https://x/obiava-123", "BMW", "X3"));
+
+        assertEquals("detail page fetch failed", thrown.getMessage());
+    }
+
+    @Test
+    void shouldThrowUnavailableWhenRefreshScraperIsUnreachable() {
+        server.expect(requestTo("http://localhost:8080/offers/123/refresh"))
+                .andRespond(withException(new java.net.ConnectException("Connection refused")));
+
+        assertThrows(ScraperUnavailableException.class,
+                () -> adapter.refreshOffer("123", "https://x/obiava-123", "BMW", "X3"));
+    }
 }

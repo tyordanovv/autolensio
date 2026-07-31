@@ -82,4 +82,18 @@ public class DealerImportController {
         );
         return ResponseEntity.ok(response);
     }
+
+    @PostMapping("/{id}/refresh")
+    public ResponseEntity<DealerImportedOfferResponse> refreshOffer(
+            @PathVariable Long id,
+            @AuthenticationPrincipal CustomUserDetails userDetails
+    ) {
+        String userId = userDetails.getUserId();
+        log.info("Dealer '{}' reloading imported offer '{}'", userId, id);
+
+        DealerImportedOfferResponse response = DealerImportedOfferResponse.from(
+                importUseCase.refreshOffer(userId, id)
+        );
+        return ResponseEntity.ok(response);
+    }
 }

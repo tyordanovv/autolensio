@@ -145,6 +145,23 @@ public class DealerOfferImportService implements DealerOfferImportUseCase {
                 .orElseThrow(() -> new NotFoundException("Imported offer not found: " + id));
     }
 
+    @Override
+    public DealerImportedOfferView refreshOffer(String userId, Long id) {
+        DealerImportedOfferView existing = queryPort.findById(userId, id)
+                .orElseThrow(() -> new NotFoundException("Imported offer not found: " + id));
+
+        if (existing.offerUrl() == null) {
+            throw new IllegalArgumentException("This offer has no listing URL to refresh from");
+        }
+
+        log.info("Dealer '{}' refreshing imported offer '{}' (platform id '{}')",
+                userId, id, existing.platformId());
+        scrapePort.refreshOffer(existing.platformId(), existing.offerUrl(), existing.make(), existing.model());
+
+        return queryPort.findById(userId, id)
+                .orElseThrow(() -> new NotFoundException("Imported offer not found: " + id));
+    }
+
     private void runImport(String userId, String storefrontUrl, JobState state) {
         try {
             state.phase = DealerImportPhase.SCANNING;

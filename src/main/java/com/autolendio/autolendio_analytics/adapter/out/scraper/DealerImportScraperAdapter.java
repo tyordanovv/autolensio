@@ -143,6 +143,30 @@ public class DealerImportScraperAdapter implements StorefrontScrapePort {
         }
     }
 
+    @Override
+    public void refreshOffer(String platformId, String url, String make, String model) {
+        try {
+            RefreshRaw raw = restClient.post()
+                    .uri("/offers/{platformId}/refresh", platformId)
+                    .body(Map.of("url", url, "make", make, "model", model))
+                    .exchange((request, response) -> {
+                        if (!response.getStatusCode().is2xxSuccessful()) {
+                            throw mapError(response);
+                        }
+
+                        return response.bodyTo(RefreshRaw.class);
+                    });
+
+            if (raw == null || !"refreshed".equals(raw.status())) {
+                String message = raw != null && raw.error() != null ? raw.error() : "Scraper returned an empty refresh result";
+                throw new ScraperUnavailableException(message);
+            }
+        } catch (RestClientException e) {
+            log.warn("Could not reach the scraper to refresh offer '{}': {}", platformId, e.getMessage());
+            throw new ScraperUnavailableException("Scraper is unreachable: " + e.getMessage());
+        }
+    }
+
     private Map<String, Object> toListingPayload(StorefrontListing listing) {
         Map<String, Object> payload = new LinkedHashMap<>();
         payload.put("platform_id", listing.platformId());
@@ -231,6 +255,13 @@ public class DealerImportScraperAdapter implements StorefrontScrapePort {
 
     @JsonIgnoreProperties(ignoreUnknown = true)
     private record MarkDelistedRaw(List<String> updated) {}
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    private record RefreshRaw(
+            @JsonProperty("platform_id") String platformId,
+            String status,
+            String error
+    ) {}
 
     @JsonIgnoreProperties(ignoreUnknown = true)
     private record ErrorRaw(String error) {}

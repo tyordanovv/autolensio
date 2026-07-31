@@ -29,4 +29,18 @@ public interface DealerOfferImportUseCase {
      *         no imported offer with this id belongs to this dealer
      */
     DealerImportedOfferView setPurchasePrice(String userId, Long id, Integer purchasePrice);
+
+    /**
+     * Forces a fresh detail-page fetch for one already-known imported offer, for when its
+     * price/km/status looks stale or wrong — the offer's model may have no scrape_endpoints row for
+     * the nightly job to ever revisit, so this is otherwise only refreshed by re-running the whole
+     * storefront import.
+     *
+     * @throws com.autolendio.autolendio_analytics.infrastructure.exception.NotFoundException
+     *         no imported offer with this id belongs to this dealer
+     * @throws IllegalArgumentException the offer has no listing URL to refresh from
+     * @throws com.autolendio.autolendio_analytics.domain.exception.system.ScraperUnavailableException
+     *         the scraper is unreachable, or the refresh itself failed
+     */
+    DealerImportedOfferView refreshOffer(String userId, Long id);
 }

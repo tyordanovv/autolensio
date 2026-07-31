@@ -2,8 +2,10 @@ package com.autolendio.autolendio_analytics.application.service.car;
 
 import com.autolendio.autolendio_analytics.application.dto.dealer.DealerImportPhase;
 import com.autolendio.autolendio_analytics.application.dto.dealer.DealerImportStatusView;
+import com.autolendio.autolendio_analytics.application.dto.dealer.DealerImportedOfferView;
 import com.autolendio.autolendio_analytics.domain.exception.car.ImportAlreadyRunningException;
 import com.autolendio.autolendio_analytics.domain.exception.system.ScraperUnavailableException;
+import com.autolendio.autolendio_analytics.infrastructure.exception.NotFoundException;
 import com.autolendio.autolendio_analytics.domain.port.out.car.CarOfferCommandPort;
 import com.autolendio.autolendio_analytics.domain.port.out.car.CarOfferLookupPort;
 import com.autolendio.autolendio_analytics.domain.port.out.car.CarOfferLookupPort.CarOfferRef;
@@ -21,8 +23,10 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.AbstractExecutorService;
 import java.util.concurrent.CountDownLatch;
@@ -70,6 +74,11 @@ class DealerOfferImportServiceTest {
     private static StorefrontListing listing(String platformId) {
         return new StorefrontListing(platformId, "https://x/obiava-" + platformId, "BMW X3",
                 new BigDecimal("15200"), 165000, "https://x/" + platformId + ".webp");
+    }
+
+    private static DealerImportedOfferView importedOfferView(Long id, String platformId, String offerUrl) {
+        return new DealerImportedOfferView(id, 10L, platformId, "bmw", "X3", null, 2018, 165000,
+                new BigDecimal("15200"), true, null, null, offerUrl, null, Instant.now());
     }
 
     @Test
@@ -282,5 +291,46 @@ class DealerOfferImportServiceTest {
         releaseScan.countDown();
         realExecutor.shutdown();
         assertTrue(realExecutor.awaitTermination(2, TimeUnit.SECONDS));
+    }
+
+    @Test
+    void refreshOfferCallsScraperWithThePlatformIdUrlMakeAndModelFromTheExistingRow() {
+        DealerOfferImportService service = serviceWithSynchronousExecutor();
+        when(queryPort.findById("user-1", 1L))
+                .thenReturn(Optional.of(importedOfferView(1L, "123", "https://x/obiava-123")));
+
+        service.refreshOffer("user-1", 1L);
+
+        verify(scrapePort).refreshOffer("123", "https://x/obiava-123", "bmw", "X3");
+    }
+
+    @Test
+    void refreshOfferReturnsTheFreshViewReadAfterTheScraperCall() {
+        DealerOfferImportService service = serviceWithSynchronousExecutor();
+        DealerImportedOfferView stale = importedOfferView(1L, "123", "https://x/obiava-123");
+        DealerImportedOfferView fresh = importedOfferView(1L, "123", "https://x/obiava-123");
+        when(queryPort.findById("user-1", 1L)).thenReturn(Optional.of(stale), Optional.of(fresh));
+
+        DealerImportedOfferView result = service.refreshOffer("user-1", 1L);
+
+        assertSame(fresh, result);
+    }
+
+    @Test
+    void refreshOfferThrowsNotFoundWhenTheOfferDoesNotBelongToThisDealer() {
+        DealerOfferImportService service = serviceWithSynchronousExecutor();
+        when(queryPort.findById("user-1", 1L)).thenReturn(Optional.empty());
+
+        assertThrows(NotFoundException.class, () -> service.refreshOffer("user-1", 1L));
+        verify(scrapePort, never()).refreshOffer(any(), any(), any(), any());
+    }
+
+    @Test
+    void refreshOfferThrowsWhenTheOfferHasNoListingUrl() {
+        DealerOfferImportService service = serviceWithSynchronousExecutor();
+        when(queryPort.findById("user-1", 1L)).thenReturn(Optional.of(importedOfferView(1L, "123", null)));
+
+        assertThrows(IllegalArgumentException.class, () -> service.refreshOffer("user-1", 1L));
+        verify(scrapePort, never()).refreshOffer(any(), any(), any(), any());
     }
 }

@@ -37,6 +37,17 @@ public interface StorefrontScrapePort {
      */
     List<String> markDelisted(List<String> platformIds);
 
+    /**
+     * Forces a fresh detail-page fetch + upsert for one already-known offer, skipping the
+     * title-based make/model resolution {@link #importOffers} does — the caller already knows both
+     * from the offer's existing car_offers row, so there is nothing to re-match.
+     *
+     * @throws com.autolendio.autolendio_analytics.domain.exception.system.ScraperUnavailableException
+     *         the scraper is unreachable, or the refresh itself failed (e.g. the detail page could
+     *         not be fetched)
+     */
+    void refreshOffer(String platformId, String url, String make, String model);
+
     record StorefrontListing(
             String platformId,
             String url,
