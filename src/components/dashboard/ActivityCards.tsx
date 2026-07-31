@@ -6,6 +6,7 @@ import { Activity, HelpCircle, AlertTriangle, Search } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { useTranslation } from 'react-i18next';
+import BrandLogo from './BrandLogo';
 
 interface ActivityCardsProps {
   data: DashboardOverviewItem[];
@@ -80,11 +81,14 @@ const ActivityCards = ({ data, isLoading }: ActivityCardsProps) => {
               className="card-glass p-4 sm:p-5 hover:border-primary/30 transition-colors"
             >
               <div className="flex items-start justify-between mb-3 sm:mb-4">
-                <div className="min-w-0">
-                  <h3 className="font-semibold text-foreground truncate">{item.make}</h3>
-                  <p className="text-sm text-muted-foreground truncate">
-                    {item.model} <span className="text-primary">({item.computedGeneration})</span>
-                  </p>
+                <div className="flex items-start gap-2 min-w-0">
+                  <BrandLogo make={item.make} className="w-8 h-8 mt-0.5" />
+                  <div className="min-w-0">
+                    <h3 className="font-semibold text-foreground truncate">{item.make}</h3>
+                    <p className="text-sm text-muted-foreground truncate">
+                      {item.model} <span className="text-primary">({item.computedGeneration})</span>
+                    </p>
+                  </div>
                 </div>
                 {item.inventoryTrap ? (
                   <TooltipProvider>

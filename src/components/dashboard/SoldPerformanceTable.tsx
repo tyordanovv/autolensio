@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { useTranslation } from 'react-i18next';
 import ConfidenceDot from './ConfidenceDot';
+import BrandLogo from './BrandLogo';
 
 interface SoldPerformanceTableProps {
   data: DashboardOverviewItem[];
@@ -152,6 +153,7 @@ const SoldPerformanceTable = ({ data, isLoading }: SoldPerformanceTableProps) =>
                 >
                   <TableCell>
                     <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                      <BrandLogo make={item.make} className="w-6 h-6" />
                       <span className="font-medium text-foreground text-xs sm:text-sm">
                         {item.make} {item.model}
                       </span>
@@ -204,6 +206,7 @@ const SoldPerformanceTable = ({ data, isLoading }: SoldPerformanceTableProps) =>
             <>
               <DialogHeader>
                 <DialogTitle className="flex flex-wrap items-center gap-2">
+                  <BrandLogo make={selected.make} className="w-6 h-6" />
                   {selected.make} {selected.model}
                   <span className="px-2 py-0.5 rounded-md bg-primary/10 text-primary text-sm font-medium">
                     {selected.computedGeneration}
