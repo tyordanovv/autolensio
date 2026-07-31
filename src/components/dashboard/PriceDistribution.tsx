@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { DashboardOverviewItem } from '@/types/dashboard';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Input } from '@/components/ui/input';
-import { DollarSign, Search } from 'lucide-react';
+import { Search } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useTranslation } from 'react-i18next';
 import ConfidenceDot from './ConfidenceDot';
@@ -93,9 +93,6 @@ const PriceDistribution = ({ data, isLoading }: PriceDistributionProps) => {
                 </div>
                 <div className="flex items-center gap-2 flex-shrink-0">
                   <ConfidenceDot confidence={stats.priceConfidence} soldCount={stats.soldCount} />
-                  <div className="p-2 rounded-lg bg-primary/10">
-                    <DollarSign className="w-4 h-4 text-primary" />
-                  </div>
                 </div>
               </div>
 

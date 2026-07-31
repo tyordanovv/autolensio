@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { DashboardOverviewItem } from '@/types/dashboard';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Input } from '@/components/ui/input';
-import { Activity, HelpCircle, AlertTriangle, Search } from 'lucide-react';
+import { HelpCircle, AlertTriangle, Search } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { useTranslation } from 'react-i18next';
@@ -90,7 +90,7 @@ const ActivityCards = ({ data, isLoading }: ActivityCardsProps) => {
                     </p>
                   </div>
                 </div>
-                {item.inventoryTrap ? (
+                {item.inventoryTrap && (
                   <TooltipProvider>
                     <Tooltip>
                       <TooltipTrigger asChild>
@@ -103,10 +103,6 @@ const ActivityCards = ({ data, isLoading }: ActivityCardsProps) => {
                       </TooltipContent>
                     </Tooltip>
                   </TooltipProvider>
-                ) : (
-                  <div className="p-2 rounded-lg bg-primary/10 flex-shrink-0">
-                    <Activity className="w-4 h-4 text-primary" />
-                  </div>
                 )}
               </div>
 
