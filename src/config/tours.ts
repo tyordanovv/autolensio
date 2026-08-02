@@ -1,4 +1,4 @@
-export type TourId = 'dashboard' | 'search' | 'garage';
+export type TourId = 'dashboard' | 'search' | 'garageImport' | 'garage';
 
 export interface TourStepConfig {
   /** Matches a `data-tour="<target>"` attribute on the element this step points at. */
@@ -33,6 +33,18 @@ export const TOURS: TourConfig[] = [
       { target: 'search-cta', titleKey: 'onboarding.search.step2Title', bodyKey: 'onboarding.search.step2Body', placement: 'top' },
     ],
   },
+  // Separate tour + completion key from 'garage' on purpose: 'garage' predates
+  // the mobile.bg import feature, so dealers who already finished it have
+  // 'garage' recorded as complete and would never see a step bolted onto it.
+  // A distinct id means this auto-starts for every dealer independently of
+  // whether they've already been through the rest of the garage tour.
+  {
+    id: 'garageImport',
+    route: '/garage',
+    steps: [
+      { target: 'garage-import-button', titleKey: 'onboarding.garageImport.step1Title', bodyKey: 'onboarding.garageImport.step1Body', placement: 'bottom' },
+    ],
+  },
   {
     id: 'garage',
     route: '/garage',
@@ -46,9 +58,12 @@ export const TOURS: TourConfig[] = [
 export const findTour = (id: TourId) => TOURS.find(tour => tour.id === id);
 
 // Finishing one tour leads straight into the next, so onboarding reads as one
-// continuous walk through the app — dashboard, then search, then garage —
-// rather than three disconnected pop-ups the user has to go find separately.
-const TOUR_ORDER: TourId[] = ['dashboard', 'search', 'garage'];
+// continuous walk through the app — dashboard, then search, then garage import,
+// then garage — rather than four disconnected pop-ups the user has to go find
+// separately. garageImport and garage share a route ('/garage'); chaining
+// between them navigates to the same path with new router state, which the
+// provider's location.state effect still picks up without needing a remount.
+const TOUR_ORDER: TourId[] = ['dashboard', 'search', 'garageImport', 'garage'];
 
 export const nextTourId = (id: TourId): TourId | null => {
   const index = TOUR_ORDER.indexOf(id);

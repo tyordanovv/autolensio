@@ -391,9 +391,13 @@ export const en = {
       step2Title: 'Narrow it down',
       step2Body: 'Optionally filter by power, year, mileage, fuel or gearbox, then hit "View Analytics" for the full data on that exact spec.',
     },
+    garageImport: {
+      step1Title: 'Import from mobile.bg',
+      step1Body: "Already listing your cars on mobile.bg? Import your whole storefront in one go instead of entering them by hand.",
+    },
     garage: {
       step1Title: 'Add your cars',
-      step1Body: "You add them one at a time — there's no bulk import yet, so start with your best sellers.",
+      step1Body: "Prefer to add them one at a time? Use this — handy for cars not yet on mobile.bg.",
       step2Title: "Track how they're doing",
       step2Body: "Once you've added cars, this is where you see totals, sold count, and average days on market for each.",
     },
@@ -408,12 +412,14 @@ export const en = {
     pageNames: {
       dashboard: 'Overview',
       search: 'Search',
+      garageImport: 'Garage',
       garage: 'Garage',
     },
     replayMenu: {
       trigger: 'Help',
       dashboard: 'Overview guide',
       search: 'Search guide',
+      garageImport: 'Import guide',
       garage: 'Garage guide',
     },
   },

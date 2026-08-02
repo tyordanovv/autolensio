@@ -418,7 +418,7 @@ const Garage = () => {
 
   return (
     <DashboardLayout>
-      <AutoStartTour tourId="garage" ready={!combinedLoading} />
+      <AutoStartTour tourId="garageImport" ready={!combinedLoading} />
       <div className="space-y-6 max-w-7xl mx-auto animate-fade-in">
 
         <div className="flex items-start justify-between gap-4">
@@ -427,7 +427,7 @@ const Garage = () => {
             <p className="text-muted-foreground mt-1 text-sm">{t('garage.subtitle')}</p>
           </div>
           <div className="flex items-center gap-2 flex-shrink-0">
-            <Button variant="outline" onClick={() => setImportDialogOpen(true)} className="gap-2 flex-shrink-0">
+            <Button data-tour="garage-import-button" variant="outline" onClick={() => setImportDialogOpen(true)} className="gap-2 flex-shrink-0">
               <MobileBgIcon className="h-4 w-4" />
               <span className="hidden sm:inline">{t('garage.importFromMobileBg')}</span>
             </Button>
