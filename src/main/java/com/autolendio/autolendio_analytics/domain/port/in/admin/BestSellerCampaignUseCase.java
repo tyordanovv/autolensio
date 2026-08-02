@@ -27,4 +27,7 @@ public interface BestSellerCampaignUseCase {
 
     /** Sends a DRAFT campaign via the existing admin-email pipeline and marks it SENT. */
     SendAdminEmailResult send(String campaignId, SendCampaignCommand command);
+
+    /** Deletes a DRAFT campaign. SENT campaigns are a permanent record and cannot be deleted. */
+    void delete(String campaignId);
 }

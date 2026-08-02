@@ -2,7 +2,8 @@ package com.autolendio.autolendio_analytics.application.service.admin;
 
 import com.autolendio.autolendio_analytics.application.dto.adminemail.SendAdminEmailCommand;
 import com.autolendio.autolendio_analytics.application.dto.adminemail.SendAdminEmailResult;
-import com.autolendio.autolendio_analytics.application.dto.bestseller.BestSellerRow;
+import com.autolendio.autolendio_analytics.application.dto.bestseller.FastestMoverStory;
+import com.autolendio.autolendio_analytics.application.dto.bestseller.LongStayerStory;
 import com.autolendio.autolendio_analytics.application.dto.bestseller.SendCampaignCommand;
 import com.autolendio.autolendio_analytics.application.email.BestSellerEmailTemplates;
 import com.autolendio.autolendio_analytics.application.email.BestSellerEmailTemplates.CampaignContent;
@@ -19,6 +20,7 @@ import org.springframework.stereotype.Service;
 
 import java.time.YearMonth;
 import java.util.List;
+import java.util.Optional;
 
 @Service
 @RequiredArgsConstructor
@@ -99,9 +101,18 @@ public class BestSellerCampaignService implements BestSellerCampaignUseCase {
         return result;
     }
 
+    @Override
+    public void delete(String campaignId) {
+        BestSellerCampaign campaign = getById(campaignId);
+        campaign.assertDraft();
+        commandPort.deleteById(campaignId);
+        log.info("Deleted best-seller campaign draft {} ({})", campaignId, campaign.getPeriod());
+    }
+
     private CampaignContent renderContent(String period) {
-        List<BestSellerRow> rows = rankingQueryPort.findTopSellers();
-        return emailTemplates.render(period, rows);
+        Optional<FastestMoverStory> fastest = rankingQueryPort.findFastestMover();
+        Optional<LongStayerStory> stayer = rankingQueryPort.findLongestStayer();
+        return emailTemplates.render(period, fastest, stayer);
     }
 
     /** The job runs on the 1st, reporting on the month that just ended. */

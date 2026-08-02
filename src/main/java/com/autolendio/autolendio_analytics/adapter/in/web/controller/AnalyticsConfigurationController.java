@@ -90,7 +90,6 @@ public class AnalyticsConfigurationController {
         String userId = userDetails.getUserId();
         UserSubscriptionPlan plan = userDetails.getSubscriptionPlan();
 
-
         return configurationService.getById(id)
                 .filter(config -> config.getUserId().equals(userId))
                 .map(config -> {

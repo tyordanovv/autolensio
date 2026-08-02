@@ -1,6 +1,7 @@
 package com.autolendio.autolendio_analytics.application.email;
 
-import com.autolendio.autolendio_analytics.application.dto.bestseller.BestSellerRow;
+import com.autolendio.autolendio_analytics.application.dto.bestseller.FastestMoverStory;
+import com.autolendio.autolendio_analytics.application.dto.bestseller.LongStayerStory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
@@ -8,15 +9,17 @@ import java.math.BigDecimal;
 import java.text.DecimalFormat;
 import java.text.DecimalFormatSymbols;
 import java.time.YearMonth;
-import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
 
 /**
- * Builds the monthly "best sellers" campaign HTML. Same layout language as
+ * Builds the monthly market-movers campaign HTML: a contrast-pairing story (the fastest-selling
+ * generation this month vs. the generation with the most active listings stuck past the
+ * stale-days threshold) rather than a ranked table. Same layout language as
  * {@link ConsumerReportEmailTemplates} (plain text-block HTML, {@link #esc(String)} on every
- * dynamic string). Unlike that class, there is no single recipient at render time — this
- * produces the {@link CampaignContent} that {@code BestSellerCampaignService} persists as a
- * DRAFT, not an {@code EmailMessage}.
+ * dynamic string). Unlike that class, there is no single recipient at render time — this produces
+ * the {@link CampaignContent} that {@code BestSellerCampaignService} persists as a DRAFT, not an
+ * {@code EmailMessage}.
  */
 @Component
 public class BestSellerEmailTemplates {
@@ -30,29 +33,29 @@ public class BestSellerEmailTemplates {
     }
 
     private final String logoUrl;
-    private final String siteUrl;
+    private final String frontendUrl;
 
     public BestSellerEmailTemplates(
             @Value("${app.mail.logo-url:}") String logoUrl,
-            @Value("${app.consumer-report.site-url:https://autolensio.com}") String siteUrl) {
+            @Value("${app.frontend-url}") String frontendUrl) {
         this.logoUrl = logoUrl;
-        this.siteUrl = siteUrl;
+        this.frontendUrl = frontendUrl;
     }
 
-    public CampaignContent render(String period, List<BestSellerRow> rows) {
+    public CampaignContent render(String period, Optional<FastestMoverStory> fastest, Optional<LongStayerStory> stayer) {
         String monthLabel = monthLabel(period);
-        String subject = "Най-продавани автомобили през " + monthLabel;
-        return new CampaignContent(subject, buildHtml(monthLabel, rows));
+        String subject = subject(monthLabel, fastest, stayer);
+        return new CampaignContent(subject, buildHtml(monthLabel, fastest, stayer));
     }
 
-    private String buildHtml(String monthLabel, List<BestSellerRow> rows) {
+    private String buildHtml(String monthLabel, Optional<FastestMoverStory> fastest, Optional<LongStayerStory> stayer) {
         return """
                 <!DOCTYPE html>
                 <html lang="bg">
                 <head>
                   <meta charset="UTF-8" />
                   <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-                  <title>Най-продавани автомобили</title>
+                  <title>Пазарни движения</title>
                 </head>
                 <body style="margin:0;padding:0;background-color:#f4f6f8;font-family:Arial,sans-serif;">
                   <table width="100%" cellpadding="0" cellspacing="0" style="background-color:#f4f6f8;padding:40px 0;">
@@ -68,11 +71,10 @@ public class BestSellerEmailTemplates {
                           </tr>
                           <tr>
                             <td style="padding:40px;">
-                              <h2 style="margin:0 0 8px;color:#111827;font-size:20px;font-weight:600;">Най-продавани автомобили през %s</h2>
-                              <p style="margin:0 0 28px;color:#6b7280;font-size:14px;">Класация на база реално продадени автомобили през последните 30 дни.</p>
+                              <h2 style="margin:0 0 24px;color:#111827;font-size:20px;font-weight:600;">Пазарни движения през %s</h2>
                 """.formatted(esc(monthLabel))
-                + rankingSection(rows)
-                + ctaSection()
+                + storiesSection(fastest, stayer)
+                + dashboardLink()
                 + """
                             </td>
                           </tr>
@@ -99,54 +101,116 @@ public class BestSellerEmailTemplates {
         return "<img src=\"" + esc(logoUrl) + "\" alt=\"Autolensio\" height=\"36\" style=\"display:block;border:0;\"/>";
     }
 
-    private static String rankingSection(List<BestSellerRow> rows) {
-        if (rows.isEmpty()) {
+    private static String storiesSection(Optional<FastestMoverStory> fastest, Optional<LongStayerStory> stayer) {
+        if (fastest.isEmpty() && stayer.isEmpty()) {
             return """
-                    <p style="margin:0 0 28px;color:#6b7280;font-size:14px;">Няма достатъчно данни за класация този месец.</p>
+                    <p style="margin:0;color:#6b7280;font-size:14px;">Няма достатъчно данни за история този месец.</p>
                     """;
         }
-        StringBuilder rowsHtml = new StringBuilder();
-        int rank = 1;
-        for (BestSellerRow row : rows) {
-            rowsHtml.append(rankRow(rank++, row));
+        StringBuilder html = new StringBuilder();
+        fastest.ifPresent(story -> html.append(fastestMoverStory(story)));
+        stayer.ifPresent(story -> html.append(longStayerStory(story)));
+        if (fastest.isPresent() && stayer.isPresent()) {
+            html.append(bridgeLine(fastest.get(), stayer.get()));
         }
-        return """
-                <table width="100%%" cellpadding="0" cellspacing="0" style="margin-bottom:28px;border-collapse:collapse;">
-                %s
-                </table>
-                """.formatted(rowsHtml);
+        return html.toString();
     }
 
-    private static String rankRow(int rank, BestSellerRow row) {
-        String priceSuffix = row.priceMedian() != null
-                ? " &middot; Медианна продажна цена: <strong>" + formatPrice(row.priceMedian()) + "</strong>"
+    private static String fastestMoverStory(FastestMoverStory story) {
+        String priceClause = story.priceMedian() != null
+                ? ", при цена около " + formatPrice(story.priceMedian())
                 : "";
-        return """
-                <tr style="border-bottom:1px solid #e5e7eb;">
-                  <td style="padding:16px 8px;width:40px;color:#1a56db;font-size:20px;font-weight:700;vertical-align:top;">%d</td>
-                  <td style="padding:16px 8px;">
-                    <p style="margin:0 0 4px;color:#111827;font-size:15px;font-weight:600;">%s %s <span style="color:#6b7280;font-weight:400;">(%s)</span></p>
-                    <p style="margin:0;color:#6b7280;font-size:13px;">%d продадени през последния месец%s</p>
-                  </td>
-                </tr>
+        String narrative = """
+                <p style="margin:0 0 12px;color:#111827;font-size:15px;line-height:1.6;">
+                  <strong>%s %s%s</strong> върви като топъл хляб този месец — средно <strong>%d дни</strong> от обявяване до продажба%s.
+                </p>
                 """.formatted(
-                rank,
-                esc(row.make()), esc(row.model()), esc(row.generation()),
-                row.soldCount(), priceSuffix);
+                esc(story.make()), esc(story.model()), generationSuffix(story.generation()),
+                story.avgDaysToSell(), priceClause);
+
+        String tip = "";
+        if (story.nearMedianAvgDays() != null && story.aboveMedianAvgDays() != null
+                && story.aboveMedianAvgDays() > story.nearMedianAvgDays()) {
+            tip = tipBox("Ако имате " + esc(story.model()) + " в наличност, вижте на каква цена се продават последните — колите близо до "
+                    + story.nearMedianAvgDays() + " дни, срещу " + story.aboveMedianAvgDays()
+                    + " дни при по-скъпо обявените. Надценяването дори с малко го задържа по-дълго на пазара.");
+        }
+        return narrative + tip;
     }
 
-    private String ctaSection() {
+    private static String longStayerStory(LongStayerStory story) {
+        String priceGapClause = story.priceGapPct() != null && story.priceGapPct() > 0
+                ? ", с около " + story.priceGapPct() + "% по-висока цена от подобните им обяви"
+                : "";
+        String narrative = """
+                <p style="margin:0 0 12px;color:#111827;font-size:15px;line-height:1.6;">
+                  Друга картина при <strong>%s %s%s</strong> — %d обяви стоят вече над <strong>%d дни</strong>%s.
+                </p>
+                """.formatted(
+                esc(story.make()), esc(story.model()), generationSuffix(story.generation()),
+                story.staleCount(), story.maxDaysListed(), priceGapClause);
+
+        String tip = tipBox("Кола, която стои повече от 2–3 месеца без интерес, обикновено вика за нова цена.");
+        return narrative + tip;
+    }
+
+    private static String bridgeLine(FastestMoverStory fastest, LongStayerStory stayer) {
         return """
-                <table cellpadding="0" cellspacing="0" style="margin-bottom:8px;">
+                <p style="margin:20px 0 0;color:#374151;font-size:15px;font-weight:600;line-height:1.6;">
+                  Разликата между %d и %d дни най-често е само цената.
+                </p>
+                """.formatted(fastest.avgDaysToSell(), stayer.maxDaysListed());
+    }
+
+    private static String tipBox(String text) {
+        return """
+                <table cellpadding="0" cellspacing="0" width="100%%" style="margin:0 0 20px;">
                   <tr>
-                    <td style="border-radius:6px;background-color:#1a56db;">
-                      <a href="%s" style="display:inline-block;padding:14px 28px;color:#ffffff;font-size:15px;font-weight:600;text-decoration:none;border-radius:6px;">
-                        Разгледай пазара на Autolensio
-                      </a>
+                    <td style="background-color:#eff6ff;border-left:3px solid #1a56db;padding:12px 16px;border-radius:4px;">
+                      <p style="margin:0;color:#1e3a8a;font-size:13px;line-height:1.5;"><strong>Съвет:</strong> %s</p>
                     </td>
                   </tr>
                 </table>
-                """.formatted(esc(siteUrl));
+                """.formatted(text);
+    }
+
+    private static String generationSuffix(String generation) {
+        return generation == null || generation.isBlank() ? "" : " (" + esc(generation) + ")";
+    }
+
+    private String dashboardLink() {
+        return """
+                <p style="margin:8px 0 0;font-size:14px;">
+                  <a href="%s/dashboard" style="color:#1a56db;text-decoration:none;font-weight:600;">Виж пълните данни в твоя dashboard &rarr;</a>
+                </p>
+                """.formatted(esc(frontendUrl));
+    }
+
+    private static String subject(String monthLabel, Optional<FastestMoverStory> fastest, Optional<LongStayerStory> stayer) {
+        if (fastest.isPresent() && stayer.isPresent()) {
+            return label(fastest.get()) + " се продава за " + fastest.get().avgDaysToSell() + " дни. "
+                    + label(stayer.get()) + " чака вече " + monthsLabel(stayer.get().maxDaysListed());
+        }
+        if (fastest.isPresent()) {
+            return label(fastest.get()) + " се продава само за " + fastest.get().avgDaysToSell() + " дни този месец";
+        }
+        if (stayer.isPresent()) {
+            return label(stayer.get()) + " чака купувач вече " + monthsLabel(stayer.get().maxDaysListed());
+        }
+        return "Пазарни движения през " + monthLabel;
+    }
+
+    private static String label(FastestMoverStory story) {
+        return story.make() + " " + story.model();
+    }
+
+    private static String label(LongStayerStory story) {
+        return story.make() + " " + story.model();
+    }
+
+    private static String monthsLabel(int days) {
+        int months = Math.max(1, Math.round(days / 30f));
+        return months + (months == 1 ? " месец" : " месеца");
     }
 
     private static String monthLabel(String period) {

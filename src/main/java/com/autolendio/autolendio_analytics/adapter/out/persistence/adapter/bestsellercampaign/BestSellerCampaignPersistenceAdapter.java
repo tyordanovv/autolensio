@@ -24,6 +24,12 @@ public class BestSellerCampaignPersistenceAdapter implements BestSellerCampaignC
     }
 
     @Override
+    @Transactional
+    public void deleteById(String id) {
+        campaignRepository.deleteById(id);
+    }
+
+    @Override
     public Optional<BestSellerCampaign> findById(String id) {
         return campaignRepository.findById(id).map(BestSellerCampaignEntityMapper::toDomain);
     }

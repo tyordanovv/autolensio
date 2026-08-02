@@ -1,7 +1,8 @@
 package com.autolendio.autolendio_analytics.adapter.out.persistence.repository;
 
 import com.autolendio.autolendio_analytics.adapter.out.persistence.entity.CarOfferEntity;
-import com.autolendio.autolendio_analytics.adapter.out.persistence.projection.bestsellers.BestSellerProjection;
+import com.autolendio.autolendio_analytics.adapter.out.persistence.projection.bestsellers.FastestMoverProjection;
+import com.autolendio.autolendio_analytics.adapter.out.persistence.projection.bestsellers.LongStayerProjection;
 import com.autolendio.autolendio_analytics.adapter.out.persistence.projection.dashboard.DashboardOverviewProjection;
 import com.autolendio.autolendio_analytics.adapter.out.persistence.projection.model.ActiveCarRawProjection;
 import com.autolendio.autolendio_analytics.adapter.out.persistence.projection.model.SoldCarRawProjection;
@@ -173,20 +174,16 @@ public interface CarOfferAnalyticsRepository extends JpaRepository<CarOfferEntit
     List<DashboardOverviewProjection> findDashboardOverview();
 
     /**
-     * Same grain and {@code sold_valid} derivation as {@link #findDashboardOverview}, but for a
-     * "best sellers this month" ranking: window is parameterized (trailing N days, not a fixed
-     * 90) and a {@code minSoldCount} floor drops any generation whose sample is too thin to
-     * responsibly call a "best seller" in a marketing email — a stronger claim than an internal
-     * dashboard badge.
+     * Same grain and {@code sold_valid} derivation as {@link #findDashboardOverview}, but for the
+     * monthly campaign's "fastest mover" story: window is parameterized (trailing N days, not a
+     * fixed 90), a {@code minSoldCount} floor drops any generation whose sample is too thin to
+     * name in a marketing email, and sold rows are split into "sold near the price median" vs
+     * "sold above it" (band width {@code nearMedianBandPct}) to back the pricing tip — a bucket
+     * under 2 samples reports {@code NULL} rather than a noisy average, so the template can omit
+     * the tip instead of asserting a data-thin split.
      */
     @Query(value = """
-        SELECT
-          make,
-          model,
-          computed_generation AS computedGeneration,
-          COUNT(*) FILTER (WHERE sold_valid) AS soldCount,
-          PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY last_price) FILTER (WHERE sold_valid) AS priceMedian
-        FROM (
+        WITH base AS (
           SELECT
             make,
             model,
@@ -194,6 +191,7 @@ public interface CarOfferAnalyticsRepository extends JpaRepository<CarOfferEntit
             (NOT COALESCE(is_for_sale, true)
               AND delisted_at >= CURRENT_DATE - make_interval(days => :windowDays)
               AND (delisted_at - listing_created_at) >= 2) AS sold_valid,
+            (delisted_at - listing_created_at) AS days_to_sell,
             (prices->-1->>'price')::NUMERIC AS last_price
           FROM car_offers co
           WHERE computed_generation IS NOT NULL
@@ -205,16 +203,111 @@ public interface CarOfferAnalyticsRepository extends JpaRepository<CarOfferEntit
                 AND LOWER(cg.model) = LOWER(co.model)
                 AND cg.generation_name = co.computed_generation
             )
-        ) t
-        GROUP BY make, model, computed_generation
-        HAVING COUNT(*) FILTER (WHERE sold_valid) >= :minSoldCount
-        ORDER BY COUNT(*) FILTER (WHERE sold_valid) DESC
-        LIMIT :limit
+        ),
+        medians AS (
+          SELECT
+            make,
+            model,
+            computed_generation,
+            COUNT(*) FILTER (WHERE sold_valid) AS sold_count,
+            AVG(days_to_sell) FILTER (WHERE sold_valid) AS avg_days_to_sell,
+            PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY last_price) FILTER (WHERE sold_valid) AS price_median
+          FROM base
+          GROUP BY make, model, computed_generation
+          HAVING COUNT(*) FILTER (WHERE sold_valid) >= :minSoldCount
+        ),
+        buckets AS (
+          SELECT
+            b.make,
+            b.model,
+            b.computed_generation,
+            CASE WHEN COUNT(*) FILTER (WHERE b.sold_valid AND b.last_price <= m.price_median * (1 + :nearMedianBandPct)) >= 2
+              THEN AVG(b.days_to_sell) FILTER (WHERE b.sold_valid AND b.last_price <= m.price_median * (1 + :nearMedianBandPct))
+            END AS near_median_avg_days,
+            CASE WHEN COUNT(*) FILTER (WHERE b.sold_valid AND b.last_price > m.price_median * (1 + :nearMedianBandPct)) >= 2
+              THEN AVG(b.days_to_sell) FILTER (WHERE b.sold_valid AND b.last_price > m.price_median * (1 + :nearMedianBandPct))
+            END AS above_median_avg_days
+          FROM base b
+          JOIN medians m
+            ON m.make = b.make AND m.model = b.model AND m.computed_generation = b.computed_generation
+          GROUP BY b.make, b.model, b.computed_generation
+        )
+        SELECT
+          m.make,
+          m.model,
+          m.computed_generation AS computedGeneration,
+          m.sold_count AS soldCount,
+          ROUND(m.avg_days_to_sell) AS avgDaysToSell,
+          m.price_median AS priceMedian,
+          ROUND(bk.near_median_avg_days) AS nearMedianAvgDays,
+          ROUND(bk.above_median_avg_days) AS aboveMedianAvgDays
+        FROM medians m
+        JOIN buckets bk
+          ON bk.make = m.make AND bk.model = m.model AND bk.computed_generation = m.computed_generation
+        ORDER BY m.avg_days_to_sell ASC
+        LIMIT 1
         """, nativeQuery = true)
-    List<BestSellerProjection> findBestSellers(
+    List<FastestMoverProjection> findFastestMover(
             @Param("windowDays") int windowDays,
             @Param("minSoldCount") int minSoldCount,
-            @Param("limit") int limit);
+            @Param("nearMedianBandPct") double nearMedianBandPct);
+
+    /**
+     * The monthly campaign's "long-stayer" story: active listings (never sold-side) grouped by
+     * generation, counting how many have sat for at least {@code staleDaysThreshold} days
+     * ({@code staleCount}, gated by {@code minStaleCount} so a single old listing doesn't get
+     * called out by name) and how their average price compares to the generation's overall active
+     * price median ({@code priceGapPct} — positive means the stale ones are priced above the rest
+     * of current inventory). No sold-side window applies; "active" is current by definition, same
+     * as the rest of this class's active-side queries.
+     */
+    @Query(value = """
+        WITH active AS (
+          SELECT
+            make,
+            model,
+            computed_generation,
+            (CURRENT_DATE - listing_created_at) AS days_listed,
+            (prices->-1->>'price')::NUMERIC AS last_price
+          FROM car_offers co
+          WHERE is_for_sale = true
+            AND computed_generation IS NOT NULL
+            AND listing_created_at IS NOT NULL
+            AND EXISTS (
+              SELECT 1 FROM car_generations cg
+              WHERE cg.is_active
+                AND LOWER(cg.make) = LOWER(co.make)
+                AND LOWER(cg.model) = LOWER(co.model)
+                AND cg.generation_name = co.computed_generation
+            )
+        ),
+        gen_stats AS (
+          SELECT
+            make,
+            model,
+            computed_generation,
+            COUNT(*) FILTER (WHERE days_listed >= :staleDaysThreshold) AS stale_count,
+            MAX(days_listed) FILTER (WHERE days_listed >= :staleDaysThreshold) AS max_days_listed,
+            PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY last_price) AS active_price_median,
+            AVG(last_price) FILTER (WHERE days_listed >= :staleDaysThreshold) AS stale_avg_price
+          FROM active
+          GROUP BY make, model, computed_generation
+          HAVING COUNT(*) FILTER (WHERE days_listed >= :staleDaysThreshold) >= :minStaleCount
+        )
+        SELECT
+          make,
+          model,
+          computed_generation AS computedGeneration,
+          stale_count AS staleCount,
+          max_days_listed AS maxDaysListed,
+          ROUND((stale_avg_price - active_price_median) / NULLIF(active_price_median, 0) * 100) AS priceGapPct
+        FROM gen_stats
+        ORDER BY stale_count DESC, max_days_listed DESC
+        LIMIT 1
+        """, nativeQuery = true)
+    List<LongStayerProjection> findLongestStayer(
+            @Param("staleDaysThreshold") int staleDaysThreshold,
+            @Param("minStaleCount") int minStaleCount);
 
     /**
      * Sold offers for the detail page. Same 90-day delist window and ≥2-day lifetime

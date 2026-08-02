@@ -2,7 +2,7 @@ package com.autolendio.autolendio_analytics.application.service.admin;
 
 import com.autolendio.autolendio_analytics.application.dto.adminemail.SendAdminEmailCommand;
 import com.autolendio.autolendio_analytics.application.dto.adminemail.SendAdminEmailResult;
-import com.autolendio.autolendio_analytics.application.dto.bestseller.BestSellerRow;
+import com.autolendio.autolendio_analytics.application.dto.bestseller.FastestMoverStory;
 import com.autolendio.autolendio_analytics.application.dto.bestseller.SendCampaignCommand;
 import com.autolendio.autolendio_analytics.application.email.BestSellerEmailTemplates;
 import com.autolendio.autolendio_analytics.application.email.BestSellerEmailTemplates.CampaignContent;
@@ -28,7 +28,6 @@ import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 
@@ -58,9 +57,11 @@ class BestSellerCampaignServiceTest {
     @Test
     void generateForCurrentMonthCreatesDraftWhenNoneExistsForPeriod() {
         when(queryPort.findByPeriod(PERIOD)).thenReturn(Optional.empty());
-        when(rankingQueryPort.findTopSellers()).thenReturn(List.of(
-                BestSellerRow.builder().make("VW").model("Golf").generation("Mk7").soldCount(12).build()));
-        when(emailTemplates.render(eq(PERIOD), anyList()))
+        when(rankingQueryPort.findFastestMover()).thenReturn(Optional.of(
+                FastestMoverStory.builder().make("VW").model("Golf").generation("Mk7")
+                        .avgDaysToSell(9).soldCount(12).build()));
+        when(rankingQueryPort.findLongestStayer()).thenReturn(Optional.empty());
+        when(emailTemplates.render(eq(PERIOD), any(), any()))
                 .thenReturn(new CampaignContent("Best sellers subject", "<html>body</html>"));
 
         BestSellerCampaign campaign = service.generateForCurrentMonth();
@@ -90,8 +91,9 @@ class BestSellerCampaignServiceTest {
     void regenerateRerendersContentForDraftCampaign() {
         BestSellerCampaign existing = draft("c-1");
         when(queryPort.findById("c-1")).thenReturn(Optional.of(existing));
-        when(rankingQueryPort.findTopSellers()).thenReturn(List.of());
-        when(emailTemplates.render(eq(PERIOD), anyList()))
+        when(rankingQueryPort.findFastestMover()).thenReturn(Optional.empty());
+        when(rankingQueryPort.findLongestStayer()).thenReturn(Optional.empty());
+        when(emailTemplates.render(eq(PERIOD), any(), any()))
                 .thenReturn(new CampaignContent("Fresh subject", "<html>fresh</html>"));
 
         BestSellerCampaign updated = service.regenerate("c-1");
@@ -185,5 +187,22 @@ class BestSellerCampaignServiceTest {
 
         verifyNoInteractions(adminEmailUseCase);
         verify(commandPort, never()).save(any());
+    }
+
+    @Test
+    void deleteRemovesDraftCampaign() {
+        when(queryPort.findById("c-1")).thenReturn(Optional.of(draft("c-1")));
+
+        service.delete("c-1");
+
+        verify(commandPort).deleteById("c-1");
+    }
+
+    @Test
+    void deleteRejectsAlreadySentCampaignWithoutDeleting() {
+        when(queryPort.findById("c-1")).thenReturn(Optional.of(sent("c-1")));
+
+        assertThrows(CampaignNotDraftException.class, () -> service.delete("c-1"));
+        verify(commandPort, never()).deleteById(any());
     }
 }
