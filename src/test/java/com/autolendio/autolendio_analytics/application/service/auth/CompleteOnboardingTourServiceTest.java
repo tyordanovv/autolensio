@@ -27,6 +27,13 @@ class CompleteOnboardingTourServiceTest {
     }
 
     @Test
+    void marksTheGarageImportTourCompleteAsItsOwnKey() {
+        service.complete("u-1", "garageImport");
+
+        verify(onboardingProgressPort).markComplete("u-1", "garageImport");
+    }
+
+    @Test
     void rejectsAnUnknownTourKeyWithoutTouchingThePort() {
         assertThrows(IllegalArgumentException.class,
                 () -> service.complete("u-1", "not-a-real-tour"));

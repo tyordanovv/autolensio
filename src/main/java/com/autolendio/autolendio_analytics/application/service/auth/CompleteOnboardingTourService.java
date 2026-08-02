@@ -14,7 +14,7 @@ import java.util.Set;
 public class CompleteOnboardingTourService implements CompleteOnboardingTourUseCase {
 
     // Mirrors the tour ids defined in the frontend's src/config/tours.ts.
-    private static final Set<String> VALID_TOUR_KEYS = Set.of("dashboard", "search", "garage");
+    private static final Set<String> VALID_TOUR_KEYS = Set.of("dashboard", "search", "garageImport", "garage");
 
     private final UserOnboardingProgressPort onboardingProgressPort;
 
