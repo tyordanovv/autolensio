@@ -24,6 +24,14 @@ public class User {
     private final boolean officialDealer;
     private final String dealershipName;
     private final String dealershipCity;
+    /**
+     * Normalized mobile.bg storefront URL from the dealer's last successful import scan, read by
+     * the scraper nightly to auto-map new offers. Written only by
+     * {@code DealerStorefrontCommandPort}, never set here — but it must round-trip through this
+     * model, because {@code UserEntityMapper.toEntity} rebuilds the whole entity and any field
+     * missing here is merged back as NULL by every ordinary save (login, password change, …).
+     */
+    private final String storefrontUrl;
     private final boolean emailVerified;
     private final boolean isActive;
     private final Instant createdAt;

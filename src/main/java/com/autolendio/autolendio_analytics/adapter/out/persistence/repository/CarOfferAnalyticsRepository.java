@@ -4,6 +4,9 @@ import com.autolendio.autolendio_analytics.adapter.out.persistence.entity.CarOff
 import com.autolendio.autolendio_analytics.adapter.out.persistence.projection.bestsellers.FastestMoverProjection;
 import com.autolendio.autolendio_analytics.adapter.out.persistence.projection.bestsellers.LongStayerProjection;
 import com.autolendio.autolendio_analytics.adapter.out.persistence.projection.dashboard.DashboardOverviewProjection;
+import com.autolendio.autolendio_analytics.adapter.out.persistence.projection.dealer.DealerMarketCoverageProjection;
+import com.autolendio.autolendio_analytics.adapter.out.persistence.projection.dealer.DealerMarketRowProjection;
+import com.autolendio.autolendio_analytics.adapter.out.persistence.projection.dealer.RepostRateProjection;
 import com.autolendio.autolendio_analytics.adapter.out.persistence.projection.model.ActiveCarRawProjection;
 import com.autolendio.autolendio_analytics.adapter.out.persistence.projection.model.SoldCarRawProjection;
 import com.autolendio.autolendio_analytics.application.dto.model.CarOfferFilterQuery;
@@ -389,4 +392,146 @@ public interface CarOfferAnalyticsRepository extends JpaRepository<CarOfferEntit
         """, nativeQuery = true)
     int stampDealerUrl(@Param("dealerUrl") String dealerUrl,
                        @Param("platformIds") Collection<String> platformIds);
+
+    /**
+     * How much of the scraped market carries a dealer identity at all. {@code dealer_url} is
+     * only parsed for marketplace dealers with a storefront, and only on detail pages fetched
+     * since V30, so this coverage ratio is the precondition for anything built on per-dealer
+     * data (auto-matching a registered dealer to their storefront, competitor views, outbound).
+     *
+     * <p>{@code registeredDealers} counts storefronts already claimed by a user account, counted
+     * from the {@code users} side (a handful of rows) rather than by filtering the offer scan.
+     * Either way it must not be a join: {@code users.storefront_url} is deliberately not unique,
+     * so joining would double-count offers whenever two accounts claim one storefront.
+     */
+    @Query(value = """
+        SELECT
+          COUNT(*) AS totalOffers,
+          COUNT(*) FILTER (WHERE is_for_sale) AS activeOffers,
+          COUNT(*) FILTER (WHERE dealer_url IS NOT NULL) AS offersWithDealer,
+          COUNT(*) FILTER (WHERE is_for_sale AND dealer_url IS NOT NULL) AS activeOffersWithDealer,
+          COUNT(DISTINCT dealer_url) AS distinctDealers,
+          (
+            SELECT COUNT(DISTINCT u.storefront_url)
+            FROM users u
+            WHERE u.storefront_url IS NOT NULL
+              AND EXISTS (SELECT 1 FROM car_offers c WHERE c.dealer_url = u.storefront_url)
+          ) AS registeredDealers
+        FROM car_offers
+        """, nativeQuery = true)
+    DealerMarketCoverageProjection findDealerMarketCoverage();
+
+    /**
+     * One row per storefront we can see, largest live inventory first — the addressable dealer
+     * market and, filtered to {@code registered = false}, the ranked outbound list.
+     *
+     * <p>{@code soldLast90d} uses the same sold-side rules as every other query here (90-day
+     * window on delist date, ≥2-day lifetime guard), so a dealer's turnover is comparable with
+     * the model-level numbers. {@code dealerName}/{@code dealerLocation} take MAX over the
+     * group because the scraper re-parses them per listing and they can differ in whitespace.
+     */
+    @Query(value = """
+        SELECT
+          d.dealer_url AS dealerUrl,
+          d.dealer_name AS dealerName,
+          d.dealer_location AS dealerLocation,
+          d.active_offers AS activeOffers,
+          d.sold_last_90d AS soldLast90d,
+          EXISTS (SELECT 1 FROM users u WHERE u.storefront_url = d.dealer_url) AS registered
+        FROM (
+          SELECT
+            dealer_url,
+            MAX(dealer_name) AS dealer_name,
+            MAX(dealer_location) AS dealer_location,
+            COUNT(*) FILTER (WHERE is_for_sale) AS active_offers,
+            COUNT(*) FILTER (
+              WHERE NOT COALESCE(is_for_sale, true)
+                AND listing_created_at IS NOT NULL
+                AND delisted_at >= CURRENT_DATE - INTERVAL '90 days'
+                AND (delisted_at - listing_created_at) >= 2
+            ) AS sold_last_90d
+          FROM car_offers
+          WHERE dealer_url IS NOT NULL
+          GROUP BY dealer_url
+        ) d
+        ORDER BY d.active_offers DESC, d.sold_last_90d DESC
+        LIMIT :limit
+        """, nativeQuery = true)
+    List<DealerMarketRowProjection> findDealerMarketRows(@Param("limit") int limit);
+
+    /**
+     * Measures how many "sold" rows are really delete-and-repost churn: a sold listing is
+     * suspect when a near-identical listing appears within {@code maxGapDays} of its delist
+     * date. This is the number the ≥2-day lifetime guard is standing in for — the guard only
+     * catches same-day bumps, so everything slower than that is currently counted as a sale.
+     *
+     * <p>Two strengths of evidence are reported, and {@code dealerMatched} is deliberately a
+     * strict refinement of {@code specMatched} (same conditions plus the same {@code dealer_url})
+     * so the two genuinely bracket the answer rather than merely overlapping. {@code specMatched}
+     * over-counts: spec+price similarity also matches a different but comparable car.
+     * {@code dealerMatched} under-counts: it is only observable where dealer identity was parsed
+     * at all (see {@link #findDealerMarketCoverage}). The real rate lies between the two — never
+     * sum them, and never quote one without the other.
+     *
+     * <p>Diagnostic, not a hot path: it is a self-join over the sold window with no supporting
+     * index, so run it off-peak rather than on a request users are waiting on.
+     */
+    @Query(value = """
+        WITH sold AS (
+          SELECT
+            id, make, model, computed_generation, computed_year, ps, km, dealer_url, delisted_at,
+            (prices->-1->>'price')::NUMERIC AS last_price
+          FROM car_offers
+          WHERE NOT COALESCE(is_for_sale, true)
+            AND listing_created_at IS NOT NULL
+            AND delisted_at >= CURRENT_DATE - make_interval(days => :windowDays)
+            AND (delisted_at - listing_created_at) >= 2
+        ),
+        successor AS (
+          SELECT
+            s.id,
+            EXISTS (
+              SELECT 1 FROM car_offers n
+              WHERE n.id <> s.id
+                AND n.listing_created_at IS NOT NULL
+                AND n.listing_created_at >= s.delisted_at
+                AND n.listing_created_at <= s.delisted_at + CAST(:maxGapDays AS INTEGER)
+                AND LOWER(n.make) = LOWER(s.make)
+                AND LOWER(n.model) = LOWER(s.model)
+                AND n.computed_generation IS NOT DISTINCT FROM s.computed_generation
+                AND n.computed_year IS NOT DISTINCT FROM s.computed_year
+                AND ABS(COALESCE(n.km, 0) - COALESCE(s.km, 0)) <= CAST(:kmTolerance AS INTEGER)
+                AND (n.prices->-1->>'price')::NUMERIC BETWEEN
+                        s.last_price * (1 - CAST(:pricePct AS NUMERIC))
+                    AND s.last_price * (1 + CAST(:pricePct AS NUMERIC))
+            ) AS spec_match,
+            EXISTS (
+              SELECT 1 FROM car_offers n
+              WHERE n.id <> s.id
+                AND s.dealer_url IS NOT NULL
+                AND n.dealer_url = s.dealer_url
+                AND n.listing_created_at IS NOT NULL
+                AND n.listing_created_at >= s.delisted_at
+                AND n.listing_created_at <= s.delisted_at + CAST(:maxGapDays AS INTEGER)
+                AND LOWER(n.make) = LOWER(s.make)
+                AND LOWER(n.model) = LOWER(s.model)
+                AND n.computed_generation IS NOT DISTINCT FROM s.computed_generation
+                AND n.computed_year IS NOT DISTINCT FROM s.computed_year
+                AND ABS(COALESCE(n.km, 0) - COALESCE(s.km, 0)) <= CAST(:kmTolerance AS INTEGER)
+                AND (n.prices->-1->>'price')::NUMERIC BETWEEN
+                        s.last_price * (1 - CAST(:pricePct AS NUMERIC))
+                    AND s.last_price * (1 + CAST(:pricePct AS NUMERIC))
+            ) AS dealer_match
+          FROM sold s
+        )
+        SELECT
+          COUNT(*) AS soldRows,
+          COUNT(*) FILTER (WHERE spec_match) AS specMatched,
+          COUNT(*) FILTER (WHERE dealer_match) AS dealerMatched
+        FROM successor
+        """, nativeQuery = true)
+    RepostRateProjection measureRepostRate(@Param("windowDays") int windowDays,
+                                           @Param("maxGapDays") int maxGapDays,
+                                           @Param("kmTolerance") int kmTolerance,
+                                           @Param("pricePct") double pricePct);
 }
