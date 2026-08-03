@@ -9,22 +9,40 @@ import com.autolendio.autolendio_analytics.domain.port.out.auth.UserQueryPort;
 import com.autolendio.autolendio_analytics.domain.port.out.auth.UserSubscriptionPlanQueryPort;
 import com.autolendio.autolendio_analytics.infrastructure.exception.NotFoundException;
 import com.autolendio.autolendio_analytics.infrastructure.security.SecurityProperties;
-import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
 import java.util.Set;
 
 @Service
-@RequiredArgsConstructor
 @Slf4j
 public class GetUserProfileService implements GetUserProfileUseCase {
+
+    /** The codebase's existing "no cap" sentinel — PREMIUM queries and both ENTERPRISE limits use it. */
+    private static final int UNLIMITED = -1;
 
     private final UserQueryPort userQueryPort;
     private final UserSubscriptionPlanQueryPort planQueryPort;
     private final UserOnboardingProgressPort onboardingProgressPort;
     private final SecurityProperties securityProperties;
+
+    /** @see com.autolendio.autolendio_analytics.application.service.analytics.ModelAnalyticsQueryService */
+    private final boolean quotaEnforced;
+
+    public GetUserProfileService(
+            UserQueryPort userQueryPort,
+            UserSubscriptionPlanQueryPort planQueryPort,
+            UserOnboardingProgressPort onboardingProgressPort,
+            SecurityProperties securityProperties,
+            @Value("${analytics.usage.enforce-quota:false}") boolean quotaEnforced) {
+        this.userQueryPort = userQueryPort;
+        this.planQueryPort = planQueryPort;
+        this.onboardingProgressPort = onboardingProgressPort;
+        this.securityProperties = securityProperties;
+        this.quotaEnforced = quotaEnforced;
+    }
 
     @Override
     public UserProfileView getProfile(String userId, UserSubscriptionPlan subscriptionPlan) {
@@ -33,7 +51,8 @@ public class GetUserProfileService implements GetUserProfileUseCase {
         User user = userQueryPort.findById(userId)
                 .orElseThrow(() -> new NotFoundException("User not found: " + userId));
 
-        return toView(user, subscriptionPlan, onboardingProgressPort.findCompletedTourKeys(userId));
+        // The dealer's own profile reports the limit that actually applies to them.
+        return toView(user, subscriptionPlan, onboardingProgressPort.findCompletedTourKeys(userId), true);
     }
 
     @Override
@@ -42,16 +61,21 @@ public class GetUserProfileService implements GetUserProfileUseCase {
 
         // Onboarding progress is a per-dealer UI concern, irrelevant to the admin
         // listing — skip the N extra lookups it would otherwise cost per user.
+        //
+        // Limits are reported as configured on the plan, not as currently effective: this is an
+        // admin config view ("this dealer is on FREE = 5/50"), and blanking every row to
+        // "unlimited" for the duration of the beta would hide the plan the user is actually on.
         return userQueryPort.findAll().stream()
                 .map(user -> {
                     UserSubscriptionPlan plan = planQueryPort.findByUserId(user.getId().value())
                             .orElseGet(() -> defaultFreePlan(user.getId().value()));
-                    return toView(user, plan, Set.of());
+                    return toView(user, plan, Set.of(), false);
                 })
                 .toList();
     }
 
-    private UserProfileView toView(User user, UserSubscriptionPlan plan, Set<String> completedOnboardingTours) {
+    private UserProfileView toView(User user, UserSubscriptionPlan plan,
+                                   Set<String> completedOnboardingTours, boolean asEffectiveLimits) {
         return new UserProfileView(
                 user.getId().value(),
                 user.getEmail().value(),
@@ -60,8 +84,9 @@ public class GetUserProfileService implements GetUserProfileUseCase {
                 user.getCreatedAt(),
                 user.getLastLoginAt(),
                 plan.getPlanType(),
-                plan.getModelLimitPerMonth(),
-                plan.getQueryLimitPerMonth(),
+                asEffectiveLimits ? effectiveLimit(plan.getModelLimitPerMonth()) : plan.getModelLimitPerMonth(),
+                asEffectiveLimits ? effectiveLimit(plan.getQueryLimitPerMonth()) : plan.getQueryLimitPerMonth(),
+                user.getStorefrontUrl(),
                 securityProperties.isAdmin(user.getEmail().value()),
                 completedOnboardingTours,
                 user.isMarketingConsent(),
@@ -69,6 +94,16 @@ public class GetUserProfileService implements GetUserProfileUseCase {
                 user.getTermsAcceptedAt(),
                 user.getTermsVersion()
         );
+    }
+
+    /**
+     * The limit that actually applies, which during the beta is none. Usage is still metered, but
+     * with {@code analytics.usage.enforce-quota} off nothing is ever rejected — so reporting the
+     * plan's nominal cap would put a full red "5/5" meter in front of a dealer who is not in fact
+     * blocked. Report the cap only once it can bite.
+     */
+    private int effectiveLimit(int planLimit) {
+        return quotaEnforced ? planLimit : UNLIMITED;
     }
 
     private UserSubscriptionPlan defaultFreePlan(String userId) {

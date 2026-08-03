@@ -29,7 +29,14 @@ public class UsageTrackingService {
     private final UserUsageLimitCommandPort limitCommandPort;
     private final UserSubscriptionPlanQueryPort planQueryPort;
 
-    // TODO should be added in later version after testing
+    /**
+     * Records one analytics query against the user's month: an audit row in
+     * {@code user_analytics_usage} (which is also the only history the admin dealer drill-down
+     * reads) plus the running counters in {@code user_usage_limits}.
+     *
+     * <p>Called after the query succeeds. Whether those counters actually block anything is the
+     * caller's decision — see {@code analytics.usage.enforce-quota}.
+     */
     @Transactional
     public void trackQuery(String userId, ModelAnalyticsQuery query) {
         log.debug("Tracking analytics query for user: {}", userId);
@@ -53,8 +60,8 @@ public class UsageTrackingService {
         UserUsageLimit updatedLimit = limit.incrementUsage(isNewModel);
         limitCommandPort.save(updatedLimit);
 
-        log.info("User {} now has {}/{} models queried this month",
-                userId, updatedLimit.getUniqueModelsQueried(), "plan limit");
+        log.info("User {} has now queried {} unique models and run {} queries in {}",
+                userId, updatedLimit.getUniqueModelsQueried(), updatedLimit.getTotalQueries(), currentMonth);
     }
 
     @Transactional(readOnly = true)

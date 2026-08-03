@@ -15,6 +15,8 @@ public record UserProfileView(
         UserSubscriptionPlan.PlanType planType,
         int modelLimitPerMonth,
         int queryLimitPerMonth,
+        /** Connected mobile.bg storefront, or null when the dealer has never run an import. */
+        String storefrontUrl,
         boolean isAdmin,
         Set<String> completedOnboardingTours,
         boolean marketingConsent,

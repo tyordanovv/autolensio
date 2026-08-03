@@ -21,6 +21,8 @@ public record UserProfileResponse(
         UserSubscriptionPlan.PlanType planType,
         int modelLimitPerMonth,
         int queryLimitPerMonth,
+        /** Connected mobile.bg storefront, or null when the dealer has never run an import. */
+        String storefrontUrl,
         boolean isAdmin,
         Set<String> completedOnboardingTours,
         boolean marketingConsent,
@@ -41,6 +43,7 @@ public record UserProfileResponse(
                 .planType(view.planType())
                 .modelLimitPerMonth(view.modelLimitPerMonth())
                 .queryLimitPerMonth(view.queryLimitPerMonth())
+                .storefrontUrl(view.storefrontUrl())
                 .isAdmin(view.isAdmin())
                 .completedOnboardingTours(view.completedOnboardingTours())
                 .marketingConsent(view.marketingConsent())
