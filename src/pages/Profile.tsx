@@ -21,6 +21,11 @@ const PLAN_BADGE_VARIANT: Record<string, 'default' | 'secondary' | 'outline'> = 
   FREE: 'secondary',
 };
 
+/** The API sends -1 for "no cap"; rendering that verbatim showed the dealer a limit of "-1". */
+function formatLimit(limit: number, unlimitedLabel: string): string {
+  return limit < 0 ? unlimitedLabel : limit.toLocaleString();
+}
+
 function formatDate(iso: string, language: string): string {
   return new Date(iso).toLocaleDateString(language === 'bg' ? 'bg-BG' : 'en-US', {
     year: 'numeric',
@@ -258,11 +263,11 @@ const Profile = () => {
                   </div>
                   <Field
                     label={t('profile.modelLimit')}
-                    value={profile.modelLimitPerMonth.toLocaleString()}
+                    value={formatLimit(profile.modelLimitPerMonth, t('profile.unlimited'))}
                   />
                   <Field
                     label={t('profile.queryLimit')}
-                    value={profile.queryLimitPerMonth.toLocaleString()}
+                    value={formatLimit(profile.queryLimitPerMonth, t('profile.unlimited'))}
                   />
                 </CardContent>
               </Card>

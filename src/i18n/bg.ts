@@ -251,6 +251,7 @@ export const bg = {
     planType: 'План',
     modelLimit: 'Анализи на модели / Месец',
     queryLimit: 'Заявки / Месец',
+    unlimited: 'Неограничено',
     failedToLoad: 'Грешка при зареждане на профила',
     changePassword: 'Промяна на парола',
     currentPassword: 'Текуща парола',
