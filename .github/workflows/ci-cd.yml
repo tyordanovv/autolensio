@@ -22,6 +22,31 @@ jobs:
       - name: Build JAR
         run: ./mvnw clean package -DskipTests
 
+      # Runs before the copy — once scp overwrites the JAR in place, the running
+      # build is gone and there is nothing left to roll back to.
+      - name: Back up the currently deployed JAR
+        uses: appleboy/ssh-action@v1.0.3
+        with:
+          host: ${{ secrets.DEPLOY_HOST }}
+          port: ${{ secrets.DEPLOY_PORT }}
+          username: ${{ secrets.DEPLOY_USER }}
+          key: ${{ secrets.DEPLOY_SSH_KEY }}
+          script: |
+            set -eu
+            JAR=/opt/autolensio-analytics/target/autolendio-analytics-0.0.1-SNAPSHOT.jar
+            BACKUPS=/opt/autolensio-analytics/backups
+            mkdir -p "$BACKUPS"
+            if [ -f "$JAR" ]; then
+              cp -p "$JAR" "$BACKUPS/autolendio-analytics-$(date +%Y%m%d-%H%M%S).jar"
+              cp -p "$JAR" "$BACKUPS/previous.jar"
+              echo "backed up $(du -h "$JAR" | cut -f1)"
+            else
+              echo "no deployed JAR yet — first deploy, nothing to back up"
+            fi
+            # 66MB each; keep 3 so the retained set stays well under the free space on /
+            ls -1t "$BACKUPS"/autolendio-analytics-*.jar 2>/dev/null | tail -n +4 | xargs -r rm -f
+            ls -1sh "$BACKUPS"
+
       - name: Copy JAR to server
         uses: appleboy/scp-action@v0.1.7
         with:
@@ -40,3 +65,30 @@ jobs:
           username: ${{ secrets.DEPLOY_USER }}
           key: ${{ secrets.DEPLOY_SSH_KEY }}
           script: sudo systemctl restart javaapp
+
+      # Without this the job goes green the moment systemctl returns, even if the
+      # app dies on boot (bad migration, bad config) — prod would be down silently.
+      - name: Wait for the app to report healthy
+        uses: appleboy/ssh-action@v1.0.3
+        with:
+          host: ${{ secrets.DEPLOY_HOST }}
+          port: ${{ secrets.DEPLOY_PORT }}
+          username: ${{ secrets.DEPLOY_USER }}
+          key: ${{ secrets.DEPLOY_SSH_KEY }}
+          script: |
+            set -u
+            for i in $(seq 1 30); do
+              CODE=$(curl -s -m 5 -o /dev/null -w '%{http_code}' http://localhost:8081/actuator/health || echo 000)
+              if [ "$CODE" = "200" ]; then
+                echo "healthy after $((i * 5))s"
+                exit 0
+              fi
+              echo "attempt $i/30: HTTP $CODE"
+              sleep 5
+            done
+            echo "::error::App did not become healthy within 150s — deploy FAILED"
+            echo "--- last 60 log lines ---"
+            journalctl -u javaapp -n 60 --no-pager || true
+            echo "--- to roll back to the previous JAR: ---"
+            echo "  cp -p /opt/autolensio-analytics/backups/previous.jar /opt/autolensio-analytics/target/autolendio-analytics-0.0.1-SNAPSHOT.jar && sudo systemctl restart javaapp"
+            exit 1
