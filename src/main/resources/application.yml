@@ -106,6 +106,19 @@ app:
       refill-per-minute: 100
 
 analytics:
+  usage:
+    # Whether a plan's monthly model/query quota actually blocks a request. Usage is recorded
+    # either way — this only decides if the limit bites. Kept off through the free pilot: the
+    # FREE plan caps at 5 models/month, so switching it on before there is anything to upgrade
+    # to would lock out the dealers we are trying to activate. Turn on with billing.
+    enforce-quota: ${USAGE_ENFORCE_QUOTA:false}
+  repost-detection:
+    # Diagnostic only (GET /api/admin/data-quality/repost-rate) — these do not yet filter any
+    # statistic. A sold listing reads as re-posted when a near-identical one appears within
+    # max-gap-days of its delist date, at a similar odometer and asking price.
+    max-gap-days: ${REPOST_MAX_GAP_DAYS:14}
+    km-tolerance: ${REPOST_KM_TOLERANCE:2000}
+    price-pct: ${REPOST_PRICE_PCT:0.05}
   consumer-valuation:
     # Below this many sold offers in the accepted slice the report anchors its band on
     # discounted active asking prices instead of trusting a thin "sold" sample.
