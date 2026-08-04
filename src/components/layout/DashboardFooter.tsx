@@ -17,17 +17,26 @@ interface UsageMeterProps {
 }
 
 const UsageMeter = ({ label, used, limit }: UsageMeterProps) => {
+  // The API sends -1 for "no cap" — during the beta every plan reports it. Dividing by that
+  // produces a negative percentage, so an uncapped plan gets a count and no bar at all.
+  const isUnlimited = limit < 0;
   const hasUsage = used != null;
-  const pct = hasUsage ? Math.min(100, Math.round((used / limit) * 100)) : null;
+  const pct = hasUsage && !isUnlimited ? Math.min(100, Math.round((used / limit) * 100)) : null;
   const isNear = pct != null && pct >= 80;
   const isExhausted = pct != null && pct >= 100;
+
+  const readout = isUnlimited
+    ? `${used ?? 0}/∞`
+    : hasUsage
+      ? `${used}/${limit}`
+      : `${limit}/mo`;
 
   return (
     <div className="flex flex-col gap-1 min-w-[90px]">
       <div className="flex justify-between gap-2 text-[10px] text-muted-foreground/70">
         <span>{label}</span>
         <span className={isExhausted ? 'text-destructive' : isNear ? 'text-yellow-500' : ''}>
-          {hasUsage ? `${used}/${limit}` : `${limit}/mo`}
+          {readout}
         </span>
       </div>
       {pct != null && (

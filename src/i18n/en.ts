@@ -251,6 +251,7 @@ export const en = {
     planType: 'Plan',
     modelLimit: 'Model Analyses / Month',
     queryLimit: 'Queries / Month',
+    unlimited: 'Unlimited',
     failedToLoad: 'Failed to load profile',
     changePassword: 'Change Password',
     currentPassword: 'Current Password',
