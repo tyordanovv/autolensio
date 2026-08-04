@@ -1,6 +1,7 @@
 package com.autolendio.autolendio_analytics.application.service.auth;
 
 import com.autolendio.autolendio_analytics.application.dto.auth.ForgotPasswordCommand;
+import com.autolendio.autolendio_analytics.application.email.EmailTemplates;
 import com.autolendio.autolendio_analytics.domain.model.system.EmailMessage;
 import com.autolendio.autolendio_analytics.domain.model.auth.PasswordResetToken;
 import com.autolendio.autolendio_analytics.domain.model.auth.User;
@@ -31,6 +32,7 @@ class ForgotPasswordServiceTest {
     @Mock private PasswordResetTokenCommandPort tokenCommandPort;
     @Mock private EmailNotificationPort emailNotificationPort;
     @Mock private AppProperties appProperties;
+    @Mock private EmailTemplates emailTemplates;
 
     @InjectMocks private ForgotPasswordService service;
 
@@ -52,6 +54,8 @@ class ForgotPasswordServiceTest {
         when(userQueryPort.findByEmail("alice@example.com")).thenReturn(Optional.of(u));
         when(tokenCommandPort.save(any())).thenAnswer(inv -> inv.getArgument(0));
         when(appProperties.frontendUrl()).thenReturn("http://localhost:3000");
+        when(emailTemplates.passwordResetRequest(anyString(), anyString(), anyString()))
+                .thenAnswer(inv -> new EmailMessage(inv.getArgument(0), "subj", "link: " + inv.getArgument(2)));
 
         service.forgotPassword(new ForgotPasswordCommand("alice@example.com"));
 

@@ -12,11 +12,13 @@ import java.time.YearMonth;
 import java.util.Locale;
 import java.util.Optional;
 
+import static com.autolendio.autolendio_analytics.application.email.EmailBrand.esc;
+
 /**
  * Builds the monthly market-movers campaign HTML: a contrast-pairing story (the fastest-selling
  * generation this month vs. the generation with the most active listings stuck past the
  * stale-days threshold) rather than a ranked table. Same layout language as
- * {@link ConsumerReportEmailTemplates} (plain text-block HTML, {@link #esc(String)} on every
+ * {@link ConsumerReportEmailTemplates} (plain text-block HTML, {@link EmailBrand#esc(String)} on every
  * dynamic string). Unlike that class, there is no single recipient at render time — this produces
  * the {@link CampaignContent} that {@code BestSellerCampaignService} persists as a DRAFT, not an
  * {@code EmailMessage}.
@@ -49,63 +51,28 @@ public class BestSellerEmailTemplates {
     }
 
     private String buildHtml(String monthLabel, Optional<FastestMoverStory> fastest, Optional<LongStayerStory> stayer) {
-        return """
-                <!DOCTYPE html>
-                <html lang="bg">
-                <head>
-                  <meta charset="UTF-8" />
-                  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-                  <title>Пазарни движения</title>
-                </head>
-                <body style="margin:0;padding:0;background-color:#f4f6f8;font-family:Arial,sans-serif;">
-                  <table width="100%" cellpadding="0" cellspacing="0" style="background-color:#f4f6f8;padding:40px 0;">
-                    <tr>
-                      <td align="center">
-                        <table width="600" cellpadding="0" cellspacing="0" style="background-color:#ffffff;border-radius:8px;overflow:hidden;box-shadow:0 2px 8px rgba(0,0,0,0.08);">
-                          <tr>
-                            <td style="background-color:#1a56db;padding:32px 40px;">
-                """
-                + headerBrand()
+        return EmailBrand.documentOpen("Пазарни движения")
+                + EmailBrand.header(logoUrl)
                 + """
-                            </td>
-                          </tr>
-                          <tr>
-                            <td style="padding:40px;">
-                              <h2 style="margin:0 0 24px;color:#111827;font-size:20px;font-weight:600;">Пазарни движения през %s</h2>
-                """.formatted(esc(monthLabel))
+                <tr>
+                  <td style="padding:40px;">
+                    <h2 style="margin:0 0 24px;color:%s;font-size:20px;font-weight:600;">Пазарни движения през %s</h2>
+                """.formatted(EmailBrand.INK, esc(monthLabel))
                 + storiesSection(fastest, stayer)
                 + dashboardLink()
                 + """
-                            </td>
-                          </tr>
-                          <tr>
-                            <td style="background-color:#f9fafb;padding:24px 40px;border-top:1px solid #e5e7eb;">
-                              <p style="margin:0;color:#9ca3af;font-size:12px;text-align:center;">
-                                &copy; 2026 Autolensio. Всички права запазени.
-                              </p>
-                            </td>
-                          </tr>
-                        </table>
-                      </td>
-                    </tr>
-                  </table>
-                </body>
-                </html>
-                """;
-    }
-
-    private String headerBrand() {
-        if (logoUrl == null || logoUrl.isBlank()) {
-            return "<h1 style=\"margin:0;color:#ffffff;font-size:22px;font-weight:700;letter-spacing:-0.3px;\">Autolensio</h1>";
-        }
-        return "<img src=\"" + esc(logoUrl) + "\" alt=\"Autolensio\" height=\"36\" style=\"display:block;border:0;\"/>";
+                  </td>
+                </tr>
+                """
+                + EmailBrand.footer(null)
+                + EmailBrand.documentClose();
     }
 
     private static String storiesSection(Optional<FastestMoverStory> fastest, Optional<LongStayerStory> stayer) {
         if (fastest.isEmpty() && stayer.isEmpty()) {
             return """
-                    <p style="margin:0;color:#6b7280;font-size:14px;">Няма достатъчно данни за история този месец.</p>
-                    """;
+                    <p style="margin:0;color:%s;font-size:14px;">Няма достатъчно данни за история този месец.</p>
+                    """.formatted(EmailBrand.MUTED_TEXT);
         }
         StringBuilder html = new StringBuilder();
         fastest.ifPresent(story -> html.append(fastestMoverStory(story)));
@@ -121,10 +88,11 @@ public class BestSellerEmailTemplates {
                 ? ", при цена около " + formatPrice(story.priceMedian())
                 : "";
         String narrative = """
-                <p style="margin:0 0 12px;color:#111827;font-size:15px;line-height:1.6;">
+                <p style="margin:0 0 12px;color:%s;font-size:15px;line-height:1.6;">
                   <strong>%s %s%s</strong> върви като топъл хляб този месец — средно <strong>%d дни</strong> от обявяване до продажба%s.
                 </p>
                 """.formatted(
+                EmailBrand.INK,
                 esc(story.make()), esc(story.model()), generationSuffix(story.generation()),
                 story.avgDaysToSell(), priceClause);
 
@@ -143,10 +111,11 @@ public class BestSellerEmailTemplates {
                 ? ", с около " + story.priceGapPct() + "% по-висока цена от подобните им обяви"
                 : "";
         String narrative = """
-                <p style="margin:0 0 12px;color:#111827;font-size:15px;line-height:1.6;">
+                <p style="margin:0 0 12px;color:%s;font-size:15px;line-height:1.6;">
                   Друга картина при <strong>%s %s%s</strong> — %d обяви стоят вече над <strong>%d дни</strong>%s.
                 </p>
                 """.formatted(
+                EmailBrand.INK,
                 esc(story.make()), esc(story.model()), generationSuffix(story.generation()),
                 story.staleCount(), story.maxDaysListed(), priceGapClause);
 
@@ -156,22 +125,14 @@ public class BestSellerEmailTemplates {
 
     private static String bridgeLine(FastestMoverStory fastest, LongStayerStory stayer) {
         return """
-                <p style="margin:20px 0 0;color:#374151;font-size:15px;font-weight:600;line-height:1.6;">
+                <p style="margin:20px 0 0;color:%s;font-size:15px;font-weight:600;line-height:1.6;">
                   Разликата между %d и %d дни най-често е само цената.
                 </p>
-                """.formatted(fastest.avgDaysToSell(), stayer.maxDaysListed());
+                """.formatted(EmailBrand.BODY_TEXT, fastest.avgDaysToSell(), stayer.maxDaysListed());
     }
 
     private static String tipBox(String text) {
-        return """
-                <table cellpadding="0" cellspacing="0" width="100%%" style="margin:0 0 20px;">
-                  <tr>
-                    <td style="background-color:#eff6ff;border-left:3px solid #1a56db;padding:12px 16px;border-radius:4px;">
-                      <p style="margin:0;color:#1e3a8a;font-size:13px;line-height:1.5;"><strong>Съвет:</strong> %s</p>
-                    </td>
-                  </tr>
-                </table>
-                """.formatted(text);
+        return EmailBrand.note("<strong>Съвет:</strong> " + text);
     }
 
     private static String generationSuffix(String generation) {
@@ -181,9 +142,9 @@ public class BestSellerEmailTemplates {
     private String dashboardLink() {
         return """
                 <p style="margin:8px 0 0;font-size:14px;">
-                  <a href="%s/dashboard" style="color:#1a56db;text-decoration:none;font-weight:600;">Виж пълните данни в твоя dashboard &rarr;</a>
+                  <a href="%s/dashboard" style="color:%s;text-decoration:none;font-weight:600;">Виж пълните данни в твоя dashboard &rarr;</a>
                 </p>
-                """.formatted(esc(frontendUrl));
+                """.formatted(esc(frontendUrl), EmailBrand.BLUE);
     }
 
     private static String subject(String monthLabel, Optional<FastestMoverStory> fastest, Optional<LongStayerStory> stayer) {
@@ -226,15 +187,5 @@ public class BestSellerEmailTemplates {
         DecimalFormatSymbols symbols = new DecimalFormatSymbols(Locale.ROOT);
         symbols.setGroupingSeparator(' ');
         return new DecimalFormat("#,##0", symbols).format(value);
-    }
-
-    private static String esc(String value) {
-        if (value == null) {
-            return "";
-        }
-        return value.replace("&", "&amp;")
-                .replace("<", "&lt;")
-                .replace(">", "&gt;")
-                .replace("\"", "&quot;");
     }
 }

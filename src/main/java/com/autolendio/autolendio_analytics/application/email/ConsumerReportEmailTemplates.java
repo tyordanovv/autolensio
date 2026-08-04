@@ -14,12 +14,14 @@ import java.text.DecimalFormatSymbols;
 import java.util.Locale;
 import java.util.Map;
 
+import static com.autolendio.autolendio_analytics.application.email.EmailBrand.esc;
+
 /**
  * Builds the consumer market-report emails. Sellers and buyers get the same numbers
  * with intent-specific framing (a p75 price is "upper bound with patience" to a seller
  * and "above market" to a buyer). Unlike {@link EmailTemplates} the inputs here are raw
  * form values typed by anonymous visitors, so every dynamic string goes through
- * {@link #esc(String)} before it is placed into the HTML.
+ * {@link EmailBrand#esc(String)} before it is placed into the HTML.
  * <p>
  * The service decides everything statistical ({@link ConsumerReportData}: which ladder
  * rung, which price band, from what source); this class only renders. Per email at most
@@ -113,30 +115,13 @@ public class ConsumerReportEmailTemplates {
         Integer dtsP25 = slice.dtsMedian() != null ? slice.dtsP25() : model.dtsP25();
         Integer dtsP75 = slice.dtsMedian() != null ? slice.dtsP75() : model.dtsP75();
 
-        return """
-                <!DOCTYPE html>
-                <html lang="bg">
-                <head>
-                  <meta charset="UTF-8" />
-                  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-                  <title>Пазарна оценка</title>
-                </head>
-                <body style="margin:0;padding:0;background-color:#f4f6f8;font-family:Arial,sans-serif;">
-                  <table width="100%" cellpadding="0" cellspacing="0" style="background-color:#f4f6f8;padding:40px 0;">
-                    <tr>
-                      <td align="center">
-                        <table width="600" cellpadding="0" cellspacing="0" style="background-color:#ffffff;border-radius:8px;overflow:hidden;box-shadow:0 2px 8px rgba(0,0,0,0.08);">
-                          <tr>
-                            <td style="background-color:#1a56db;padding:32px 40px;">
-                """
-                + headerBrand()
+        return EmailBrand.documentOpen("Пазарна оценка")
+                + EmailBrand.header(logoUrl)
                 + """
-                            </td>
-                          </tr>
-                          <tr>
-                            <td style="padding:40px;">
-                              <h2 style="margin:0 0 8px;color:#111827;font-size:20px;font-weight:600;">%s</h2>
-                """.formatted(copy.title())
+                <tr>
+                  <td style="padding:40px;">
+                    <h2 style="margin:0 0 8px;color:%s;font-size:20px;font-weight:600;">%s</h2>
+                """.formatted(EmailBrand.INK, copy.title())
                 + carSummary(car)
                 + priceSection(data.band(), copy)
                 + scopeNote(data, car)
@@ -145,32 +130,11 @@ public class ConsumerReportEmailTemplates {
                 + cautionNote(data.band())
                 + ctaSection()
                 + """
-                            </td>
-                          </tr>
-                          <tr>
-                            <td style="background-color:#f9fafb;padding:24px 40px;border-top:1px solid #e5e7eb;">
-                              <p style="margin:0 0 8px;color:#9ca3af;font-size:12px;text-align:center;">
-                                Получаваш този имейл, защото поиска безплатен пазарен доклад на Autolensio.
-                              </p>
-                              <p style="margin:0;color:#9ca3af;font-size:12px;text-align:center;">
-                                &copy; 2026 Autolensio. Всички права запазени.
-                              </p>
-                            </td>
-                          </tr>
-                        </table>
-                      </td>
-                    </tr>
-                  </table>
-                </body>
-                </html>
-                """;
-    }
-
-    private String headerBrand() {
-        if (logoUrl == null || logoUrl.isBlank()) {
-            return "<h1 style=\"margin:0;color:#ffffff;font-size:22px;font-weight:700;letter-spacing:-0.3px;\">Autolensio</h1>";
-        }
-        return "<img src=\"" + esc(logoUrl) + "\" alt=\"Autolensio\" height=\"36\" style=\"display:block;border:0;\"/>";
+                  </td>
+                </tr>
+                """
+                + EmailBrand.footer("Получаваш този имейл, защото поиска безплатен пазарен доклад на Autolensio.")
+                + EmailBrand.documentClose();
     }
 
     private static String carSummary(ConsumerValuationCommand car) {
@@ -188,23 +152,19 @@ public class ConsumerReportEmailTemplates {
             details.append(" &middot; 4x4");
         }
         return """
-                <p style="margin:0 0 4px;color:#1a56db;font-size:17px;font-weight:700;">%s %s <span style="color:#6b7280;font-weight:400;">(%s)</span></p>
-                <p style="margin:0 0 28px;color:#374151;font-size:14px;">%s</p>
-                """.formatted(esc(car.make()), esc(car.model()), esc(car.generation()), details);
+                <p style="margin:0 0 4px;color:%s;font-size:17px;font-weight:700;">%s %s <span style="color:%s;font-weight:400;">(%s)</span></p>
+                <p style="margin:0 0 28px;color:%s;font-size:14px;">%s</p>
+                """.formatted(
+                EmailBrand.BLUE, esc(car.make()), esc(car.model()), EmailBrand.MUTED_TEXT, esc(car.generation()),
+                EmailBrand.BODY_TEXT, details);
     }
 
     private static String priceSection(ConsumerPriceBand band, ReportCopy copy) {
         if (band == null) {
-            return """
-                    <table width="100%" cellpadding="0" cellspacing="0" style="background-color:#fef3c7;border-left:4px solid #f59e0b;border-radius:4px;margin-bottom:28px;">
-                      <tr>
-                        <td style="padding:16px 20px;color:#92400e;font-size:14px;line-height:1.5;">
-                          <strong>Няма достатъчно данни за този модел, за да дадем надеждна оценка.</strong><br/>
-                          Следим пазара непрекъснато — опитай отново след няколко седмици.
-                        </td>
-                      </tr>
-                    </table>
-                    """;
+            return EmailBrand.caution("""
+                    <strong>Няма достатъчно данни за този модел, за да дадем надеждна оценка.</strong><br/>
+                    Следим пазара непрекъснато — опитай отново след няколко седмици.
+                    """);
         }
         String explainer = band.source() == ConsumerPriceBand.Source.LISTING_ANCHORED
                 ? copy.listingPriceExplainer()
@@ -212,28 +172,28 @@ public class ConsumerReportEmailTemplates {
         return """
                 <table width="100%%" cellpadding="0" cellspacing="0" style="margin-bottom:28px;">
                   <tr>
-                    <td width="33%%" align="center" style="padding:16px 8px;background-color:#f9fafb;border-radius:8px 0 0 8px;border:1px solid #e5e7eb;border-right:0;">
-                      <p style="margin:0 0 4px;color:#6b7280;font-size:12px;text-transform:uppercase;letter-spacing:0.5px;">%s</p>
-                      <p style="margin:0;color:#111827;font-size:18px;font-weight:700;">%s</p>
+                    <td width="33%%" align="center" style="padding:16px 8px;background-color:%s;border-radius:10px 0 0 10px;border:1px solid %s;border-right:0;">
+                      <p style="margin:0 0 4px;color:%s;font-size:12px;text-transform:uppercase;letter-spacing:0.5px;">%s</p>
+                      <p style="margin:0;color:%s;font-size:18px;font-weight:700;">%s</p>
                     </td>
-                    <td width="34%%" align="center" style="padding:20px 8px;background-color:#eff6ff;border:2px solid #1a56db;border-radius:8px;">
-                      <p style="margin:0 0 4px;color:#1a56db;font-size:12px;text-transform:uppercase;letter-spacing:0.5px;font-weight:700;">%s</p>
-                      <p style="margin:0;color:#1a56db;font-size:24px;font-weight:700;">%s</p>
+                    <td width="34%%" align="center" style="padding:20px 8px;background-color:%s;border:2px solid %s;border-radius:10px;">
+                      <p style="margin:0 0 4px;color:%s;font-size:12px;text-transform:uppercase;letter-spacing:0.5px;font-weight:700;">%s</p>
+                      <p style="margin:0;color:%s;font-size:24px;font-weight:700;">%s</p>
                     </td>
-                    <td width="33%%" align="center" style="padding:16px 8px;background-color:#f9fafb;border-radius:0 8px 8px 0;border:1px solid #e5e7eb;border-left:0;">
-                      <p style="margin:0 0 4px;color:#6b7280;font-size:12px;text-transform:uppercase;letter-spacing:0.5px;">%s</p>
-                      <p style="margin:0;color:#111827;font-size:18px;font-weight:700;">%s</p>
+                    <td width="33%%" align="center" style="padding:16px 8px;background-color:%s;border-radius:0 10px 10px 0;border:1px solid %s;border-left:0;">
+                      <p style="margin:0 0 4px;color:%s;font-size:12px;text-transform:uppercase;letter-spacing:0.5px;">%s</p>
+                      <p style="margin:0;color:%s;font-size:18px;font-weight:700;">%s</p>
                     </td>
                   </tr>
                 </table>
-                <p style="margin:0 0 28px;color:#6b7280;font-size:13px;line-height:1.6;">
+                <p style="margin:0 0 28px;color:%s;font-size:13px;line-height:1.6;">
                   %s
                 </p>
                 """.formatted(
-                copy.lowLabel(), formatPrice(band.low()),
-                copy.midLabel(), formatPrice(band.mid()),
-                copy.highLabel(), formatPrice(band.high()),
-                explainer);
+                EmailBrand.SURFACE, EmailBrand.BORDER, EmailBrand.MUTED_TEXT, copy.lowLabel(), EmailBrand.INK, formatPrice(band.low()),
+                EmailBrand.BLUE_TINT_BG, EmailBrand.BLUE, EmailBrand.BLUE, copy.midLabel(), EmailBrand.BLUE, formatPrice(band.mid()),
+                EmailBrand.SURFACE, EmailBrand.BORDER, EmailBrand.MUTED_TEXT, copy.highLabel(), EmailBrand.INK, formatPrice(band.high()),
+                EmailBrand.MUTED_TEXT, explainer);
     }
 
     /**
@@ -246,31 +206,19 @@ public class ConsumerReportEmailTemplates {
         }
         return switch (data.scope()) {
             case SPEC -> "";
-            case PS_RELAXED -> note("""
+            case PS_RELAXED -> EmailBrand.note("""
                     За точно тази мощност (~%d к.с.) няма достатъчно скорошни данни, затова оценката
                     включва всички мощностни варианти на %s %s.
                     """.formatted(car.ps(), esc(car.make()), esc(car.model())));
-            case YEAR_WIDENED -> note("""
+            case YEAR_WIDENED -> EmailBrand.note("""
                     За точно тази конфигурация има малко скорошни данни, затова оценката включва
                     близки години от същото поколение (%d–%d г.).
                     """.formatted(data.sliceFilter().getMinYear(), data.sliceFilter().getMaxYear()));
-            case GENERATION -> note("""
+            case GENERATION -> EmailBrand.note("""
                     За точно тази конфигурация има малко скорошни данни, затова оценката е на база всички
                     %s %s (%s).
                     """.formatted(esc(car.make()), esc(car.model()), esc(car.generation())));
         };
-    }
-
-    private static String note(String text) {
-        return """
-                <table width="100%%" cellpadding="0" cellspacing="0" style="background-color:#eff6ff;border-left:4px solid #1a56db;border-radius:4px;margin-top:-16px;margin-bottom:24px;">
-                  <tr>
-                    <td style="padding:16px 20px;color:#1e40af;font-size:13px;line-height:1.6;">
-                      %s
-                    </td>
-                  </tr>
-                </table>
-                """.formatted(text);
     }
 
     private static String daysToSellSection(Integer median, Integer p25, Integer p75, ReportCopy copy) {
@@ -280,16 +228,10 @@ public class ConsumerReportEmailTemplates {
         String range = p25 != null && p75 != null
                 ? " (обичайно между %d и %d дни)".formatted(p25, p75)
                 : "";
-        return """
-                <table width="100%%" cellpadding="0" cellspacing="0" style="background-color:#f0fdf4;border-left:4px solid #22c55e;border-radius:4px;margin-bottom:28px;">
-                  <tr>
-                    <td style="padding:16px 20px;color:#166534;font-size:14px;line-height:1.6;">
-                      <strong>%s</strong><br/>
-                      %s
-                    </td>
-                  </tr>
-                </table>
-                """.formatted(copy.dtsTitle(), copy.dtsBody().formatted(median, range));
+        return EmailBrand.statHighlight("""
+                <strong>%s</strong><br/>
+                %s
+                """.formatted(copy.dtsTitle(), copy.dtsBody().formatted(median, range)));
     }
 
     private static String marketContextSection(ConsumerValuationCommand car, ConfigStatsView model, ReportCopy copy) {
@@ -305,11 +247,12 @@ public class ConsumerReportEmailTemplates {
                     .formatted(model.askingGapPct());
         }
         return """
-                <p style="margin:0 0 28px;color:#374151;font-size:14px;line-height:1.7;">
+                <p style="margin:0 0 28px;color:%s;font-size:14px;line-height:1.7;">
                   <strong>Пазарът за %s %s (%s):</strong><br/>
                   %d продадени обяви през последните 90 дни и %d активни обяви в момента.%s%s
                 </p>
                 """.formatted(
+                EmailBrand.BODY_TEXT,
                 esc(car.make()), esc(car.model()), esc(car.generation()),
                 model.soldCount(), model.activeCount(), asking, gap);
     }
@@ -319,29 +262,12 @@ public class ConsumerReportEmailTemplates {
         if (band == null || !band.lowCertainty()) {
             return "";
         }
-        return """
-                <table width="100%" cellpadding="0" cellspacing="0" style="background-color:#fef3c7;border-left:4px solid #f59e0b;border-radius:4px;margin-bottom:28px;">
-                  <tr>
-                    <td style="padding:16px 20px;color:#92400e;font-size:14px;line-height:1.5;">
-                      Оценката е ориентировъчна — базирана е на ограничени пазарни данни за тази конфигурация.
-                    </td>
-                  </tr>
-                </table>
-                """;
+        return EmailBrand.caution(
+                "Оценката е ориентировъчна — базирана е на ограничени пазарни данни за тази конфигурация.");
     }
 
     private String ctaSection() {
-        return """
-                <table cellpadding="0" cellspacing="0" style="margin-bottom:8px;">
-                  <tr>
-                    <td style="border-radius:6px;background-color:#1a56db;">
-                      <a href="%s" style="display:inline-block;padding:14px 28px;color:#ffffff;font-size:15px;font-weight:600;text-decoration:none;border-radius:6px;">
-                        Виж повече на Autolensio
-                      </a>
-                    </td>
-                  </tr>
-                </table>
-                """.formatted(esc(siteUrl));
+        return EmailBrand.button(siteUrl, "Виж повече на Autolensio");
     }
 
     private static String fuelLabel(String fuel) {
@@ -357,15 +283,5 @@ public class ConsumerReportEmailTemplates {
         DecimalFormatSymbols symbols = new DecimalFormatSymbols(Locale.ROOT);
         symbols.setGroupingSeparator(' ');
         return new DecimalFormat("#,##0", symbols).format(value);
-    }
-
-    private static String esc(String value) {
-        if (value == null) {
-            return "";
-        }
-        return value.replace("&", "&amp;")
-                .replace("<", "&lt;")
-                .replace(">", "&gt;")
-                .replace("\"", "&quot;");
     }
 }

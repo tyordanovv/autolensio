@@ -7,9 +7,11 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class EmailTemplatesTest {
 
+    private final EmailTemplates templates = new EmailTemplates("");
+
     @Test
     void shouldBuildPasswordChangedEmailWithCorrectRecipientAndSubject() {
-        EmailMessage msg = EmailTemplates.passwordChanged("alice@example.com", "Alice");
+        EmailMessage msg = templates.passwordChanged("alice@example.com", "Alice");
 
         assertEquals("alice@example.com", msg.to());
         assertEquals("Паролата ти беше сменена", msg.subject());
@@ -17,14 +19,14 @@ class EmailTemplatesTest {
 
     @Test
     void shouldIncludeFirstNameInPasswordChangedBody() {
-        EmailMessage msg = EmailTemplates.passwordChanged("alice@example.com", "Alice");
+        EmailMessage msg = templates.passwordChanged("alice@example.com", "Alice");
 
         assertTrue(msg.htmlBody().contains("Alice"));
     }
 
     @Test
     void shouldProduceValidHtmlForPasswordChangedEmail() {
-        EmailMessage msg = EmailTemplates.passwordChanged("alice@example.com", "Alice");
+        EmailMessage msg = templates.passwordChanged("alice@example.com", "Alice");
 
         assertTrue(msg.htmlBody().contains("<!DOCTYPE html>"));
         assertTrue(msg.htmlBody().contains("Паролата беше сменена"));
@@ -32,7 +34,7 @@ class EmailTemplatesTest {
 
     @Test
     void shouldBuildPasswordResetRequestEmailWithCorrectRecipientAndSubject() {
-        EmailMessage msg = EmailTemplates.passwordResetRequest(
+        EmailMessage msg = templates.passwordResetRequest(
                 "bob@example.com", "Bob", "http://localhost:3000/reset-password?token=abc123");
 
         assertEquals("bob@example.com", msg.to());
@@ -42,7 +44,7 @@ class EmailTemplatesTest {
     @Test
     void shouldIncludeFirstNameAndLinkInPasswordResetRequestBody() {
         String link = "http://localhost:3000/reset-password?token=abc123";
-        EmailMessage msg = EmailTemplates.passwordResetRequest("bob@example.com", "Bob", link);
+        EmailMessage msg = templates.passwordResetRequest("bob@example.com", "Bob", link);
 
         assertTrue(msg.htmlBody().contains("Bob"));
         assertTrue(msg.htmlBody().contains(link));
@@ -50,7 +52,7 @@ class EmailTemplatesTest {
 
     @Test
     void shouldProduceValidHtmlForPasswordResetRequestEmail() {
-        EmailMessage msg = EmailTemplates.passwordResetRequest(
+        EmailMessage msg = templates.passwordResetRequest(
                 "bob@example.com", "Bob", "http://localhost:3000/reset-password?token=abc123");
 
         assertTrue(msg.htmlBody().contains("<!DOCTYPE html>"));

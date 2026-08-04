@@ -1,6 +1,7 @@
 package com.autolendio.autolendio_analytics.application.service.auth;
 
 import com.autolendio.autolendio_analytics.application.dto.auth.ResetPasswordCommand;
+import com.autolendio.autolendio_analytics.application.email.EmailTemplates;
 import com.autolendio.autolendio_analytics.domain.exception.auth.InvalidOrExpiredTokenException;
 import com.autolendio.autolendio_analytics.domain.model.auth.PasswordResetToken;
 import com.autolendio.autolendio_analytics.domain.model.auth.User;
@@ -35,6 +36,7 @@ class ResetPasswordServiceTest {
     @Mock private UserQueryPort userQueryPort;
     @Mock private PasswordEncoder passwordEncoder;
     @Mock private EmailNotificationPort emailNotificationPort;
+    @Mock private EmailTemplates emailTemplates;
 
     @InjectMocks private ResetPasswordService service;
 

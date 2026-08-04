@@ -25,6 +25,7 @@ public class ForgotPasswordService implements ForgotPasswordUseCase {
     private final PasswordResetTokenCommandPort tokenCommandPort;
     private final EmailNotificationPort emailNotificationPort;
     private final AppProperties appProperties;
+    private final EmailTemplates emailTemplates;
 
     @Override
     public void forgotPassword(ForgotPasswordCommand command) {
@@ -38,7 +39,7 @@ public class ForgotPasswordService implements ForgotPasswordUseCase {
     private void sendResetEmail(User user, String rawToken) {
         try {
             String link = appProperties.frontendUrl() + "/reset-password?token=" + rawToken;
-            EmailMessage message = EmailTemplates.passwordResetRequest(
+            EmailMessage message = emailTemplates.passwordResetRequest(
                     user.getEmail().value(), user.getFirstName(), link);
             emailNotificationPort.send(message);
             log.info("Password reset email dispatched: userId={}", user.getId().value());

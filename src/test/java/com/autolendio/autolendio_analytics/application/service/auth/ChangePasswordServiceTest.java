@@ -1,6 +1,7 @@
 package com.autolendio.autolendio_analytics.application.service.auth;
 
 import com.autolendio.autolendio_analytics.application.dto.auth.ChangePasswordCommand;
+import com.autolendio.autolendio_analytics.application.email.EmailTemplates;
 import com.autolendio.autolendio_analytics.domain.exception.auth.InvalidCurrentPasswordException;
 import com.autolendio.autolendio_analytics.domain.model.system.EmailMessage;
 import com.autolendio.autolendio_analytics.domain.model.auth.User;
@@ -31,6 +32,7 @@ class ChangePasswordServiceTest {
     @Mock private UserQueryPort userQueryPort;
     @Mock private PasswordEncoder passwordEncoder;
     @Mock private EmailNotificationPort emailNotificationPort;
+    @Mock private EmailTemplates emailTemplates;
 
     @InjectMocks private ChangePasswordService service;
 
@@ -53,6 +55,8 @@ class ChangePasswordServiceTest {
         when(passwordEncoder.matches(eq("old"), anyString())).thenReturn(true);
         when(passwordEncoder.encode("new")).thenReturn(NEW_HASH);
         when(userQueryPort.save(any())).thenAnswer(inv -> inv.getArgument(0));
+        when(emailTemplates.passwordChanged("john@example.com", "John"))
+                .thenReturn(new EmailMessage("john@example.com", "subj", "<p>John</p>"));
 
         service.changePassword(new ChangePasswordCommand("u-1", "old", "new"));
 

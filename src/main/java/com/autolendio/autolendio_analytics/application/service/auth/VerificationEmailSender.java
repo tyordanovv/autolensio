@@ -18,6 +18,7 @@ public class VerificationEmailSender {
     private final EmailVerificationTokenCommandPort tokenCommandPort;
     private final EmailNotificationPort emailNotificationPort;
     private final AppProperties appProperties;
+    private final EmailTemplates emailTemplates;
 
     public void issueAndSend(User user) {
         EmailVerificationToken token = EmailVerificationToken.create(user.getId().value());
@@ -26,7 +27,7 @@ public class VerificationEmailSender {
         try {
             String link = appProperties.frontendUrl() + "/verify-email?token=" + token.getToken();
             emailNotificationPort.send(
-                    EmailTemplates.emailVerification(user.getEmail().value(), user.getFirstName(), link));
+                    emailTemplates.emailVerification(user.getEmail().value(), user.getFirstName(), link));
             log.info("Verification email dispatched: userId={}", user.getId().value());
         } catch (Exception e) {
             log.warn("Verification email failed to send: userId={}, error={}",

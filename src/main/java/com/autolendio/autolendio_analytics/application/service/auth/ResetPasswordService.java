@@ -29,6 +29,7 @@ public class ResetPasswordService implements ResetPasswordUseCase {
     private final UserQueryPort userQueryPort;
     private final PasswordEncoder passwordEncoder;
     private final EmailNotificationPort emailNotificationPort;
+    private final EmailTemplates emailTemplates;
 
     @Override
     public void resetPassword(ResetPasswordCommand command) {
@@ -50,7 +51,7 @@ public class ResetPasswordService implements ResetPasswordUseCase {
 
     private void notifyPasswordChanged(User user) {
         try {
-            EmailMessage message = EmailTemplates.passwordChanged(
+            EmailMessage message = emailTemplates.passwordChanged(
                     user.getEmail().value(), user.getFirstName());
             emailNotificationPort.send(message);
         } catch (Exception e) {

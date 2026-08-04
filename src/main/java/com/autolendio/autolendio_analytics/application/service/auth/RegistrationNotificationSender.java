@@ -19,11 +19,12 @@ public class RegistrationNotificationSender {
 
     private final EmailNotificationPort emailNotificationPort;
     private final NotificationProperties notificationProperties;
+    private final EmailTemplates emailTemplates;
 
     public void notifyTeam(User user) {
         for (String recipient : notificationProperties.newRegistrationRecipients()) {
             try {
-                emailNotificationPort.send(EmailTemplates.newRegistrationAlert(recipient, user));
+                emailNotificationPort.send(emailTemplates.newRegistrationAlert(recipient, user));
             } catch (Exception e) {
                 log.warn("New-registration alert failed to send: recipient={}, userId={}, error={}",
                         recipient, user.getId().value(), e.getMessage());

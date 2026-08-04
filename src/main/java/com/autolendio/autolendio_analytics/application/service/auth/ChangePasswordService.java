@@ -24,6 +24,7 @@ public class ChangePasswordService implements ChangePasswordUseCase {
     private final UserQueryPort userQueryPort;
     private final PasswordEncoder passwordEncoder;
     private final EmailNotificationPort emailNotificationPort;
+    private final EmailTemplates emailTemplates;
 
     @Override
     public void changePassword(ChangePasswordCommand command) {
@@ -42,7 +43,7 @@ public class ChangePasswordService implements ChangePasswordUseCase {
 
     private void notifyPasswordChanged(User user) {
         try {
-            EmailMessage message = EmailTemplates.passwordChanged(
+            EmailMessage message = emailTemplates.passwordChanged(
                     user.getEmail().value(), user.getFirstName()
             );
             emailNotificationPort.send(message);
