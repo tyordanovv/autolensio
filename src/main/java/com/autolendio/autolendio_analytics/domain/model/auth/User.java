@@ -51,7 +51,8 @@ public class User {
                               boolean officialDealer,
                               String dealershipName,
                               String dealershipCity,
-                              String termsVersion) {
+                              String termsVersion,
+                              boolean marketingConsent) {
         Instant now = Instant.now();
         return User.builder()
                 .id(UserId.generate())
@@ -68,7 +69,8 @@ public class User {
                 .isActive(false)
                 .createdAt(now)
                 .updatedAt(now)
-                .marketingConsent(false)
+                .marketingConsent(marketingConsent)
+                .marketingConsentUpdatedAt(now)
                 .termsAcceptedAt(now)
                 .termsVersion(termsVersion)
                 .unsubscribeToken(UUID.randomUUID().toString().replace("-", ""))

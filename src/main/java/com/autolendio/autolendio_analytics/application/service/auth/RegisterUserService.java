@@ -43,7 +43,8 @@ public class RegisterUserService implements RegisterUserUseCase {
                 command.officialDealer(),
                 command.officialDealer() ? command.dealershipName() : null,
                 command.officialDealer() ? command.dealershipCity() : null,
-                command.acceptedTermsVersion()
+                command.acceptedTermsVersion(),
+                command.marketingConsent()
         );
 
         User savedUser = userQueryPort.save(user);

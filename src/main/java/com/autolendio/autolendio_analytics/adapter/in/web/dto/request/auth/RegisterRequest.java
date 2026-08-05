@@ -16,10 +16,17 @@ public record RegisterRequest(
         Boolean officialDealer,
         @Size(max = 255) String dealershipName,
         @Size(max = 100) String dealershipCity,
-        @NotBlank String acceptedTermsVersion
+        @NotBlank String acceptedTermsVersion,
+        Boolean marketingConsent
 ) {
     public boolean officialDealerOrDefault() {
         return Boolean.TRUE.equals(officialDealer);
+    }
+
+    // The registration checkbox defaults checked client-side; a missing value (e.g. an older
+    // client build) is treated the same way rather than silently opting the user out.
+    public boolean marketingConsentOrDefault() {
+        return !Boolean.FALSE.equals(marketingConsent);
     }
 
     public String phoneOrNull() {
