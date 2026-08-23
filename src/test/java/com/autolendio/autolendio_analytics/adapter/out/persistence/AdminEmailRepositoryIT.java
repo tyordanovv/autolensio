@@ -22,6 +22,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
+import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -67,6 +68,12 @@ class AdminEmailRepositoryIT {
                 .firstName("Test")
                 .lastName("User")
                 .passwordHash("x".repeat(60))
+                // V23 made users.country NOT NULL and V33 did the same for unsubscribe_token.
+                // Their column DEFAULTs never apply here: Hibernate lists every mapped column in
+                // the INSERT, so a null field is written as an explicit NULL rather than omitted.
+                // unsubscribe_token is also UNIQUE, hence a fresh value per user.
+                .country("BG")
+                .unsubscribeToken(UUID.randomUUID().toString().replace("-", ""))
                 .emailVerified(true)
                 .isActive(true)
                 .build();
