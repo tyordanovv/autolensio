@@ -1,7 +1,45 @@
 # Autolensio — Service & Monetization Strategy + Phased Build Plan
 
-> Status: Phase 0 in progress. Numbers marked "unmeasured" get filled in by the Phase 0
-> census queries. Everything in §4 is a proposal to validate, not a commitment.
+> Status: Phase 0 in progress. Census measured 2026-08-04 (§1.1). Repost rate still unrun.
+> Everything in §4 is a proposal to validate, not a commitment.
+
+## 1.1 Measured: dealer market census, 2026-08-04 (production)
+
+`GET /api/admin/dealers/market?limit=200`, first real execution of the query.
+
+| | |
+|---|---|
+| Total offers | 113,833 |
+| Active offers | 43,421 |
+| Offers carrying a `dealer_url` | **645 (1%)** |
+| Active offers carrying one | 615 (1%) |
+| Distinct storefronts visible | **450** |
+| Storefronts claimed by an account | **0** |
+
+Of the 200 largest storefronts: **2** have ≥10 active listings, 12 have ≥5, and **108 have
+exactly one**. The 200 together account for 375 active offers — an average of 1.4 cars per
+dealer.
+
+**Read this as: we can see who many dealers are, but almost none of what they have.**
+`dealer_url` is only parsed on detail pages fetched since V30, so coverage reflects recent
+scrape activity, not the market. Two consequences that change the plan:
+
+- **The Phase 1 storefront auto-match fails its gate.** Matching a registered dealer to their
+  storefront by name needs their listings to carry a `dealer_url`; at 1% they almost never do.
+  Keep the manual "paste your storefront URL" flow — it scans live through the scraper and
+  never depended on this column.
+- **The outbound scorecard ("your 34 cars are mispriced") is not possible yet** — we would be
+  describing 1 of their 40 cars. What *is* possible: 450 real dealership names, cities and
+  storefront URLs, none of them customers. That is a genuine prospect list today, just not a
+  personalised one.
+
+**The unlock is a scraper-side backfill**: re-fetch detail pages for the ~43k active offers so
+`dealer_url` is populated for inventory that already exists, instead of waiting for natural
+listing churn. Until that runs, treat every per-dealer feature as blocked and re-measure after.
+
+`soldLast90d` is 0 for nearly every storefront (20 across the top 200) for the same reason —
+rows delisted before V30 never got a dealer identity, so dealer-level turnover is not yet
+measurable at all.
 
 ## Context
 
@@ -29,7 +67,7 @@ paid product, with each phase gated on evidence rather than on building more sur
 | **`car_offers.delisted_at`** — true delist date, set once on the sale flip | Live | **The moat.** Nobody else in BG can compute days-to-sell |
 | **`car_offers.prices` JSONB** — *full price-change history per listing* | Live, **only the last element is ever read** | **Biggest unmined asset.** See §3.1 |
 | `car_generations` — 342-row hand-curated generation taxonomy | Live | Real moat. Maps noisy listings → canonical spec |
-| `car_offers.dealer_url` / `dealer_name` / `dealer_location` (V30) | Live, **coverage unmeasured** | Unlocks per-dealer analytics **and outbound sales** (§3.2) |
+| `car_offers.dealer_url` / `dealer_name` / `dealer_location` (V30) | Live, **1% coverage — measured, see §1.1** | 450 named dealerships = a prospect list today; per-dealer analytics blocked until a backfill |
 | `consumer_leads` (email+intent PK, full spec, request_count) | Live since V22 | The lead-gen asset. Volume unmeasured |
 | `dealer_imported_offers` + `purchase_price` | Built, **0 users** | Dead weight until §4 gives it a payoff |
 | `dealer_cars.purchase_price` ("landed cost incl. duty/VAT/transport") | Captured, **no margin math anywhere** | One query from being the thing dealers care about |
@@ -223,7 +261,9 @@ or spin-out. Do not build it on faith.
 | **Separate metering from enforcement** so turning on measurement doesn't lock pilot dealers out at 5 models/month | **done** | `analytics.usage.enforce-quota` (default `false`); over-quota requests are served and logged |
 | **Dealer census** — `dealer_url` coverage %, distinct storefronts, inventory per storefront, registered-or-not | **done** | `GET /api/admin/dealers/market` → `DealerMarketCensusService` |
 | **Repost-rate measurement** with a spec+dealer+price fingerprint | **done** | `GET /api/admin/data-quality/repost-rate?windowDays=90` → `DataQualityService` |
-| Run both diagnostics against prod and record the numbers here | **open** | Needs a live DB — see §8 |
+| Run the census against prod and record the numbers here | **done** | §1.1 — query verified working in production |
+| Run the repost-rate diagnostic and record it | **open** | Endpoint is live; run off-peak |
+| **Scraper backfill of `dealer_url` on active offers** — new, and now the gate on all of Phase 1's per-dealer work | **open** | Scraper repo; re-fetch detail pages for the ~43k active offers |
 | Instrument login/session events (last_login exists; add per-page or per-endpoint counts) | open | `UserProfileService` / a filter in `infrastructure/` |
 | Phone the 20 registered dealers. Ask what they'd pay for. This outranks every code task here | open | — |
 
