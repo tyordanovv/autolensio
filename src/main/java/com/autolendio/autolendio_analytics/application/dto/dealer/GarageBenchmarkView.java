@@ -1,6 +1,7 @@
 package com.autolendio.autolendio_analytics.application.dto.dealer;
 
 import com.autolendio.autolendio_analytics.application.comparables.ComparableScope;
+import com.autolendio.autolendio_analytics.application.dto.comparables.MarketAging;
 import com.autolendio.autolendio_analytics.application.dto.comparables.MarketPriceBand;
 import com.autolendio.autolendio_analytics.application.dto.model.CarOfferFilterQuery;
 import com.autolendio.autolendio_analytics.domain.model.analytics.Confidence;
@@ -29,9 +30,12 @@ import java.math.BigDecimal;
  *                        rank against what a buyer is seeing right now", which the band median
  *                        alone does not
  * @param expectedDaysToSell   slice median days-to-sell; null when velocity confidence is RED
- * @param expectedDaysToSellP75 slow end of the same distribution; the aging threshold
+ * @param expectedDaysToSellP75 slow end of the same distribution
  * @param daysListed    days this listing has been live so far; null for manual rows with no publish date
- * @param aging         listing has been live longer than the slow end of its slice's sell time
+ * @param aging         how this car's time on the market ranks against the slice's <em>live</em>
+ *                      listings. Deliberately not measured against the two days-to-sell fields
+ *                      above: those describe cars that sold, and an unsold car compared to them
+ *                      is survivorship-biased — see {@code MarketAgingResolver}. Never null
  * @param marginAtAsking   asking price minus purchase price; null unless the dealer recorded a cost
  * @param marginAtMarket   band median minus purchase price — the margin the market actually supports
  * @param sliceFilter   the accepted rung's filter; null when no slice was resolvable
@@ -53,7 +57,7 @@ public record GarageBenchmarkView(
         Integer expectedDaysToSell,
         Integer expectedDaysToSellP75,
         Integer daysListed,
-        boolean aging,
+        MarketAging aging,
         Integer purchasePrice,
         BigDecimal marginAtAsking,
         BigDecimal marginAtMarket,

@@ -43,6 +43,14 @@ public class CarOfferModelAnalyticsAdapter implements CarOfferModelAnalyticsQuer
                 .toList();
     }
 
+    /**
+     * {@code daysListed} is computed against {@code CURRENT_DATE} at query time, so a cached
+     * entry's ages drift by however long it has been cached. Harmless: the nightly
+     * {@code DataStandardizationJob} (03:00) clears both regions, capping the drift at one
+     * day against listing ages measured in weeks — and the long-stayer signal ranks a car
+     * against this same snapshot, so a uniform one-day offset cancels out of the comparison
+     * entirely.
+     */
     @Override
     @Cacheable(value = "activeRawOffersV2",
             key = "#filter.cacheKey()",
@@ -55,7 +63,8 @@ public class CarOfferModelAnalyticsAdapter implements CarOfferModelAnalyticsQuer
                         p.getEngine(),
                         p.getGearbox(),
                         p.getKm(),
-                        p.getLastPrice()
+                        p.getLastPrice(),
+                        p.getDaysListed()
                 ))
                 .toList();
     }

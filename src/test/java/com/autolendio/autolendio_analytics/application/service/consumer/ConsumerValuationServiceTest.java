@@ -408,7 +408,7 @@ class ConsumerValuationServiceTest {
 
     private static List<ActiveCarRaw> activeRows(int count, String price) {
         return Collections.nCopies(count,
-                new ActiveCarRaw("diesel", "automatic", 180_000, new BigDecimal(price)));
+                new ActiveCarRaw("diesel", "automatic", 180_000, new BigDecimal(price), 30));
     }
 
     private static ConsumerLead existingLead(Instant lastRequestedAt, int requestCount) {

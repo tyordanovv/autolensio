@@ -2,7 +2,9 @@ package com.autolendio.autolendio_analytics.application.service.car;
 
 import com.autolendio.autolendio_analytics.application.comparables.ComparableScope;
 import com.autolendio.autolendio_analytics.application.comparables.ComparableSliceResolver;
+import com.autolendio.autolendio_analytics.application.comparables.MarketAgingResolver;
 import com.autolendio.autolendio_analytics.application.comparables.MarketPriceBandResolver;
+import com.autolendio.autolendio_analytics.application.dto.comparables.MarketAging;
 import com.autolendio.autolendio_analytics.application.dto.dealer.DealerImportedOfferView;
 import com.autolendio.autolendio_analytics.application.dto.dealer.GarageBenchmarkView;
 import com.autolendio.autolendio_analytics.application.dto.dealer.GarageBenchmarkView.Verdict;
@@ -61,6 +63,7 @@ class GarageBenchmarkServiceTest {
                         250_000,
                         300_000),
                 new MarketPriceBandResolver(8, 8.0),
+                new MarketAgingResolver(12, 0.75, 0.90),
                 importedOfferQueryPort,
                 dealerCarQueryPort,
                 3,
@@ -111,7 +114,7 @@ class GarageBenchmarkServiceTest {
         when(analyticsQueryPort.findActiveOffers(any())).thenReturn(
                 IntStream.range(0, 10)
                         .mapToObj(i -> new ActiveCarRaw("diesel", "manual", 150_000,
-                                BigDecimal.valueOf(10_000 + i * 1_000L)))
+                                BigDecimal.valueOf(10_000 + i * 1_000L), 30))
                         .toList());
         importedOffer(offer(1L, new BigDecimal("15000"), true, LocalDate.now().minusDays(5), null));
 
@@ -123,7 +126,7 @@ class GarageBenchmarkServiceTest {
     void thinMarketYieldsInsufficientDataRatherThanAGuess() {
         when(analyticsQueryPort.findSoldOffers(any())).thenReturn(List.of());
         when(analyticsQueryPort.findActiveOffers(any())).thenReturn(List.of(
-                new ActiveCarRaw("diesel", "manual", 150_000, new BigDecimal("20000"))));
+                new ActiveCarRaw("diesel", "manual", 150_000, new BigDecimal("20000"), 30)));
         importedOffer(offer(1L, new BigDecimal("20000"), true, LocalDate.now().minusDays(5), null));
 
         GarageBenchmarkView benchmark = only();
@@ -134,17 +137,75 @@ class GarageBenchmarkServiceTest {
     }
 
     @Test
-    void agingFlagsOnlyListingsPastTheSlowEndOfTheirSlice() {
-        // 20 sales that each took 20 days -> median and p75 both 20
-        soldMarket(20, 20);
-        importedOffer(offer(1L, new BigDecimal("12000"), true, LocalDate.now().minusDays(21), null));
-        importedOffer(offer(2L, new BigDecimal("12000"), true, LocalDate.now().minusDays(10), null));
+    void agingRanksACarAgainstHowLongTheLiveCompetitionHasSat() {
+        // 20 live listings aged 1..20 days -> median 11, p75 15, p90 18
+        liveMarketAged(1, 20, "12000");
+        importedOffer(offer(1L, new BigDecimal("12000"), true, LocalDate.now().minusDays(19), null));
+        importedOffer(offer(2L, new BigDecimal("12000"), true, LocalDate.now().minusDays(16), null));
+        importedOffer(offer(3L, new BigDecimal("12000"), true, LocalDate.now().minusDays(12), null));
+        importedOffer(offer(4L, new BigDecimal("12000"), true, LocalDate.now().minusDays(5), null));
 
         List<GarageBenchmarkView> benchmarks = service.benchmarkGarage(USER);
 
-        assertEquals(20, benchmarks.get(0).expectedDaysToSell());
-        assertTrue(benchmarks.get(0).aging());
-        assertFalse(benchmarks.get(1).aging());
+        assertEquals(MarketAging.Verdict.STUCK, benchmarks.get(0).aging().verdict());
+        assertEquals(MarketAging.Verdict.SLOW, benchmarks.get(1).aging().verdict());
+        assertEquals(MarketAging.Verdict.NORMAL, benchmarks.get(2).aging().verdict());
+        assertEquals(MarketAging.Verdict.FRESH, benchmarks.get(3).aging().verdict());
+
+        MarketAging stuck = benchmarks.get(0).aging();
+        assertEquals(11, stuck.medianDaysListed());
+        assertEquals(15, stuck.slowDaysListed());
+        assertEquals(18, stuck.stuckDaysListed());
+        assertEquals(95, stuck.agePercentile());   // 19 of the 20 listings are no older
+        assertTrue(stuck.longStayer());
+        assertFalse(benchmarks.get(3).aging().longStayer());
+    }
+
+    /**
+     * The reason this is measured against live listings at all. Sold days-to-sell cannot see
+     * the cars that never sold, so a car outlasting it is not evidence of anything — here the
+     * sold sample says 20 days is already slow while three quarters of the live competition
+     * has been up longer than this car has.
+     */
+    @Test
+    void aCarIsNotAgingJustBecauseItOutlastedTheSoldSample() {
+        liveMarketAged(1, 60, "12000");
+        soldAllTaking(20, 20);
+        importedOffer(offer(1L, new BigDecimal("12000"), true, LocalDate.now().minusDays(35), null));
+
+        GarageBenchmarkView benchmark = only();
+
+        // the sold-side numbers are still reported, they just do not drive the flag
+        assertEquals(20, benchmark.expectedDaysToSell());
+        assertEquals(20, benchmark.expectedDaysToSellP75());
+        assertEquals(45, benchmark.aging().slowDaysListed());
+        assertEquals(MarketAging.Verdict.NORMAL, benchmark.aging().verdict());
+        assertFalse(benchmark.aging().longStayer());
+    }
+
+    @Test
+    void agingIsUnknownRatherThanGuessedWhenLiveComparablesAreTooFew() {
+        liveMarketAged(1, 5, "12000");
+        importedOffer(offer(1L, new BigDecimal("12000"), true, LocalDate.now().minusDays(40), null));
+
+        MarketAging aging = only().aging();
+
+        assertEquals(MarketAging.Verdict.UNKNOWN, aging.verdict());
+        assertNull(aging.agePercentile());
+        assertNull(aging.slowDaysListed());
+        assertFalse(aging.longStayer());
+    }
+
+    @Test
+    void agingIsUnknownWhenTheCarsOwnListingDateIsMissing() {
+        liveMarketAged(1, 20, "12000");
+        when(dealerCarQueryPort.findByUserId(USER)).thenReturn(List.of(
+                manualCar(8L, DealerCarStatus.WAITING)));   // no publishedAt
+
+        MarketAging aging = only().aging();
+
+        assertNull(aging.daysListed());
+        assertEquals(MarketAging.Verdict.UNKNOWN, aging.verdict());
     }
 
     @Test
@@ -226,19 +287,27 @@ class GarageBenchmarkServiceTest {
         when(analyticsQueryPort.findSoldOffers(any())).thenReturn(List.of());
         when(analyticsQueryPort.findActiveOffers(any())).thenReturn(
                 IntStream.range(0, activeCount)
-                        .mapToObj(i -> new ActiveCarRaw("diesel", "manual", 150_000, new BigDecimal(price)))
+                        .mapToObj(i -> new ActiveCarRaw("diesel", "manual", 150_000, new BigDecimal(price), 30))
                         .toList());
     }
 
-    /** A market whose sales all took the same number of days. */
-    private void soldMarket(int soldCount, int daysToSell) {
+    /** Live listings at one price, aged {@code firstAge}..{@code lastAge} days inclusive. */
+    private void liveMarketAged(int firstAge, int lastAge, String price) {
+        when(analyticsQueryPort.findSoldOffers(any())).thenReturn(List.of());
+        when(analyticsQueryPort.findActiveOffers(any())).thenReturn(
+                IntStream.rangeClosed(firstAge, lastAge)
+                        .mapToObj(age -> new ActiveCarRaw("diesel", "manual", 150_000, new BigDecimal(price), age))
+                        .toList());
+    }
+
+    /** Sales that all took the same number of days, leaving any live market already stubbed. */
+    private void soldAllTaking(int soldCount, int daysToSell) {
         LocalDate delistedAt = LocalDate.now().minusDays(3);
         when(analyticsQueryPort.findSoldOffers(any())).thenReturn(
                 IntStream.range(0, soldCount)
                         .mapToObj(i -> new SoldCarRaw("diesel", "manual", 150_000, new BigDecimal("12000"),
                                 delistedAt.minusDays(daysToSell), delistedAt))
                         .toList());
-        when(analyticsQueryPort.findActiveOffers(any())).thenReturn(List.of());
     }
 
     private final List<DealerImportedOfferView> importedOffers = new java.util.ArrayList<>();

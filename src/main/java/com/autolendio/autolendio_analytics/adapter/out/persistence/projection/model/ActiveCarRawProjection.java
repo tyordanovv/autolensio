@@ -7,4 +7,5 @@ public interface ActiveCarRawProjection {
     String getGearbox();
     Integer getKm();
     BigDecimal getLastPrice();
+    Integer getDaysListed();
 }

@@ -258,6 +258,27 @@ class CarOfferRepositoryIT {
         assertEquals(new BigDecimal("19000"), result.getFirst().getLastPrice());
     }
 
+    /**
+     * Listing age has to come back from SQL as whole days counted from today, since it is what
+     * the long-stayer signal ranks cars by. Two offers of different ages pin the direction —
+     * the older listing must report the larger number.
+     */
+    @Test
+    void findActiveOffers_reportsDaysListedFromTheListingDate() {
+        repository.save(baseOffer("BMW", "320d")
+                .isForSale(true).listingCreatedAt(LocalDate.now().minusDays(120))
+                .prices(List.of(new PriceHistoryJson(new BigDecimal("19000"), LocalDate.now().toString())))
+                .build());
+        repository.save(activeOffer("BMW", "320d", "19000"));   // listed 30 days ago
+
+        List<Integer> daysListed = repository.findActiveOffers(filter("BMW", "320d")).stream()
+                .map(ActiveCarRawProjection::getDaysListed)
+                .sorted()
+                .toList();
+
+        assertEquals(List.of(30, 120), daysListed);
+    }
+
     @Test
     void findActiveOffers_appliesSameOptionalFilters() {
         repository.save(baseOffer("BMW", "320d").engine("diesel").gearbox("manual")

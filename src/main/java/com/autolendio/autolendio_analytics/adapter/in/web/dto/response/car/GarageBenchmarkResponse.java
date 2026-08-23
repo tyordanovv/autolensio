@@ -1,5 +1,6 @@
 package com.autolendio.autolendio_analytics.adapter.in.web.dto.response.car;
 
+import com.autolendio.autolendio_analytics.application.dto.comparables.MarketAging;
 import com.autolendio.autolendio_analytics.application.dto.comparables.MarketPriceBand;
 import com.autolendio.autolendio_analytics.application.dto.dealer.GarageBenchmarkView;
 import com.autolendio.autolendio_analytics.application.dto.model.CarOfferFilterQuery;
@@ -27,6 +28,11 @@ public record GarageBenchmarkResponse(
         Integer expectedDaysToSell,
         Integer expectedDaysToSellP75,
         Integer daysListed,
+        Integer agePercentile,
+        Integer medianDaysListed,
+        Integer slowDaysListed,
+        Integer stuckDaysListed,
+        String agingVerdict,
         boolean aging,
         Integer purchasePrice,
         BigDecimal marginAtAsking,
@@ -78,6 +84,7 @@ public record GarageBenchmarkResponse(
 
     public static GarageBenchmarkResponse from(GarageBenchmarkView view) {
         MarketPriceBand band = view.marketBand();
+        MarketAging aging = view.aging();
         return GarageBenchmarkResponse.builder()
                 .source(view.source().name())
                 .itemId(view.itemId())
@@ -97,7 +104,12 @@ public record GarageBenchmarkResponse(
                 .expectedDaysToSell(view.expectedDaysToSell())
                 .expectedDaysToSellP75(view.expectedDaysToSellP75())
                 .daysListed(view.daysListed())
-                .aging(view.aging())
+                .agePercentile(aging.agePercentile())
+                .medianDaysListed(aging.medianDaysListed())
+                .slowDaysListed(aging.slowDaysListed())
+                .stuckDaysListed(aging.stuckDaysListed())
+                .agingVerdict(aging.verdict().name())
+                .aging(aging.longStayer())
                 .purchasePrice(view.purchasePrice())
                 .marginAtAsking(view.marginAtAsking())
                 .marginAtMarket(view.marginAtMarket())

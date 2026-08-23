@@ -29,7 +29,7 @@ class SoldCarAnalyticsCalculatorTest {
     }
 
     private ActiveCarRaw active(String engine, String gearbox, BigDecimal price) {
-        return new ActiveCarRaw(engine, gearbox, 80000, price);
+        return new ActiveCarRaw(engine, gearbox, 80000, price, 30);
     }
 
     /** n sold diesel/manual rows with the given days-to-sell values, price 10000. */

@@ -3,7 +3,9 @@ package com.autolendio.autolendio_analytics.application.service.car;
 import com.autolendio.autolendio_analytics.application.comparables.ComparableSlice;
 import com.autolendio.autolendio_analytics.application.comparables.ComparableSliceResolver;
 import com.autolendio.autolendio_analytics.application.comparables.ComparableSpec;
+import com.autolendio.autolendio_analytics.application.comparables.MarketAgingResolver;
 import com.autolendio.autolendio_analytics.application.comparables.MarketPriceBandResolver;
+import com.autolendio.autolendio_analytics.application.dto.comparables.MarketAging;
 import com.autolendio.autolendio_analytics.application.dto.comparables.MarketPriceBand;
 import com.autolendio.autolendio_analytics.application.dto.dealer.DealerImportedOfferView;
 import com.autolendio.autolendio_analytics.application.dto.dealer.GarageBenchmarkView;
@@ -31,11 +33,18 @@ import java.util.List;
  * mispriced, and what will that cost me in days".
  *
  * <p>Deliberately built out of the pieces that already exist rather than a second statistics
- * path: comparables come from {@link ComparableSliceResolver} and the displayed band from
- * {@link MarketPriceBandResolver}, the same two components behind the public consumer report.
- * A dealer and a consumer asking about the same car therefore cannot be shown different
- * numbers, and the relist-churn guard on "sold" prices applies here too — which matters more
- * for a dealer, since dealers are the ones generating that churn.
+ * path: comparables come from {@link ComparableSliceResolver}, the displayed band from
+ * {@link MarketPriceBandResolver}, and the long-stayer call from {@link MarketAgingResolver} —
+ * the same shared components behind the public consumer report. A dealer and a consumer asking
+ * about the same car therefore cannot be shown different numbers, and the relist-churn guard on
+ * "sold" prices applies here too — which matters more for a dealer, since dealers are the ones
+ * generating that churn.
+ *
+ * <p>Price and time are answered by <em>different</em> populations on purpose. The verdict on
+ * price comes from the band, which leans on recorded sales; the verdict on time comes from the
+ * live listings, because a car that has not sold cannot honestly be measured against cars that
+ * did. Both are reported, and {@code expectedDaysToSell} stays alongside them as the separate
+ * "how long until this sells" estimate it always was.
  *
  * <p><b>No usage tracking.</b> These are not user-initiated model queries: one garage view
  * would otherwise record a dozen of them and destroy the demand signal that
@@ -47,6 +56,7 @@ public class GarageBenchmarkService implements GarageBenchmarkUseCase {
 
     private final ComparableSliceResolver sliceResolver;
     private final MarketPriceBandResolver bandResolver;
+    private final MarketAgingResolver agingResolver;
     private final DealerImportedOfferQueryPort importedOfferQueryPort;
     private final DealerCarQueryPort dealerCarQueryPort;
     private final int atMarketPct;
@@ -55,12 +65,14 @@ public class GarageBenchmarkService implements GarageBenchmarkUseCase {
     public GarageBenchmarkService(
             ComparableSliceResolver sliceResolver,
             MarketPriceBandResolver bandResolver,
+            MarketAgingResolver agingResolver,
             DealerImportedOfferQueryPort importedOfferQueryPort,
             DealerCarQueryPort dealerCarQueryPort,
             @Value("${analytics.garage.at-market-pct:3}") int atMarketPct,
             @Value("${analytics.garage.off-market-pct:10}") int offMarketPct) {
         this.sliceResolver = sliceResolver;
         this.bandResolver = bandResolver;
+        this.agingResolver = agingResolver;
         this.importedOfferQueryPort = importedOfferQueryPort;
         this.dealerCarQueryPort = dealerCarQueryPort;
         this.atMarketPct = atMarketPct;
@@ -105,6 +117,7 @@ public class GarageBenchmarkService implements GarageBenchmarkUseCase {
                 .askingPrice(askingPrice)
                 .purchasePrice(purchasePrice)
                 .daysListed(daysListed)
+                .aging(MarketAging.unknown(daysListed, 0))
                 .verdict(Verdict.INSUFFICIENT_DATA);
 
         if (spec == null) {
@@ -134,7 +147,7 @@ public class GarageBenchmarkService implements GarageBenchmarkUseCase {
                 .pricePercentile(pricePercentile(askingPrice, slice))
                 .expectedDaysToSell(slice.stats().dtsMedian())
                 .expectedDaysToSellP75(expectedP75)
-                .aging(isAging(daysListed, expectedP75, slice.stats().dtsMedian()))
+                .aging(agingResolver.resolve(resolution, daysListed))
                 .marginAtAsking(margin(askingPrice, purchasePrice))
                 .marginAtMarket(band != null ? margin(band.mid(), purchasePrice) : null)
                 .verdict(verdict(deltaPct))
@@ -179,16 +192,6 @@ public class GarageBenchmarkService implements GarageBenchmarkUseCase {
         }
         long atOrBelow = asking.stream().filter(price -> price.compareTo(askingPrice) <= 0).count();
         return (int) Math.round(100.0 * atOrBelow / asking.size());
-    }
-
-    /**
-     * Aging is measured against the slow end of the slice (p75), not its median: half of all
-     * cars are expected to pass the median, so flagging there would light up half the garage
-     * and mean nothing. Falls back to the median only when p75 is unpublishable.
-     */
-    private static boolean isAging(Integer daysListed, Integer p75, Integer median) {
-        Integer threshold = p75 != null ? p75 : median;
-        return daysListed != null && threshold != null && daysListed > threshold;
     }
 
     private static BigDecimal margin(BigDecimal price, Integer purchasePrice) {

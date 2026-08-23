@@ -345,16 +345,25 @@ public interface CarOfferAnalyticsRepository extends JpaRepository<CarOfferEntit
     List<SoldCarRawProjection> findSoldOffers(@Param("filter") CarOfferFilterQuery filter);
 
     /**
-     * Active offers matching the same filter — price context (asking prices) and active
-     * counts only; never feeds days-to-sell. Active = current by definition, so no time
-     * window; see class javadoc for why there is no updated_at staleness filter.
+     * Active offers matching the same filter — price context (asking prices), active counts,
+     * and how long each has been live. Active = current by definition, so no time window;
+     * see class javadoc for why there is no updated_at staleness filter.
+     *
+     * <p>{@code daysListed} is how long the listing has been live <em>so far</em> and is
+     * deliberately not days-to-sell: these cars have not sold, so they can never feed the
+     * sold-side distribution. It exists because the live age distribution is the only
+     * well-calibrated basis for "this car has sat too long" — measuring an unsold car
+     * against sold days-to-sell is survivorship-biased and flags ~44% of all inventory
+     * (see {@code MarketAgingResolver}). Free to select: the {@code listing_created_at IS
+     * NOT NULL} filter below was already there, so this adds a column, not rows.
      */
     @Query(value = """
         SELECT
             co.engine,
             co.gearbox,
             co.km,
-            (co.prices->-1->>'price')::NUMERIC AS lastPrice
+            (co.prices->-1->>'price')::NUMERIC AS lastPrice,
+            (CURRENT_DATE - co.listing_created_at) AS daysListed
         FROM car_offers co
         WHERE co.make = :#{#filter.make}
           AND co.model = :#{#filter.model}
