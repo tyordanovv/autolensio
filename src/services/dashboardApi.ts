@@ -1,4 +1,4 @@
-import { DashboardOverviewItem, CarGenerationsResponse, CarDetailResponse } from '@/types/dashboard';
+import { DashboardOverviewItem, CarGenerationsResponse, CarDetailResponse, Confidence } from '@/types/dashboard';
 import { getAuthHeaders, authFetch } from '@/contexts/AuthContext';
 import { API_ROOT } from '@/lib/config';
 
@@ -276,15 +276,71 @@ export interface DealerImportedOfferResponse {
   make: string;
   model: string;
   name: string | null;
+  generation: string | null;
   year: number | null;
   km: number | null;
+  ps: number | null;
+  fuel: string | null;
+  gearbox: string | null;
+  allWheelDrive: boolean | null;
   price: number | null;
   status: 'FOR_SALE' | 'DELISTED';
+  listedAt: string | null;
   delistedAt: string | null;
+  /** Days live so far while FOR_SALE; days it took to close once DELISTED. */
+  daysListed: number | null;
   photoUrl: string | null;
   offerUrl: string;
   purchasePrice: number | null;
   importedAt: string;
+}
+
+/** Which rung of the comparables ladder the verdict below is based on. */
+export type ComparableScope = 'SPEC' | 'PS_RELAXED' | 'YEAR_WIDENED' | 'GENERATION';
+
+export type GarageVerdict =
+  | 'UNDERPRICED'
+  | 'BELOW_MARKET'
+  | 'AT_MARKET'
+  | 'ABOVE_MARKET'
+  | 'OVERPRICED'
+  | 'INSUFFICIENT_DATA';
+
+/**
+ * The filter the verdict was computed over. Never rebuild these values locally — the
+ * drill-down must show the same population the verdict came from, and the ladder that
+ * picked them lives on the server.
+ */
+export interface GarageAnalyticsLink extends CarDetailFilters {
+  make: string;
+  model: string;
+  generation: string;
+}
+
+export interface GarageBenchmarkResponse {
+  source: 'IMPORTED' | 'MANUAL';
+  itemId: number;
+  scope: ComparableScope | null;
+  soldCount: number;
+  activeCount: number;
+  priceConfidence: Confidence | null;
+  velocityConfidence: Confidence | null;
+  verdict: GarageVerdict;
+  askingPrice: number | null;
+  marketLow: number | null;
+  marketMid: number | null;
+  marketHigh: number | null;
+  bandSource: 'SOLD' | 'SOLD_THIN' | 'LISTING_ANCHORED' | null;
+  priceDeltaPct: number | null;
+  pricePercentile: number | null;
+  expectedDaysToSell: number | null;
+  expectedDaysToSellP75: number | null;
+  daysListed: number | null;
+  aging: boolean;
+  purchasePrice: number | null;
+  marginAtAsking: number | null;
+  marginAtMarket: number | null;
+  analyticsLink: GarageAnalyticsLink | null;
 }
 
 const IMPORTS_BASE = `${API_ROOT}/dealer/imports`;
@@ -345,6 +401,28 @@ export const refreshImportedOffer = async (id: number): Promise<DealerImportedOf
   });
   if (!response.ok) throw new Error(await extractApiError(response));
   return response.json();
+};
+
+// One call for the whole garage rather than one per card: the comparable queries behind it
+// are cached per filter server-side, so resolving the inventory together is far cheaper than
+// resolving it a card at a time.
+export const fetchGarageBenchmarks = async (): Promise<GarageBenchmarkResponse[]> => {
+  const response = await authFetch(`${API_ROOT}/dealer/garage/benchmarks`, {
+    headers: { ...getAuthHeaders(), 'ngrok-skip-browser-warning': 'true' },
+  });
+  if (!response.ok) throw new Error(await extractApiError(response));
+  return response.json();
+};
+
+/** Builds the analytics deep link for a benchmark, preserving the exact slice it was scored on. */
+export const analyticsLinkToPath = (link: GarageAnalyticsLink): string => {
+  const params = new URLSearchParams();
+  const { make, model, generation, ...filters } = link;
+  Object.entries(filters).forEach(([key, value]) => {
+    if (value != null && value !== '') params.set(key, String(value));
+  });
+  const qs = params.toString();
+  return `/analytics/${encodeURIComponent(make)}/${encodeURIComponent(model)}/${encodeURIComponent(generation)}${qs ? `?${qs}` : ''}`;
 };
 
 export const fetchCarDetail = async (make: string, model: string, generation: string, filters?: CarDetailFilters): Promise<CarDetailResponse> => {

@@ -1,5 +1,5 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { fetchDashboardOverview, fetchCarGenerations, fetchCarDetail, fetchUserProfile, completeOnboardingTour, CarDetailFilters, fetchAnalyticsConfigurations, createAnalyticsConfiguration, deleteAnalyticsConfiguration, CreateAnalyticsConfigurationRequest, fetchDealerCars, createDealerCar, updateDealerCar, SaveDealerCarRequest, startDealerImport, fetchImportStatus, fetchDealerImports, updateImportedOfferPurchasePrice, refreshImportedOffer, updateEmailPreferences } from '@/services/dashboardApi';
+import { fetchDashboardOverview, fetchCarGenerations, fetchCarDetail, fetchUserProfile, completeOnboardingTour, CarDetailFilters, fetchAnalyticsConfigurations, createAnalyticsConfiguration, deleteAnalyticsConfiguration, CreateAnalyticsConfigurationRequest, fetchDealerCars, createDealerCar, updateDealerCar, SaveDealerCarRequest, startDealerImport, fetchImportStatus, fetchDealerImports, updateImportedOfferPurchasePrice, refreshImportedOffer, updateEmailPreferences, fetchGarageBenchmarks } from '@/services/dashboardApi';
 
 export const useDashboardOverview = () => {
   return useQuery({
@@ -160,5 +160,17 @@ export const useRefreshImportedOffer = () => {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['dealerImports'] });
     },
+  });
+};
+
+// Market verdicts for the whole garage. Deliberately a separate query from the two
+// inventory lists: it is slower (it resolves comparables per car) and must never hold
+// up rendering the cars themselves, so the page shows inventory first and folds the
+// verdicts in as they arrive.
+export const useGarageBenchmarks = () => {
+  return useQuery({
+    queryKey: ['garageBenchmarks'],
+    queryFn: fetchGarageBenchmarks,
+    staleTime: 5 * 60 * 1000,
   });
 };

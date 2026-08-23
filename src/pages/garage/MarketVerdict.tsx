@@ -1,0 +1,157 @@
+import { useTranslation } from 'react-i18next';
+import { Link } from 'react-router-dom';
+import { ArrowRight, TrendingUp, Clock, AlertTriangle } from 'lucide-react';
+import {
+  GarageBenchmarkResponse,
+  GarageVerdict,
+  analyticsLinkToPath,
+} from '@/services/dashboardApi';
+import {
+  Tooltip as UITooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from '@/components/ui/tooltip';
+
+/**
+ * Colour is the whole point of the pill: a dealer scans a grid of cards and should be able to
+ * spot the problem ones without reading. Under- and over-market share the amber "worth a look"
+ * treatment because both cost money — one in margin, the other in days.
+ */
+const VERDICT_STYLE: Record<GarageVerdict, string> = {
+  UNDERPRICED:       'bg-amber-500/15 text-amber-600 dark:text-amber-400 border-amber-500/30',
+  BELOW_MARKET:      'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-500/30',
+  AT_MARKET:         'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-500/30',
+  ABOVE_MARKET:      'bg-amber-500/15 text-amber-600 dark:text-amber-400 border-amber-500/30',
+  OVERPRICED:        'bg-destructive/15 text-destructive border-destructive/30',
+  INSUFFICIENT_DATA: 'bg-muted text-muted-foreground border-border',
+};
+
+const money = (value: number | null | undefined) =>
+  value == null ? '—' : `${Math.round(value).toLocaleString('bg-BG')} €`;
+
+const signed = (value: number) => (value >= 0 ? `+${value}` : `${value}`);
+
+/**
+ * Position of the asking price inside the band, as a percentage of the track width.
+ * Clamped so a wildly off price still renders at an edge instead of overflowing the card.
+ */
+const markerPosition = (price: number, low: number, high: number): number => {
+  if (high <= low) return 50;
+  return Math.min(100, Math.max(0, ((price - low) / (high - low)) * 100));
+};
+
+interface Props {
+  benchmark: GarageBenchmarkResponse | undefined;
+  loading: boolean;
+}
+
+const MarketVerdict = ({ benchmark, loading }: Props) => {
+  const { t } = useTranslation();
+
+  if (loading) {
+    return <div className="h-16 rounded-lg bg-muted/40 animate-pulse" aria-hidden />;
+  }
+  if (!benchmark) return null;
+
+  const {
+    verdict, priceDeltaPct, pricePercentile, askingPrice,
+    marketLow, marketMid, marketHigh, bandSource, scope,
+    expectedDaysToSell, daysListed, aging, marginAtMarket, analyticsLink,
+  } = benchmark;
+
+  const hasBand = marketLow != null && marketMid != null && marketHigh != null;
+
+  return (
+    <div className="rounded-lg border border-border/60 bg-muted/20 p-3 space-y-2.5">
+
+      <div className="flex items-center justify-between gap-2">
+        <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold border ${VERDICT_STYLE[verdict]}`}>
+          {t(`verdict.${verdict}`)}
+          {priceDeltaPct != null && verdict !== 'AT_MARKET' && (
+            <span className="ml-1 tabular-nums">{signed(priceDeltaPct)}%</span>
+          )}
+        </span>
+        {scope && scope !== 'SPEC' && (
+          <TooltipProvider>
+            <UITooltip>
+              <TooltipTrigger asChild>
+                <span className="text-[10px] uppercase tracking-wide text-muted-foreground cursor-help">
+                  {t(`verdictScope.${scope}Short`)}
+                </span>
+              </TooltipTrigger>
+              <TooltipContent className="max-w-64 text-xs leading-relaxed">
+                {t(`verdictScope.${scope}`)}
+              </TooltipContent>
+            </UITooltip>
+          </TooltipProvider>
+        )}
+      </div>
+
+      {hasBand && askingPrice != null && (
+        <div className="space-y-1">
+          {/* The band as a track with the dealer's own price on it — the fastest read of
+              "where am I" there is, and it also shows how wide the market's spread is. */}
+          <div className="relative h-1.5 rounded-full bg-gradient-to-r from-emerald-500/40 via-muted-foreground/30 to-destructive/40">
+            <span
+              className="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-3 h-3 rounded-full border-2 border-background bg-foreground shadow"
+              style={{ left: `${markerPosition(askingPrice, marketLow, marketHigh)}%` }}
+              aria-hidden
+            />
+          </div>
+          <div className="flex justify-between text-[10px] text-muted-foreground tabular-nums">
+            <span>{money(marketLow)}</span>
+            <span className="font-medium text-foreground">{money(marketMid)}</span>
+            <span>{money(marketHigh)}</span>
+          </div>
+        </div>
+      )}
+
+      <div className="space-y-1 text-xs text-muted-foreground">
+        {pricePercentile != null && (
+          <p className="flex items-center gap-1.5">
+            <TrendingUp className="h-3 w-3 shrink-0" />
+            {t('verdictDetail.percentile', { pct: pricePercentile })}
+          </p>
+        )}
+        {expectedDaysToSell != null && (
+          <p className={`flex items-center gap-1.5 ${aging ? 'text-amber-600 dark:text-amber-400' : ''}`}>
+            {aging ? <AlertTriangle className="h-3 w-3 shrink-0" /> : <Clock className="h-3 w-3 shrink-0" />}
+            {daysListed != null
+              ? t('verdictDetail.daysVsMarket', { expected: expectedDaysToSell, actual: daysListed })
+              : t('verdictDetail.daysExpected', { expected: expectedDaysToSell })}
+          </p>
+        )}
+        {marginAtMarket != null && (
+          <p className="flex items-center gap-1.5">
+            <span className="w-3 shrink-0" aria-hidden />
+            {t('verdictDetail.marginAtMarket')}:{' '}
+            <span className={marginAtMarket >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-destructive'}>
+              {marginAtMarket >= 0 ? '+' : ''}{money(marginAtMarket)}
+            </span>
+          </p>
+        )}
+        {verdict === 'INSUFFICIENT_DATA' && (
+          <p>{t('verdictDetail.insufficient')}</p>
+        )}
+        {/* The band leaning on live listings rather than recorded sales is a real caveat,
+            not a footnote — say it wherever the numbers are shown. */}
+        {bandSource === 'LISTING_ANCHORED' && (
+          <p className="italic">{t('verdictDetail.listingAnchored')}</p>
+        )}
+      </div>
+
+      {analyticsLink && (
+        <Link
+          to={analyticsLinkToPath(analyticsLink)}
+          className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline"
+        >
+          {t('verdictDetail.openAnalytics')}
+          <ArrowRight className="h-3 w-3" />
+        </Link>
+      )}
+    </div>
+  );
+};
+
+export default MarketVerdict;

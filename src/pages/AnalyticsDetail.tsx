@@ -1,4 +1,4 @@
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useMemo } from 'react';
 import { useParams, Link, useNavigate, useLocation } from 'react-router-dom';
 import DashboardLayout from '@/components/layout/DashboardLayout';
 import ConfidenceDot from '@/components/dashboard/ConfidenceDot';
@@ -165,15 +165,49 @@ const HeadlineStats = ({ stats }: { stats: StatsBlock }) => {
   );
 };
 
+const NUMERIC_FILTER_KEYS = ['minPs', 'maxPs', 'minYear', 'maxYear', 'minKm', 'maxKm'] as const;
+
+/** Reads `?minPs=…&fuel=…` into filters. Returns null when the URL carries none at all. */
+const filtersFromSearch = (search: string): CarDetailFilters | null => {
+  const params = new URLSearchParams(search);
+  const filters: CarDetailFilters = {};
+
+  NUMERIC_FILTER_KEYS.forEach(key => {
+    const raw = params.get(key);
+    if (raw == null || raw === '') return;
+    const parsed = Number(raw);
+    if (Number.isFinite(parsed)) filters[key] = parsed;
+  });
+  const fuel = params.get('fuel');
+  if (fuel) filters.fuel = fuel;
+  const gearbox = params.get('gearbox');
+  if (gearbox) filters.gearbox = gearbox;
+  const awd = params.get('allWheelDrive');
+  if (awd === 'true' || awd === 'false') filters.allWheelDrive = awd === 'true';
+
+  return Object.keys(filters).length > 0 ? filters : null;
+};
+
 const AnalyticsDetail = () => {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const location = useLocation();
   const { make = '', model = '', generation = '' } = useParams();
 
-  const stateFilters = (location.state as { filters?: CarDetailFilters } | null)?.filters ?? {};
-  const [filters, setFilters] = useState<CarDetailFilters>(stateFilters);
-  const [draft, setDraft] = useState<CarDetailFilters>(stateFilters);
+  // Filters may arrive two ways: router state (in-app navigation that already holds the
+  // object) or the query string. The query string wins because it is the shareable,
+  // refresh-surviving form — the garage's "open analytics" link builds one so the page the
+  // dealer lands on shows exactly the slice their car's verdict was scored against.
+  const initialFilters = useMemo(
+    () => filtersFromSearch(location.search)
+      ?? (location.state as { filters?: CarDetailFilters } | null)?.filters
+      ?? {},
+    // deliberately snapshot-once: after mount, filter state is owned by this component
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [],
+  );
+  const [filters, setFilters] = useState<CarDetailFilters>(initialFilters);
+  const [draft, setDraft] = useState<CarDetailFilters>(initialFilters);
   const [saveOpen, setSaveOpen] = useState(false);
   const [configName, setConfigName] = useState('');
   const [failedImageUrl, setFailedImageUrl] = useState<string | null>(null);

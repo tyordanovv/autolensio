@@ -1,12 +1,13 @@
 import { useState, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import DashboardLayout from '@/components/layout/DashboardLayout';
-import { useDealerCars, useCreateDealerCar, useUpdateDealerCar, useCarGenerations, useDealerImports, useRefreshImportedOffer } from '@/hooks/useDashboard';
+import { useDealerCars, useCreateDealerCar, useUpdateDealerCar, useCarGenerations, useDealerImports, useRefreshImportedOffer, useGarageBenchmarks } from '@/hooks/useDashboard';
 import { isSessionExpiredError } from '@/contexts/AuthContext';
-import { DealerCarResponse, DealerImportedOfferResponse, SaveDealerCarRequest } from '@/services/dashboardApi';
+import { DealerCarResponse, DealerImportedOfferResponse, GarageBenchmarkResponse, SaveDealerCarRequest } from '@/services/dashboardApi';
 import { CarGenerationDto } from '@/types/dashboard';
 import ImportDialog from '@/pages/garage/ImportDialog';
 import PurchasePriceDialog from '@/pages/garage/PurchasePriceDialog';
+import MarketVerdict from '@/pages/garage/MarketVerdict';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -81,8 +82,13 @@ interface GarageCardItem {
   soldAt?: string | null;
   offerUrl?: string | null;
   editable: boolean;
+  /** `${source}-${id}` — how a card finds its market verdict in the benchmarks response. */
+  benchmarkKey: string;
   raw: DealerCarResponse | DealerImportedOfferResponse;
 }
+
+const benchmarkKeyOf = (benchmark: GarageBenchmarkResponse) =>
+  `${benchmark.source}-${benchmark.itemId}`;
 
 const manualCarToItem = (car: DealerCarResponse): GarageCardItem => ({
   id: `manual-${car.id}`,
@@ -104,6 +110,7 @@ const manualCarToItem = (car: DealerCarResponse): GarageCardItem => ({
   soldAt: car.soldAt,
   offerUrl: null,
   editable: true,
+  benchmarkKey: `MANUAL-${car.id}`,
   raw: car,
 });
 
@@ -112,9 +119,15 @@ const importedOfferToItem = (offer: DealerImportedOfferResponse): GarageCardItem
   source: 'imported',
   make: offer.make,
   model: offer.model,
-  generation: null,
+  // spec now comes back from the API alongside the offer, so an imported card is no
+  // longer thinner than a hand-entered one
+  generation: offer.generation,
   year: offer.year,
   km: offer.km,
+  ps: offer.ps,
+  fuelType: offer.fuel,
+  gearbox: offer.gearbox,
+  awd: offer.allWheelDrive,
   price: offer.price,
   purchasePrice: offer.purchasePrice,
   status: offer.status,
@@ -123,6 +136,7 @@ const importedOfferToItem = (offer: DealerImportedOfferResponse): GarageCardItem
   soldAt: offer.delistedAt,
   offerUrl: offer.offerUrl,
   editable: false,
+  benchmarkKey: `IMPORTED-${offer.id}`,
   raw: offer,
 });
 
@@ -271,6 +285,7 @@ const Garage = () => {
   const { t, i18n } = useTranslation();
   const { data: cars, isLoading, error } = useDealerCars();
   const { data: importedOffers, isLoading: isImportsLoading } = useDealerImports();
+  const { data: benchmarks, isLoading: isBenchmarksLoading } = useGarageBenchmarks();
   const { data: generations } = useCarGenerations();
   const createMutation = useCreateDealerCar();
   const updateMutation = useUpdateDealerCar();
@@ -288,6 +303,11 @@ const Garage = () => {
     ...(cars ?? []).map(manualCarToItem),
     ...(importedOffers ?? []).map(importedOfferToItem),
   ], [cars, importedOffers]);
+
+  const benchmarksByKey = useMemo(
+    () => new Map((benchmarks ?? []).map(b => [benchmarkKeyOf(b), b])),
+    [benchmarks],
+  );
 
   /* search filters the visible grid only — stats above stay based on the full inventory */
   const filteredItems = useMemo(() => {
@@ -329,8 +349,13 @@ const Garage = () => {
     const avgDays = withDays.length
       ? Math.round(withDays.reduce((s, i) => s + (i.daysOnMarket ?? 0), 0) / withDays.length)
       : 0;
-    return { total, sold, avgDays };
-  }, [items]);
+    // The one number worth acting on today: cars whose price is well off the market, or that
+    // have already outlasted the slow end of their slice's sell time.
+    const needsAttention = (benchmarks ?? []).filter(
+      b => b.verdict === 'OVERPRICED' || b.verdict === 'UNDERPRICED' || b.aging,
+    ).length;
+    return { total, sold, avgDays, needsAttention };
+  }, [items, benchmarks]);
 
   /* form handlers */
   const openAdd = () => { setEditTarget(null); setForm(emptyForm()); setDialogOpen(true); };
@@ -438,10 +463,11 @@ const Garage = () => {
           </div>
         </div>
 
-        <div data-tour="garage-cars" className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4">
+        <div data-tour="garage-cars" className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
           <StatCard label={t('garage.title')}        value={combinedLoading ? '—' : String(stats.total)} />
           <StatCard label={t('garage.statusSold')}   value={combinedLoading ? '—' : String(stats.sold)} />
           <StatCard label={t('garage.daysOnMarket')} value={combinedLoading ? '—' : stats.avgDays > 0 ? `${stats.avgDays}д` : '—'} />
+          <StatCard label={t('garage.needsAttention')} value={isBenchmarksLoading ? '—' : String(stats.needsAttention)} />
         </div>
 
         {!combinedLoading && items.length > 0 && (
@@ -495,6 +521,8 @@ const Garage = () => {
                 onEditPurchasePrice={setPurchasePriceTarget}
                 onRefresh={handleRefreshOffer}
                 isRefreshing={refreshMutation.isPending && refreshMutation.variables === (item.raw as DealerImportedOfferResponse).id}
+                benchmark={benchmarksByKey.get(item.benchmarkKey)}
+                benchmarksLoading={isBenchmarksLoading}
                 fmt={fmt}
                 t={t}
               />
@@ -541,11 +569,16 @@ interface CarCardProps {
   onEditPurchasePrice: (offer: DealerImportedOfferResponse) => void;
   onRefresh: (offer: DealerImportedOfferResponse) => void;
   isRefreshing: boolean;
+  benchmark: GarageBenchmarkResponse | undefined;
+  benchmarksLoading: boolean;
   fmt: (iso: string | null | undefined) => string | null;
   t: (key: string) => string;
 }
 
-const CarCard = ({ item, index, onEdit, onEditPurchasePrice, onRefresh, isRefreshing, fmt, t }: CarCardProps) => {
+const CarCard = ({
+  item, index, onEdit, onEditPurchasePrice, onRefresh, isRefreshing,
+  benchmark, benchmarksLoading, fmt, t,
+}: CarCardProps) => {
   const isImported = item.source === 'imported';
   const isClosed = item.status === 'SOLD' || item.status === 'DELISTED';
   const meta = isImported
@@ -717,6 +750,12 @@ const CarCard = ({ item, index, onEdit, onEditPurchasePrice, onRefresh, isRefres
           </Button>
         )}
       </div>
+
+      {/* Only cars still on the market get a verdict — the API does not score closed ones,
+          because their asking price is history and "sold" here means "delisted at ask". */}
+      {!isClosed && (
+        <MarketVerdict benchmark={benchmark} loading={benchmarksLoading && !benchmark} />
+      )}
 
       </div>
     </div>
