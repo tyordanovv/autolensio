@@ -131,6 +131,14 @@ analytics:
     # [high-km-bucket-from, open-top-km-from) and [open-top-km-from, ∞).
     high-km-bucket-from: 250000
     open-top-km-from: 300000
+  garage:
+    # Verdict bands for a dealer's own car, as a percent gap between its asking price and the
+    # median of its comparable slice. Within ±at-market-pct reads as "at market"; beyond
+    # ±off-market-pct as under-/overpriced; the steps in between are the normal haggling range.
+    # Deliberately wider than they look: the band median already carries sampling noise, and a
+    # verdict that flips on a €150 move would train dealers to ignore it.
+    at-market-pct: ${GARAGE_AT_MARKET_PCT:3}
+    off-market-pct: ${GARAGE_OFF_MARKET_PCT:10}
   market-movers:
     # Trailing window the monthly campaign's "fastest mover" story ranks over.
     window-days: 30

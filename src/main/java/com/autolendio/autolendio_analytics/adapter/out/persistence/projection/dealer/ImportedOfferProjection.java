@@ -11,10 +11,16 @@ public interface ImportedOfferProjection {
     String getMake();
     String getModel();
     String getName();
+    String getGeneration();
     Integer getYear();
     Integer getKm();
+    Integer getPs();
+    String getFuel();
+    String getGearbox();
+    Boolean getAllWheelDrive();
     BigDecimal getLastPrice();
     Boolean getForSale();
+    LocalDate getListedAt();
     LocalDate getDelistedAt();
     String getPhotoUrl();
     String getOfferUrl();

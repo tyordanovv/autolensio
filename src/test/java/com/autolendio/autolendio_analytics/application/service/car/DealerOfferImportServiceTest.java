@@ -77,8 +77,9 @@ class DealerOfferImportServiceTest {
     }
 
     private static DealerImportedOfferView importedOfferView(Long id, String platformId, String offerUrl) {
-        return new DealerImportedOfferView(id, 10L, platformId, "bmw", "X3", null, 2018, 165000,
-                new BigDecimal("15200"), true, null, null, offerUrl, null, Instant.now());
+        return new DealerImportedOfferView(id, 10L, platformId, "bmw", "X3", null,
+                "G01", 2018, 165000, 190, "diesel", "automatic", false,
+                new BigDecimal("15200"), true, null, null, null, offerUrl, null, Instant.now());
     }
 
     @Test
