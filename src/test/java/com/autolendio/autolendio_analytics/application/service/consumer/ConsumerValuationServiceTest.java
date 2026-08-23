@@ -1,5 +1,7 @@
 package com.autolendio.autolendio_analytics.application.service.consumer;
 
+import com.autolendio.autolendio_analytics.application.comparables.ComparableSliceResolver;
+import com.autolendio.autolendio_analytics.application.comparables.MarketPriceBandResolver;
 import com.autolendio.autolendio_analytics.application.dto.consumer.ConsumerValuationCommand;
 import com.autolendio.autolendio_analytics.application.dto.model.ActiveCarRaw;
 import com.autolendio.autolendio_analytics.application.dto.model.CarOfferFilterQuery;
@@ -56,14 +58,15 @@ class ConsumerValuationServiceTest {
         service = new ConsumerValuationService(
                 leadQueryPort,
                 leadCommandPort,
-                analyticsQueryPort,
-                generationQueryPort,
-                new SoldCarAnalyticsCalculator(new ConfigStatsFactory(5, 15, 5, 15)),
-                new ConsumerPriceBandResolver(8, 8.0),
+                new ComparableSliceResolver(
+                        analyticsQueryPort,
+                        generationQueryPort,
+                        new SoldCarAnalyticsCalculator(new ConfigStatsFactory(5, 15, 5, 15)),
+                        250_000,
+                        300_000),
+                new MarketPriceBandResolver(8, 8.0),
                 new ConsumerReportEmailTemplates("", "https://autolensio.com"),
-                emailPort,
-                250_000,
-                300_000);
+                emailPort);
     }
 
     @Test

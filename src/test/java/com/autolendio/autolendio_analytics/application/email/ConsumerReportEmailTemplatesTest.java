@@ -1,6 +1,7 @@
 package com.autolendio.autolendio_analytics.application.email;
 
-import com.autolendio.autolendio_analytics.application.dto.consumer.ConsumerPriceBand;
+import com.autolendio.autolendio_analytics.application.comparables.ComparableScope;
+import com.autolendio.autolendio_analytics.application.dto.comparables.MarketPriceBand;
 import com.autolendio.autolendio_analytics.application.dto.consumer.ConsumerReportData;
 import com.autolendio.autolendio_analytics.application.dto.consumer.ConsumerValuationCommand;
 import com.autolendio.autolendio_analytics.application.dto.model.CarOfferFilterQuery;
@@ -45,12 +46,12 @@ class ConsumerReportEmailTemplatesTest {
         return stats(0, 0, null, null, null, null, Confidence.RED);
     }
 
-    private static ConsumerPriceBand band(String low, String mid, String high, ConsumerPriceBand.Source source) {
-        return new ConsumerPriceBand(new BigDecimal(low), new BigDecimal(mid), new BigDecimal(high), source);
+    private static MarketPriceBand band(String low, String mid, String high, MarketPriceBand.Source source) {
+        return new MarketPriceBand(new BigDecimal(low), new BigDecimal(mid), new BigDecimal(high), source);
     }
 
     private static ConsumerReportData data(ConfigStatsView slice, ConfigStatsView model,
-                                           ConsumerPriceBand band, ConsumerReportData.Scope scope) {
+                                           MarketPriceBand band, ComparableScope scope) {
         return new ConsumerReportData(slice, model, band, scope, SLICE_FILTER);
     }
 
@@ -58,8 +59,8 @@ class ConsumerReportEmailTemplatesTest {
         return data(
                 stats(20, 10, "11000", "12500", "14000", 25, Confidence.GREEN),
                 stats(80, 40, "9000", "12000", "15000", 30, Confidence.GREEN),
-                band("11000", "12500", "14000", ConsumerPriceBand.Source.SOLD),
-                ConsumerReportData.Scope.SPEC);
+                band("11000", "12500", "14000", MarketPriceBand.Source.SOLD),
+                ComparableScope.SPEC);
     }
 
     @Test
@@ -89,7 +90,7 @@ class ConsumerReportEmailTemplatesTest {
     @Test
     void showsNoDataMessageWhenThereIsNoBand() {
         EmailMessage msg = templates.sellValuationReport(CAR,
-                data(emptyStats(), emptyStats(), null, ConsumerReportData.Scope.GENERATION));
+                data(emptyStats(), emptyStats(), null, ComparableScope.GENERATION));
 
         String body = msg.htmlBody();
         assertTrue(body.contains("Няма достатъчно данни"));
@@ -103,8 +104,8 @@ class ConsumerReportEmailTemplatesTest {
         ConsumerReportData report = data(
                 stats(2, 6, "25000", "25000", "25000", null, Confidence.AMBER),
                 stats(80, 40, "9000", "12000", "15000", 30, Confidence.GREEN),
-                band("18400", "18400", "18400", ConsumerPriceBand.Source.LISTING_ANCHORED),
-                ConsumerReportData.Scope.SPEC);
+                band("18400", "18400", "18400", MarketPriceBand.Source.LISTING_ANCHORED),
+                ComparableScope.SPEC);
 
         String body = templates.sellValuationReport(CAR, report).htmlBody();
         assertTrue(body.contains("18 400 €"));
@@ -118,8 +119,8 @@ class ConsumerReportEmailTemplatesTest {
         ConsumerReportData report = data(
                 stats(6, 0, "11000", "12500", "14000", 25, Confidence.AMBER),
                 stats(80, 40, "9000", "12000", "15000", 30, Confidence.GREEN),
-                band("11000", "12500", "14000", ConsumerPriceBand.Source.SOLD_THIN),
-                ConsumerReportData.Scope.SPEC);
+                band("11000", "12500", "14000", MarketPriceBand.Source.SOLD_THIN),
+                ComparableScope.SPEC);
 
         String body = templates.sellValuationReport(CAR, report).htmlBody();
         assertTrue(body.contains("реално продадени"));
@@ -135,8 +136,8 @@ class ConsumerReportEmailTemplatesTest {
         ConsumerReportData report = data(
                 stats(20, 10, "11000", "12500", "14000", 25, Confidence.GREEN),
                 stats(80, 40, "9000", "12000", "15000", 30, Confidence.GREEN),
-                band("11000", "12500", "14000", ConsumerPriceBand.Source.SOLD),
-                ConsumerReportData.Scope.PS_RELAXED);
+                band("11000", "12500", "14000", MarketPriceBand.Source.SOLD),
+                ComparableScope.PS_RELAXED);
 
         String body = templates.sellValuationReport(withPs, report).htmlBody();
         assertTrue(body.contains("всички мощностни варианти"));
@@ -148,8 +149,8 @@ class ConsumerReportEmailTemplatesTest {
         ConsumerReportData report = data(
                 stats(20, 10, "11000", "12500", "14000", 25, Confidence.GREEN),
                 stats(80, 40, "9000", "12000", "15000", 30, Confidence.GREEN),
-                band("11000", "12500", "14000", ConsumerPriceBand.Source.SOLD),
-                ConsumerReportData.Scope.YEAR_WIDENED);
+                band("11000", "12500", "14000", MarketPriceBand.Source.SOLD),
+                ComparableScope.YEAR_WIDENED);
 
         String body = templates.sellValuationReport(CAR, report).htmlBody();
         assertTrue(body.contains("близки години"));
@@ -161,8 +162,8 @@ class ConsumerReportEmailTemplatesTest {
         ConsumerReportData report = data(
                 stats(80, 40, "9000", "12000", "15000", 30, Confidence.GREEN),
                 stats(80, 40, "9000", "12000", "15000", 30, Confidence.GREEN),
-                band("9000", "12000", "15000", ConsumerPriceBand.Source.SOLD),
-                ConsumerReportData.Scope.GENERATION);
+                band("9000", "12000", "15000", MarketPriceBand.Source.SOLD),
+                ComparableScope.GENERATION);
 
         String body = templates.sellValuationReport(CAR, report).htmlBody();
         assertTrue(body.contains("12 000 €"));
@@ -196,7 +197,7 @@ class ConsumerReportEmailTemplatesTest {
                 "<script>alert(1)</script>", "3\"Series", "F30", "diesel", null, 2016, null, null);
 
         String body = templates.sellValuationReport(hostile,
-                data(emptyStats(), emptyStats(), null, ConsumerReportData.Scope.GENERATION)).htmlBody();
+                data(emptyStats(), emptyStats(), null, ComparableScope.GENERATION)).htmlBody();
         assertFalse(body.contains("<script>"));
         assertTrue(body.contains("&lt;script&gt;"));
         assertTrue(body.contains("3&quot;Series"));
@@ -224,7 +225,7 @@ class ConsumerReportEmailTemplatesTest {
                 new BigDecimal("9000"), new BigDecimal("12000"), new BigDecimal("15000"),
                 new BigDecimal("13200"), 10, Confidence.GREEN);
 
-        ConsumerReportData report = data(emptyStats(), modelStats, null, ConsumerReportData.Scope.GENERATION);
+        ConsumerReportData report = data(emptyStats(), modelStats, null, ComparableScope.GENERATION);
 
         String body = templates.buyValuationReport(CAR, report).htmlBody();
         assertTrue(body.contains("10% над"));
@@ -240,7 +241,7 @@ class ConsumerReportEmailTemplatesTest {
                 new ConsumerReportEmailTemplates("https://autolensio.com/logo.png", "https://autolensio.com");
 
         String body = withLogo.sellValuationReport(CAR,
-                data(emptyStats(), emptyStats(), null, ConsumerReportData.Scope.GENERATION)).htmlBody();
+                data(emptyStats(), emptyStats(), null, ComparableScope.GENERATION)).htmlBody();
         assertTrue(body.contains("<img src=\"https://autolensio.com/logo.png\""));
         assertFalse(body.contains("<h1"));
     }
@@ -248,7 +249,7 @@ class ConsumerReportEmailTemplatesTest {
     @Test
     void rendersTextHeaderWhenNoLogoConfigured() {
         String body = templates.sellValuationReport(CAR,
-                data(emptyStats(), emptyStats(), null, ConsumerReportData.Scope.GENERATION)).htmlBody();
+                data(emptyStats(), emptyStats(), null, ComparableScope.GENERATION)).htmlBody();
         assertTrue(body.contains(">Autolensio</h1>"));
         assertFalse(body.contains("<img"));
     }

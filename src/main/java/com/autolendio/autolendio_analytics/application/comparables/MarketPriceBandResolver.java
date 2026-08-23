@@ -1,6 +1,6 @@
-package com.autolendio.autolendio_analytics.application.service.consumer;
+package com.autolendio.autolendio_analytics.application.comparables;
 
-import com.autolendio.autolendio_analytics.application.dto.consumer.ConsumerPriceBand;
+import com.autolendio.autolendio_analytics.application.dto.comparables.MarketPriceBand;
 import com.autolendio.autolendio_analytics.application.util.PercentileMath;
 import com.autolendio.autolendio_analytics.domain.model.analytics.ConfigStatsView;
 import org.springframework.beans.factory.annotation.Value;
@@ -23,7 +23,7 @@ import java.util.List;
  * live listings.
  */
 @Component
-public class ConsumerPriceBandResolver {
+public class MarketPriceBandResolver {
 
     /** Below this many asking prices the asking median is too noisy to veto a sold band. */
     private static final int MIN_ASKING_FOR_SANITY_CHECK = 3;
@@ -33,7 +33,7 @@ public class ConsumerPriceBandResolver {
     private final int minSoldForSoldBand;
     private final double defaultDiscountPct;
 
-    public ConsumerPriceBandResolver(
+    public MarketPriceBandResolver(
             @Value("${analytics.consumer-valuation.min-sold-for-sold-band:8}") int minSoldForSoldBand,
             @Value("${analytics.consumer-valuation.negotiation-discount-pct:8}") double defaultDiscountPct) {
         this.minSoldForSoldBand = minSoldForSoldBand;
@@ -48,7 +48,7 @@ public class ConsumerPriceBandResolver {
      *                      negotiation discount when available
      * @return the band to display, or null when the slice has no price signal at all
      */
-    public ConsumerPriceBand resolve(ConfigStatsView sliceStats,
+    public MarketPriceBand resolve(ConfigStatsView sliceStats,
                                      List<BigDecimal> soldPrices,
                                      List<BigDecimal> askingPrices,
                                      ConfigStatsView modelStats) {
@@ -61,7 +61,7 @@ public class ConsumerPriceBandResolver {
                 && sliceStats.priceMedian().compareTo(sliceStats.askingMedian()) > 0;
 
         if (sold.size() >= minSoldForSoldBand && !soldContradictsAsking) {
-            return band(sold, ConsumerPriceBand.Source.SOLD);
+            return band(sold, MarketPriceBand.Source.SOLD);
         }
         if (!asking.isEmpty()) {
             BigDecimal factor = discountFactor(modelStats);
@@ -72,16 +72,16 @@ public class ConsumerPriceBandResolver {
             if (!soldContradictsAsking) {
                 pool.addAll(sold);
             }
-            return band(pool.stream().sorted().toList(), ConsumerPriceBand.Source.LISTING_ANCHORED);
+            return band(pool.stream().sorted().toList(), MarketPriceBand.Source.LISTING_ANCHORED);
         }
         if (!sold.isEmpty()) {
-            return band(sold, ConsumerPriceBand.Source.SOLD_THIN);
+            return band(sold, MarketPriceBand.Source.SOLD_THIN);
         }
         return null;
     }
 
-    private static ConsumerPriceBand band(List<BigDecimal> sortedPrices, ConsumerPriceBand.Source source) {
-        return new ConsumerPriceBand(
+    private static MarketPriceBand band(List<BigDecimal> sortedPrices, MarketPriceBand.Source source) {
+        return new MarketPriceBand(
                 PercentileMath.percentilePrice(sortedPrices, 0.25),
                 PercentileMath.percentilePrice(sortedPrices, 0.5),
                 PercentileMath.percentilePrice(sortedPrices, 0.75),

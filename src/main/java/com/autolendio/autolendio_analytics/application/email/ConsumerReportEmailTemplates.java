@@ -1,6 +1,6 @@
 package com.autolendio.autolendio_analytics.application.email;
 
-import com.autolendio.autolendio_analytics.application.dto.consumer.ConsumerPriceBand;
+import com.autolendio.autolendio_analytics.application.dto.comparables.MarketPriceBand;
 import com.autolendio.autolendio_analytics.application.dto.consumer.ConsumerReportData;
 import com.autolendio.autolendio_analytics.application.dto.consumer.ConsumerValuationCommand;
 import com.autolendio.autolendio_analytics.domain.model.system.EmailMessage;
@@ -159,14 +159,14 @@ public class ConsumerReportEmailTemplates {
                 EmailBrand.BODY_TEXT, details);
     }
 
-    private static String priceSection(ConsumerPriceBand band, ReportCopy copy) {
+    private static String priceSection(MarketPriceBand band, ReportCopy copy) {
         if (band == null) {
             return EmailBrand.caution("""
                     <strong>Няма достатъчно данни за този модел, за да дадем надеждна оценка.</strong><br/>
                     Следим пазара непрекъснато — опитай отново след няколко седмици.
                     """);
         }
-        String explainer = band.source() == ConsumerPriceBand.Source.LISTING_ANCHORED
+        String explainer = band.source() == MarketPriceBand.Source.LISTING_ANCHORED
                 ? copy.listingPriceExplainer()
                 : copy.priceExplainer();
         return """
@@ -258,7 +258,7 @@ public class ConsumerReportEmailTemplates {
     }
 
     /** Amber caution whenever the band is not backed by a solid sold sample. */
-    private static String cautionNote(ConsumerPriceBand band) {
+    private static String cautionNote(MarketPriceBand band) {
         if (band == null || !band.lowCertainty()) {
             return "";
         }

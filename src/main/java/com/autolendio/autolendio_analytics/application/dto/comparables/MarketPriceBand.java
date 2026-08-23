@@ -1,4 +1,4 @@
-package com.autolendio.autolendio_analytics.application.dto.consumer;
+package com.autolendio.autolendio_analytics.application.dto.comparables;
 
 import java.math.BigDecimal;
 
@@ -7,7 +7,7 @@ import java.math.BigDecimal;
  * from — the report must tell the reader when the numbers rest on current listings
  * rather than recorded sales.
  */
-public record ConsumerPriceBand(
+public record MarketPriceBand(
         BigDecimal low,
         BigDecimal mid,
         BigDecimal high,
