@@ -27,6 +27,8 @@ export interface RegisterUserRequest {
    * reject a registration whose version is missing or not the current one.
    */
   acceptedTermsVersion: string;
+  /** Opt-in to marketing/campaign emails. The registration checkbox defaults checked. */
+  marketingConsent: boolean;
 }
 
 export interface ErrorResponse {

@@ -29,6 +29,7 @@ const Login = ({ initialRegister = false }: { initialRegister?: boolean }) => {
   const [dealershipName, setDealershipName] = useState('');
   const [dealershipCity, setDealershipCity] = useState('');
   const [acceptedTerms, setAcceptedTerms] = useState(false);
+  const [marketingConsent, setMarketingConsent] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string> | null>(null);
   const [emailNotVerified, setEmailNotVerified] = useState(false);
@@ -75,6 +76,7 @@ const Login = ({ initialRegister = false }: { initialRegister?: boolean }) => {
     setStep(1);
     setRegisteredEmail(null);
     setAcceptedTerms(false);
+    setMarketingConsent(true);
     resetMessages();
   };
 
@@ -110,6 +112,7 @@ const Login = ({ initialRegister = false }: { initialRegister?: boolean }) => {
           dealershipName: officialDealer ? dealershipName : null,
           dealershipCity: officialDealer ? dealershipCity : null,
           acceptedTermsVersion: TERMS_VERSION,
+          marketingConsent,
         });
         setRegisteredEmail(email);
       } else {
@@ -374,6 +377,24 @@ const Login = ({ initialRegister = false }: { initialRegister?: boolean }) => {
                         <Input id="country" value={t('login.countryBulgaria')} readOnly className={`${inputWithIcon} opacity-70 cursor-not-allowed`} tabIndex={-1} />
                       </div>
                       <p className="text-xs text-muted-foreground">{t('login.countryFixedNote')}</p>
+                    </div>
+
+                    <div className="flex items-start gap-3 p-4 rounded-lg bg-muted/50 border border-border">
+                      <Checkbox
+                        id="marketingConsent"
+                        checked={marketingConsent}
+                        onCheckedChange={(checked) => setMarketingConsent(checked === true)}
+                        disabled={isSubmitting}
+                        className="mt-0.5"
+                      />
+                      <div>
+                        <Label htmlFor="marketingConsent" className="text-foreground cursor-pointer">
+                          {t('login.marketingConsentLabel')}
+                        </Label>
+                        <p className="text-xs text-muted-foreground mt-1">
+                          {t('login.marketingConsentDescription')}
+                        </p>
+                      </div>
                     </div>
 
                     {/* Terms acceptance — the last thing before the account (and the contract) is created */}
