@@ -325,10 +325,21 @@ export const en = {
     GENERATIONShort: 'generation',
     GENERATION: 'Too few comparable cars for this spec, so the comparison covers the whole generation. Treat it as a rough guide.',
   },
+  agingVerdict: {
+    FRESH: 'Fresh',
+    NORMAL: 'Normal',
+    SLOW: 'Slow',
+    STUCK: 'Stuck',
+    UNKNOWN: 'Unknown',
+  },
   verdictDetail: {
     percentile: 'Pricier than {{pct}}% of the cars listed right now',
-    daysVsMarket: 'Sells in ~{{expected}} days · yours has been live {{actual}} days',
     daysExpected: 'Cars like this sell in ~{{expected}} days',
+    ageRank: 'Live {{days}} days · longer than {{pct}}% of similar listings',
+    ageRankHint:
+      'Half the comparable listings have been up {{median}} days or less. Past {{slow}} days counts as slow, past {{stuck}} as stuck. Measured against listings that are live right now, not against cars that already sold — those cannot show how long a car that has not sold yet should be expected to wait.',
+    ageRankBasis:
+      'Measured against listings that are live right now, not against cars that already sold.',
     marginAtMarket: 'Margin at market price',
     insufficient: 'Too few comparable cars to judge this price yet.',
     listingAnchored: 'Based on current listings — too few recorded sales for this spec.',

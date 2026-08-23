@@ -307,6 +307,15 @@ export type GarageVerdict =
   | 'INSUFFICIENT_DATA';
 
 /**
+ * How long the car has sat, ranked against the *live* listings it competes with — not
+ * against how fast comparable cars sold. Sold days-to-sell cannot see the cars that never
+ * sold, so measuring an unsold car against it flags roughly half of all inventory; the
+ * percentile cuts behind these verdicts flag a quarter (SLOW) and a tenth (STUCK) of any
+ * slice by construction. UNKNOWN means too few live comparables, or no listing date.
+ */
+export type GarageAgingVerdict = 'FRESH' | 'NORMAL' | 'SLOW' | 'STUCK' | 'UNKNOWN';
+
+/**
  * The filter the verdict was computed over. Never rebuild these values locally — the
  * drill-down must show the same population the verdict came from, and the ladder that
  * picked them lives on the server.
@@ -336,6 +345,13 @@ export interface GarageBenchmarkResponse {
   expectedDaysToSell: number | null;
   expectedDaysToSellP75: number | null;
   daysListed: number | null;
+  /** Share of live comparable listings that have been up no longer than this car, 0-100. */
+  agePercentile: number | null;
+  medianDaysListed: number | null;
+  slowDaysListed: number | null;
+  stuckDaysListed: number | null;
+  agingVerdict: GarageAgingVerdict;
+  /** Convenience for `agingVerdict` being SLOW or STUCK. */
   aging: boolean;
   purchasePrice: number | null;
   marginAtAsking: number | null;

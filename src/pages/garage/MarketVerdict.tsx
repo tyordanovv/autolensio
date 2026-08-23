@@ -2,6 +2,7 @@ import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { ArrowRight, TrendingUp, Clock, AlertTriangle } from 'lucide-react';
 import {
+  GarageAgingVerdict,
   GarageBenchmarkResponse,
   GarageVerdict,
   analyticsLinkToPath,
@@ -25,6 +26,16 @@ const VERDICT_STYLE: Record<GarageVerdict, string> = {
   ABOVE_MARKET:      'bg-amber-500/15 text-amber-600 dark:text-amber-400 border-amber-500/30',
   OVERPRICED:        'bg-destructive/15 text-destructive border-destructive/30',
   INSUFFICIENT_DATA: 'bg-muted text-muted-foreground border-border',
+};
+
+/**
+ * Only the two bad outcomes get a pill. FRESH and NORMAL are the common case and would just
+ * add a second badge to every card, drowning out the one that means something; they still
+ * show up as a neutral line in the details below.
+ */
+const AGING_PILL_STYLE: Partial<Record<GarageAgingVerdict, string>> = {
+  SLOW:  'bg-amber-500/15 text-amber-600 dark:text-amber-400 border-amber-500/30',
+  STUCK: 'bg-destructive/15 text-destructive border-destructive/30',
 };
 
 const money = (value: number | null | undefined) =>
@@ -57,19 +68,30 @@ const MarketVerdict = ({ benchmark, loading }: Props) => {
   const {
     verdict, priceDeltaPct, pricePercentile, askingPrice,
     marketLow, marketMid, marketHigh, bandSource, scope,
-    expectedDaysToSell, daysListed, aging, marginAtMarket, analyticsLink,
+    expectedDaysToSell, daysListed, aging, agingVerdict, agePercentile,
+    medianDaysListed, slowDaysListed, stuckDaysListed,
+    marginAtMarket, analyticsLink,
   } = benchmark;
 
   const hasBand = marketLow != null && marketMid != null && marketHigh != null;
+  const hasAgeRank = agingVerdict !== 'UNKNOWN' && daysListed != null && agePercentile != null;
 
   return (
     <div className="rounded-lg border border-border/60 bg-muted/20 p-3 space-y-2.5">
 
       <div className="flex items-center justify-between gap-2">
-        <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold border ${VERDICT_STYLE[verdict]}`}>
-          {t(`verdict.${verdict}`)}
-          {priceDeltaPct != null && verdict !== 'AT_MARKET' && (
-            <span className="ml-1 tabular-nums">{signed(priceDeltaPct)}%</span>
+        <span className="flex items-center gap-1.5 flex-wrap">
+          <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold border ${VERDICT_STYLE[verdict]}`}>
+            {t(`verdict.${verdict}`)}
+            {priceDeltaPct != null && verdict !== 'AT_MARKET' && (
+              <span className="ml-1 tabular-nums">{signed(priceDeltaPct)}%</span>
+            )}
+          </span>
+          {AGING_PILL_STYLE[agingVerdict] && (
+            <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold border ${AGING_PILL_STYLE[agingVerdict]}`}>
+              <Clock className="h-2.5 w-2.5" aria-hidden />
+              {t(`agingVerdict.${agingVerdict}`)}
+            </span>
           )}
         </span>
         {scope && scope !== 'SPEC' && (
@@ -114,13 +136,35 @@ const MarketVerdict = ({ benchmark, loading }: Props) => {
             {t('verdictDetail.percentile', { pct: pricePercentile })}
           </p>
         )}
+        {/* Two different measurements, deliberately on two lines. How fast comparable cars
+            sold cannot say whether THIS unsold car has sat too long — only the ages of the
+            listings it is competing against can, so that gets its own line and its own rank. */}
         {expectedDaysToSell != null && (
-          <p className={`flex items-center gap-1.5 ${aging ? 'text-amber-600 dark:text-amber-400' : ''}`}>
-            {aging ? <AlertTriangle className="h-3 w-3 shrink-0" /> : <Clock className="h-3 w-3 shrink-0" />}
-            {daysListed != null
-              ? t('verdictDetail.daysVsMarket', { expected: expectedDaysToSell, actual: daysListed })
-              : t('verdictDetail.daysExpected', { expected: expectedDaysToSell })}
+          <p className="flex items-center gap-1.5">
+            <Clock className="h-3 w-3 shrink-0" />
+            {t('verdictDetail.daysExpected', { expected: expectedDaysToSell })}
           </p>
+        )}
+        {hasAgeRank && (
+          <TooltipProvider>
+            <UITooltip>
+              <TooltipTrigger asChild>
+                <p className={`flex items-center gap-1.5 cursor-help ${aging ? 'text-amber-600 dark:text-amber-400' : ''}`}>
+                  {aging ? <AlertTriangle className="h-3 w-3 shrink-0" /> : <span className="w-3 shrink-0" aria-hidden />}
+                  {t('verdictDetail.ageRank', { days: daysListed, pct: agePercentile })}
+                </p>
+              </TooltipTrigger>
+              <TooltipContent className="max-w-72 text-xs leading-relaxed">
+                {medianDaysListed != null && slowDaysListed != null && stuckDaysListed != null
+                  ? t('verdictDetail.ageRankHint', {
+                      median: medianDaysListed,
+                      slow: slowDaysListed,
+                      stuck: stuckDaysListed,
+                    })
+                  : t('verdictDetail.ageRankBasis')}
+              </TooltipContent>
+            </UITooltip>
+          </TooltipProvider>
         )}
         {marginAtMarket != null && (
           <p className="flex items-center gap-1.5">
