@@ -148,8 +148,8 @@ public interface CarOfferAnalyticsRepository extends JpaRepository<CarOfferEntit
           PERCENTILE_CONT(0.5)  WITHIN GROUP (ORDER BY last_price) FILTER (WHERE sold_valid) AS priceMedian,
           PERCENTILE_CONT(0.75) WITHIN GROUP (ORDER BY last_price) FILTER (WHERE sold_valid) AS priceP75,
           PERCENTILE_CONT(0.5)  WITHIN GROUP (ORDER BY last_price) FILTER (WHERE is_active) AS askingMedian,
-          PERCENTILE_CONT(0.5)  WITHIN GROUP (ORDER BY days_listed) FILTER (WHERE is_active) AS liveDaysListedMedian,
-          PERCENTILE_CONT(0.75) WITHIN GROUP (ORDER BY days_listed) FILTER (WHERE is_active) AS liveDaysListedP75
+          ROUND(100.0 * COUNT(*) FILTER (WHERE is_active AND days_listed > :staleAfterDays)
+                / NULLIF(COUNT(*) FILTER (WHERE is_active), 0)) AS staleSharePct
         FROM (
           SELECT
             make,
@@ -177,7 +177,7 @@ public interface CarOfferAnalyticsRepository extends JpaRepository<CarOfferEntit
         HAVING COUNT(*) FILTER (WHERE is_active) > 0
             OR COUNT(*) FILTER (WHERE sold_valid) > 0
         """, nativeQuery = true)
-    List<DashboardOverviewProjection> findDashboardOverview();
+    List<DashboardOverviewProjection> findDashboardOverview(@Param("staleAfterDays") int staleAfterDays);
 
     /**
      * Same grain and {@code sold_valid} derivation as {@link #findDashboardOverview}, but for the

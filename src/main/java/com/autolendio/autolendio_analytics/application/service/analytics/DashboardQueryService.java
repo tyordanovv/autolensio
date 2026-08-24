@@ -48,8 +48,7 @@ public class DashboardQueryService {
                 row.priceMedian(),
                 row.priceP75(),
                 row.askingMedian(),
-                row.liveDaysListedMedian(),
-                row.liveDaysListedP75()
+                row.staleSharePct()
         );
 
         // trap flag reads the gated stats: RED velocity (dtsMedian == null) can never

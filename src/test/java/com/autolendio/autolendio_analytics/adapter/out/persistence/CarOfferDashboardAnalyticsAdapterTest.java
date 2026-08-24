@@ -42,7 +42,7 @@ class CarOfferDashboardAnalyticsAdapterTest {
         Mockito.when(projection.getPriceP75()).thenReturn(new BigDecimal("22000"));
         Mockito.when(projection.getAskingMedian()).thenReturn(new BigDecimal("21000"));
 
-        Mockito.when(repository.findDashboardOverview()).thenReturn(List.of(projection));
+        Mockito.when(repository.findDashboardOverview(Mockito.anyInt())).thenReturn(List.of(projection));
 
         List<DashboardOverviewRow> result = adapter.getDashboardOverview();
 
@@ -70,7 +70,7 @@ class CarOfferDashboardAnalyticsAdapterTest {
         Mockito.when(projection.getSoldCount()).thenReturn(null);
         Mockito.when(projection.getDtsMedian()).thenReturn(null);
 
-        Mockito.when(repository.findDashboardOverview()).thenReturn(List.of(projection));
+        Mockito.when(repository.findDashboardOverview(Mockito.anyInt())).thenReturn(List.of(projection));
 
         DashboardOverviewRow row = adapter.getDashboardOverview().getFirst();
 

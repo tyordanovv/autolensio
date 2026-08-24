@@ -25,18 +25,26 @@ public class ConfigStatsFactory {
     private final int priceRedBelow;
     private final int priceGreenAbove;
     private final int minActiveForLiveAge;
+    private final int staleAfterDays;
 
     public ConfigStatsFactory(
             @Value("${analytics.confidence.velocity-red-below:5}") int velocityRedBelow,
             @Value("${analytics.confidence.velocity-green-above:15}") int velocityGreenAbove,
             @Value("${analytics.confidence.price-red-below:5}") int priceRedBelow,
             @Value("${analytics.confidence.price-green-above:15}") int priceGreenAbove,
-            @Value("${analytics.aging.min-sample-size:12}") int minActiveForLiveAge) {
+            @Value("${analytics.aging.min-sample-size:12}") int minActiveForLiveAge,
+            @Value("${analytics.aging.stale-after-days:90}") int staleAfterDays) {
         this.velocityRedBelow = velocityRedBelow;
         this.velocityGreenAbove = velocityGreenAbove;
         this.priceRedBelow = priceRedBelow;
         this.priceGreenAbove = priceGreenAbove;
         this.minActiveForLiveAge = minActiveForLiveAge;
+        this.staleAfterDays = staleAfterDays;
+    }
+
+    /** The window {@code staleSharePct} counts against, so callers can label the number. */
+    public int staleAfterDays() {
+        return staleAfterDays;
     }
 
     public ConfigStatsView build(long soldCount,
@@ -48,12 +56,11 @@ public class ConfigStatsFactory {
                                  BigDecimal priceMedian,
                                  BigDecimal priceP75,
                                  BigDecimal askingMedian,
-                                 Integer liveDaysListedMedian,
-                                 Integer liveDaysListedP75) {
+                                 Integer staleSharePct) {
         Confidence dtsConfidence = velocityConfidence(soldCount);
         Confidence priceConfidence = priceConfidence(soldCount, activeCount);
         boolean publishDts = dtsConfidence != Confidence.RED;
-        // Live-age gating is its own rule, not the velocity or price confidence: those are
+        // Stale-share gating is its own rule, not the velocity or price confidence: those are
         // driven by soldCount, and how long current listings have sat is measured purely on
         // the active side. A slice with no sales at all can still have a trustworthy one.
         boolean publishLiveAge = activeCount >= minActiveForLiveAge;
@@ -71,8 +78,8 @@ public class ConfigStatsFactory {
                 askingMedian,
                 askingGapPct(askingMedian, priceMedian, priceConfidence),
                 priceConfidence,
-                publishLiveAge ? liveDaysListedMedian : null,
-                publishLiveAge ? liveDaysListedP75 : null
+                publishLiveAge ? staleSharePct : null,
+                staleAfterDays
         );
     }
 

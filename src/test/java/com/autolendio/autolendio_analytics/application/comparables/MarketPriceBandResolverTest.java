@@ -24,14 +24,14 @@ class MarketPriceBandResolverTest {
                 soldMedian != null ? new BigDecimal(soldMedian) : null,
                 askingMedian != null ? new BigDecimal(askingMedian) : null,
                 null,
-                Confidence.AMBER, null, null);
+                Confidence.AMBER, null, 90);
     }
 
     private static ConfigStatsView statsWithGap(Integer askingGapPct) {
         return new ConfigStatsView(
                 80, 40, null, null, null, Confidence.GREEN,
                 new BigDecimal("12000"), new BigDecimal("12000"), new BigDecimal("12000"),
-                new BigDecimal("13000"), askingGapPct, Confidence.GREEN, null, null);
+                new BigDecimal("13000"), askingGapPct, Confidence.GREEN, null, 90);
     }
 
     private static List<BigDecimal> prices(String... values) {

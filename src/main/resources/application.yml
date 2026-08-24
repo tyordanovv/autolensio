@@ -150,9 +150,15 @@ analytics:
     # Below this many live comparables the resolver falls back to the whole generation, and
     # failing that reports UNKNOWN rather than a percentile off a handful of rows. Cheap to
     # fall back: 97% of live offers sit in a generation carrying 30+ of them.
-    # ConfigStatsFactory reuses this as the floor for publishing liveDaysListedMedian/P75 —
-    # one policy number for "enough live listings to describe their ages".
+    # ConfigStatsFactory reuses this as the floor for publishing staleSharePct — one policy
+    # number for "enough live listings to describe their ages".
     min-sample-size: ${AGING_MIN_SAMPLE_SIZE:12}
+    # Market-level counterpart to the per-car verdict above: what share of a model's live
+    # listings have been up longer than this. Absolute rather than a percentile, because a
+    # percentile-based share is 25% for every model by construction and says nothing. On prod
+    # data 90 days separates models hard — 0% of Mazda CX-30 listings vs 85% of Honda Civic
+    # 11th Gen — and it is a span dealers already think in.
+    stale-after-days: ${AGING_STALE_AFTER_DAYS:90}
   market-movers:
     # Trailing window the monthly campaign's "fastest mover" story ranks over.
     window-days: 30

@@ -28,7 +28,7 @@ class DashboardQueryServiceTest {
     void setUp() {
         // trap thresholds: >= 10 actives and dtsMedian > 45
         service = new DashboardQueryService(
-                analyticsQueryPort, new ConfigStatsFactory(5, 15, 5, 15, 12), 10, 45);
+                analyticsQueryPort, new ConfigStatsFactory(5, 15, 5, 15, 12, 90), 10, 45);
     }
 
     private DashboardOverviewRow row(long activeCount, long soldCount, Integer dtsMedian) {
@@ -36,7 +36,7 @@ class DashboardQueryServiceTest {
                 activeCount, soldCount,
                 dtsMedian, dtsMedian != null ? dtsMedian - 10 : null, dtsMedian != null ? dtsMedian + 10 : null,
                 new BigDecimal("18000"), new BigDecimal("20000"), new BigDecimal("22000"),
-                new BigDecimal("21000"), 60, 140);
+                new BigDecimal("21000"), 40);
     }
 
     @Test

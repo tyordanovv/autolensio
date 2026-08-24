@@ -4,6 +4,7 @@ import com.autolendio.autolendio_analytics.adapter.out.persistence.repository.Ca
 import com.autolendio.autolendio_analytics.application.dto.dashboard.DashboardOverviewRow;
 import com.autolendio.autolendio_analytics.domain.port.out.analytics.CarOfferDashboardAnalyticsQueryPort;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 import java.util.List;
@@ -14,9 +15,12 @@ public class CarOfferDashboardAnalyticsAdapter implements CarOfferDashboardAnaly
 
     private final CarOfferAnalyticsRepository repository;
 
+    @Value("${analytics.aging.stale-after-days:90}")
+    private int staleAfterDays;
+
     @Override
     public List<DashboardOverviewRow> getDashboardOverview() {
-        return repository.findDashboardOverview()
+        return repository.findDashboardOverview(staleAfterDays)
                 .stream()
                 .map(p -> new DashboardOverviewRow(
                         p.getMake(),
@@ -31,8 +35,7 @@ public class CarOfferDashboardAnalyticsAdapter implements CarOfferDashboardAnaly
                         p.getPriceMedian(),
                         p.getPriceP75(),
                         p.getAskingMedian(),
-                        roundToDays(p.getLiveDaysListedMedian()),
-                        roundToDays(p.getLiveDaysListedP75())
+                        p.getStaleSharePct()
                 ))
                 .toList();
     }

@@ -313,7 +313,7 @@ class CarOfferRepositoryIT {
         noGeneration.setComputedGeneration(null);
         repository.save(noGeneration);
 
-        List<DashboardOverviewProjection> result = repository.findDashboardOverview();
+        List<DashboardOverviewProjection> result = repository.findDashboardOverview(90);
 
         assertEquals(1, result.size());
         DashboardOverviewProjection row = result.getFirst();
@@ -330,13 +330,15 @@ class CarOfferRepositoryIT {
     }
 
     /**
-     * Live listing age is aggregated over ACTIVE rows only. The sold rows here have short
-     * lifetimes on purpose: if they leaked into the percentiles the numbers would drop well
-     * below the two actives' 30 and 120 days.
+     * The stale share counts ACTIVE rows only. The sold rows here have short lifetimes on
+     * purpose: if they were counted the share would fall well below the one-in-four the two
+     * fresh actives and one old one produce.
      */
     @Test
-    void dashboardOverview_reportsLiveListingAgeFromActivesOnly() {
-        repository.save(activeOffer("BMW", "320d", "20000"));            // listed 30 days ago
+    void dashboardOverview_reportsStaleShareFromActivesOnly() {
+        repository.save(activeOffer("BMW", "320d", "20000"));   // listed 30 days ago
+        repository.save(activeOffer("BMW", "320d", "21000"));   // listed 30 days ago
+        repository.save(activeOffer("BMW", "320d", "20500"));   // listed 30 days ago
         repository.save(baseOffer("BMW", "320d")
                 .isForSale(true).listingCreatedAt(LocalDate.now().minusDays(120))
                 .prices(List.of(new PriceHistoryJson(new BigDecimal("22000"), LocalDate.now().toString())))
@@ -344,10 +346,30 @@ class CarOfferRepositoryIT {
         repository.save(soldOffer("BMW", "320d", 10, 5, "15000"));
         repository.save(soldOffer("BMW", "320d", 10, 6, "16000"));
 
-        DashboardOverviewProjection row = repository.findDashboardOverview().getFirst();
+        DashboardOverviewProjection row = repository.findDashboardOverview(90).getFirst();
 
-        assertEquals(75.0, row.getLiveDaysListedMedian());    // midpoint of 30 and 120
-        assertEquals(97.5, row.getLiveDaysListedP75());
+        assertEquals(25, row.getStaleSharePct());   // 1 of 4 actives is past 90 days
+    }
+
+    /** The window is a parameter, so the same inventory reads differently against a tighter one. */
+    @Test
+    void dashboardOverview_staleShareFollowsTheConfiguredWindow() {
+        repository.save(activeOffer("BMW", "320d", "20000"));   // listed 30 days ago
+        repository.save(baseOffer("BMW", "320d")
+                .isForSale(true).listingCreatedAt(LocalDate.now().minusDays(120))
+                .prices(List.of(new PriceHistoryJson(new BigDecimal("22000"), LocalDate.now().toString())))
+                .build());
+
+        assertEquals(50, repository.findDashboardOverview(90).getFirst().getStaleSharePct());
+        assertEquals(100, repository.findDashboardOverview(20).getFirst().getStaleSharePct());
+    }
+
+    /** A generation with sold rows but nothing on the market must report null, never 0%. */
+    @Test
+    void dashboardOverview_staleShareIsNullWithNoActiveListings() {
+        repository.save(soldOffer("BMW", "320d", 10, 30, "15000"));
+
+        assertNull(repository.findDashboardOverview(90).getFirst().getStaleSharePct());
     }
 
     @Test
@@ -358,7 +380,7 @@ class CarOfferRepositoryIT {
         repository.save(soldOffer("BMW", "320d", 10, 0, "99000"));
         repository.save(soldOffer("BMW", "320d", 120, 50, "99000"));
 
-        DashboardOverviewProjection row = repository.findDashboardOverview().getFirst();
+        DashboardOverviewProjection row = repository.findDashboardOverview(90).getFirst();
 
         assertEquals(1L, row.getSoldCount());
         assertEquals(0, new BigDecimal("15000").compareTo(row.getPriceMedian()));
@@ -368,7 +390,7 @@ class CarOfferRepositoryIT {
     void dashboardOverview_rowWithOnlyActivesHasNullSoldStats() {
         repository.save(activeOffer("BMW", "320d", "20000"));
 
-        DashboardOverviewProjection row = repository.findDashboardOverview().getFirst();
+        DashboardOverviewProjection row = repository.findDashboardOverview(90).getFirst();
 
         assertEquals(1L, row.getActiveCount());
         assertEquals(0L, row.getSoldCount());
@@ -381,14 +403,14 @@ class CarOfferRepositoryIT {
     void dashboardOverview_dropsConfigsWithNeitherActivesNorRecentValidSolds() {
         repository.save(soldOffer("BMW", "320d", 120, 50, "18000")); // only an old sale
 
-        assertEquals(0, repository.findDashboardOverview().size());
+        assertEquals(0, repository.findDashboardOverview(90).size());
     }
 
     @Test
     void dashboardOverview_rowWithOnlySoldsHasNullAskingMedian() {
         repository.save(soldOffer("BMW", "320d", 10, 10, "15000"));
 
-        DashboardOverviewProjection row = repository.findDashboardOverview().getFirst();
+        DashboardOverviewProjection row = repository.findDashboardOverview(90).getFirst();
 
         assertEquals(0L, row.getActiveCount());
         assertNull(row.getAskingMedian());
@@ -406,7 +428,7 @@ class CarOfferRepositoryIT {
         audiSold.setComputedGeneration("B9");
         repository.save(audiSold);
 
-        List<DashboardOverviewProjection> result = repository.findDashboardOverview();
+        List<DashboardOverviewProjection> result = repository.findDashboardOverview(90);
 
         assertEquals(1, result.size());
         assertEquals("BMW", result.getFirst().getMake());
@@ -419,6 +441,6 @@ class CarOfferRepositoryIT {
         orphan.setComputedGeneration("G99");
         repository.save(orphan);
 
-        assertEquals(0, repository.findDashboardOverview().size());
+        assertEquals(0, repository.findDashboardOverview(90).size());
     }
 }

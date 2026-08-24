@@ -15,7 +15,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class SoldCarAnalyticsCalculatorTest {
 
     private final SoldCarAnalyticsCalculator calculator =
-            new SoldCarAnalyticsCalculator(new ConfigStatsFactory(5, 15, 5, 15, 12));
+            new SoldCarAnalyticsCalculator(new ConfigStatsFactory(5, 15, 5, 15, 12, 90));
 
     private static final LocalDate SOLD = LocalDate.of(2024, 6, 3); // a Monday
 
@@ -321,7 +321,7 @@ class SoldCarAnalyticsCalculatorTest {
         assertEquals(1, trend.get(1).soldUnits());
     }
 
-    // ── live listing age ─────────────────────────────────────────────
+    // ── stale share ──────────────────────────────────────────────────
 
     private ActiveCarRaw activeAged(int daysListed) {
         return new ActiveCarRaw("Diesel", "Manual", 80000, new BigDecimal("10000"), daysListed);
@@ -336,12 +336,28 @@ class SoldCarAnalyticsCalculatorTest {
     }
 
     @Test
-    void overallStats_summarisesHowLongLiveListingsHaveBeenUp() {
-        // ages 1..20 -> median 11 (10.5 rounded), p75 15 (15.25 rounded)
-        ConfigStatsView stats = calculator.overallStats(soldWithDays(10, 12, 14, 16, 18, 20), activesAged(1, 20));
+    void overallStats_reportsShareOfLiveListingsPastTheStaleWindow() {
+        // ages 1..100, so 10 of them (91..100) are past the 90-day window
+        ConfigStatsView stats = calculator.overallStats(soldWithDays(10, 12, 14, 16, 18, 20), activesAged(1, 100));
 
-        assertEquals(11, stats.liveDaysListedMedian());
-        assertEquals(15, stats.liveDaysListedP75());
+        assertEquals(10, stats.staleSharePct());
+        assertEquals(90, stats.staleAfterDays());
+    }
+
+    @Test
+    void overallStats_staleShareIsZeroWhenEverythingIsFresh() {
+        ConfigStatsView stats = calculator.overallStats(soldWithDays(10, 12, 14, 16, 18, 20), activesAged(1, 30));
+
+        assertEquals(0, stats.staleSharePct());
+    }
+
+    /**
+     * Null rather than 0 on an empty sample: "nothing is for sale" and "nothing has gone
+     * stale" would otherwise render as the same reassuring zero.
+     */
+    @Test
+    void overallStats_staleShareIsNullWithNoLiveListings() {
+        assertNull(calculator.overallStats(soldWithDays(10, 12, 14, 16, 18, 20), List.of()).staleSharePct());
     }
 
     /**
@@ -360,19 +376,18 @@ class SoldCarAnalyticsCalculatorTest {
         assertEquals(10, withoutActives.dtsMedian());
         assertEquals(10, withOldActives.dtsMedian());
         assertEquals(10, withOldActives.dtsP75());
-        assertEquals(310, withOldActives.liveDaysListedMedian());
+        assertEquals(100, withOldActives.staleSharePct());
     }
 
     @Test
     void nullAndNegativeListingAgesAreSkipped() {
-        List<ActiveCarRaw> actives = new ArrayList<>(activesAged(1, 20));
+        List<ActiveCarRaw> actives = new ArrayList<>(activesAged(1, 100));
         actives.add(new ActiveCarRaw("Diesel", "Manual", 80000, new BigDecimal("10000"), null));
         actives.add(activeAged(-4));
 
         ConfigStatsView stats = calculator.overallStats(soldWithDays(10, 12, 14, 16, 18, 20), actives);
 
-        assertEquals(11, stats.liveDaysListedMedian());
-        assertEquals(15, stats.liveDaysListedP75());
-        assertEquals(22, stats.activeCount());   // counts stay whole, only the ages are filtered
+        assertEquals(10, stats.staleSharePct());   // unchanged by the two unusable rows
+        assertEquals(102, stats.activeCount());    // counts stay whole, only the ages are filtered
     }
 }

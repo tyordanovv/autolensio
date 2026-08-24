@@ -21,6 +21,5 @@ public record DashboardOverviewRow(
         BigDecimal priceMedian,
         BigDecimal priceP75,
         BigDecimal askingMedian,
-        Integer liveDaysListedMedian,
-        Integer liveDaysListedP75
+        Integer staleSharePct
 ) {}
