@@ -91,7 +91,6 @@ interface StatColumnProps {
   label: string;
   info?: string;
   confidence?: Confidence;
-  soldCount?: number;
   value: React.ReactNode;
   subtext?: React.ReactNode;
   muted?: boolean;
@@ -100,10 +99,10 @@ interface StatColumnProps {
 // One column of the headline stat block: a small caps label, a hero number, and
 // a quieter secondary line underneath — the numeric hierarchy carries the
 // "this is the important one" signal, so no extra chrome is needed around it.
-const StatColumn = ({ label, info, confidence, soldCount, value, subtext, muted }: StatColumnProps) => (
+const StatColumn = ({ label, info, confidence, value, subtext, muted }: StatColumnProps) => (
   <div className="py-4 lg:py-1 lg:px-6 first:pt-0 last:pb-0 lg:first:pl-0 lg:last:pr-0">
     <div className="flex items-center gap-1.5 mb-2">
-      {confidence && soldCount != null && <ConfidenceDot confidence={confidence} soldCount={soldCount} />}
+      {confidence && <ConfidenceDot confidence={confidence} />}
       <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{label}</span>
       {info && <InfoTooltip content={info} />}
     </div>
@@ -133,14 +132,12 @@ const HeadlineStats = ({ stats }: { stats: StatsBlock }) => {
   const hasPrice = stats.priceMedian != null && stats.priceP25 != null && stats.priceP75 != null;
   const hasDts = stats.dtsMedian != null;
   const hasGap = stats.askingGapPct != null;
-  const hasLiveAge = stats.liveDaysListedMedian != null;
 
   const columns = [
     <StatColumn
       key="price"
       label={t('stats.priceMarket')}
       confidence={stats.priceConfidence}
-      soldCount={stats.soldCount}
       value={hasPrice ? formatPrice(stats.priceMedian as number) : t('stats.notEnoughPriceData')}
       subtext={hasPrice ? `${formatPrice(stats.priceP25 as number)} – ${formatPrice(stats.priceP75 as number)}` : undefined}
       muted={!hasPrice}
@@ -149,7 +146,6 @@ const HeadlineStats = ({ stats }: { stats: StatsBlock }) => {
       key="dts"
       label={t('analyticsDetail.avgDaysOnMarket')}
       confidence={stats.dtsConfidence}
-      soldCount={stats.soldCount}
       value={hasDts ? <>~{stats.dtsMedian} {t('dashboard.days')}</> : t('stats.notEnoughVelocityData')}
       subtext={hasDts ? `${stats.dtsP25}–${stats.dtsP75} ${t('dashboard.days')}` : undefined}
       muted={!hasDts}
@@ -158,22 +154,15 @@ const HeadlineStats = ({ stats }: { stats: StatsBlock }) => {
 
   // Sits next to days-to-sell rather than replacing it: that one counts only cars that sold,
   // so on its own it silently omits everything still stuck on the market. Its own column
-  // because the two are measured over different populations and must not read as one range.
-  if (hasLiveAge) {
+  // because the two are measured over different populations and must not read as one figure.
+  if (stats.staleSharePct != null) {
     columns.push(
       <StatColumn
-        key="liveAge"
-        label={t('analyticsDetail.liveAgeLabel')}
-        info={t('analyticsDetail.liveAgeInfo', {
-          count: stats.activeCount,
-          median: stats.liveDaysListedMedian,
-        })}
-        value={<>~{stats.liveDaysListedMedian} {t('dashboard.days')}</>}
-        subtext={
-          stats.liveDaysListedP75 != null
-            ? t('analyticsDetail.liveAgeSubtext', { p75: stats.liveDaysListedP75 })
-            : undefined
-        }
+        key="staleShare"
+        label={t('analyticsDetail.staleShareLabel')}
+        info={t('analyticsDetail.staleShareInfo', { days: stats.staleAfterDays })}
+        value={`${stats.staleSharePct}%`}
+        subtext={t('analyticsDetail.staleShareSubtext', { days: stats.staleAfterDays })}
       />
     );
   }
@@ -480,7 +469,7 @@ const AnalyticsDetail = () => {
                                 ) : (
                                   <span className="text-muted-foreground text-xs">{t('stats.notEnoughVelocityData')}</span>
                                 )}
-                                <ConfidenceDot confidence={s.stats.dtsConfidence} soldCount={s.stats.soldCount} />
+                                <ConfidenceDot confidence={s.stats.dtsConfidence} />
                               </div>
                             </td>
                           </tr>

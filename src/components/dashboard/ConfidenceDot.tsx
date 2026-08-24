@@ -10,10 +10,15 @@ const COLOR: Record<Confidence, string> = {
 
 interface ConfidenceDotProps {
   confidence: Confidence;
-  soldCount: number;
 }
 
-const ConfidenceDot = ({ confidence, soldCount }: ConfidenceDotProps) => {
+/**
+ * How much to trust the number next to it — said qualitatively, not as a sample size. The
+ * tooltip used to read "based on 42 sold cars", which invited the reader to second-guess the
+ * figure by eyeballing the count. The dot already carries that judgement; the count only
+ * added doubt without telling anyone what to do about it.
+ */
+const ConfidenceDot = ({ confidence }: ConfidenceDotProps) => {
   const { t } = useTranslation();
   return (
     <TooltipProvider>
@@ -21,8 +26,8 @@ const ConfidenceDot = ({ confidence, soldCount }: ConfidenceDotProps) => {
         <TooltipTrigger asChild>
           <span className={`inline-block w-2.5 h-2.5 rounded-full cursor-help ${COLOR[confidence]}`} />
         </TooltipTrigger>
-        <TooltipContent className="text-xs">
-          {t('stats.confidenceTooltip', { soldCount })}
+        <TooltipContent className="max-w-56 text-xs leading-relaxed">
+          {t(`confidence.${confidence}`)}
         </TooltipContent>
       </Tooltip>
     </TooltipProvider>

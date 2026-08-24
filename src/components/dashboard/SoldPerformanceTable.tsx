@@ -164,7 +164,7 @@ const SoldPerformanceTable = ({ data, isLoading }: SoldPerformanceTableProps) =>
                   </TableCell>
                   <TableCell>
                     <div className="flex items-center gap-2">
-                      <ConfidenceDot confidence={stats.dtsConfidence} soldCount={stats.soldCount} />
+                      <ConfidenceDot confidence={stats.dtsConfidence} />
                       {stats.dtsMedian != null ? (
                         <span className="font-medium text-xs sm:text-sm text-foreground">
                           ~{stats.dtsMedian} {t('dashboard.days')} ({stats.dtsP25}–{stats.dtsP75})

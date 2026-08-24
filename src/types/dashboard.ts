@@ -14,12 +14,14 @@ export interface StatsBlock {
   askingGapPct: number | null;
   priceConfidence: Confidence;
   /**
-   * How long listings that are STILL UP have been live. The counterweight to the dts fields
-   * above, which only ever see cars that sold and so cannot describe a car still waiting.
-   * Both null below the backend's active-sample floor.
+   * Share of listings that are STILL UP and have been live longer than `staleAfterDays`.
+   * The counterweight to the dts fields above, which only ever see cars that sold and so
+   * cannot describe a car still waiting. Null below the backend's active-sample floor, and
+   * null (never 0) when nothing is on the market.
    */
-  liveDaysListedMedian: number | null;
-  liveDaysListedP75: number | null;
+  staleSharePct: number | null;
+  /** The window `staleSharePct` counts against, so copy can name it without hardcoding. */
+  staleAfterDays: number;
 }
 
 export interface DashboardOverviewItem {

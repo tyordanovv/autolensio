@@ -124,7 +124,7 @@ const MarketOverviewCards = ({ data, isLoading }: MarketOverviewCardsProps) => {
                         </TooltipContent>
                       </Tooltip>
                     )}
-                    <ConfidenceDot confidence={stats.priceConfidence} soldCount={stats.soldCount} />
+                    <ConfidenceDot confidence={stats.priceConfidence} />
                   </div>
                 </div>
 
@@ -195,26 +195,20 @@ const MarketOverviewCards = ({ data, isLoading }: MarketOverviewCardsProps) => {
                       {t('marketOverview.sellsIn', { days: stats.dtsMedian })}
                     </p>
                   )}
-                  {/* Sold speed and how long current stock has waited are different populations.
+                  {/* Sold speed and how much current stock is stuck are different populations.
                       Shown together because the gap between them is the point: a model that
-                      "sells in 30 days" whose live listings average 120 has a stagnant tail. */}
-                  {stats.liveDaysListedMedian != null && (
-                    <Tooltip>
-                      <TooltipTrigger asChild>
-                        <p className="flex items-center gap-1.5 cursor-help">
-                          <span className="w-3.5 shrink-0" aria-hidden />
-                          {t('marketOverview.liveAge', { days: stats.liveDaysListedMedian })}
-                        </p>
-                      </TooltipTrigger>
-                      <TooltipContent className="max-w-72 text-xs leading-relaxed">
-                        {stats.liveDaysListedP75 != null
-                          ? t('marketOverview.liveAgeHint', {
-                              median: stats.liveDaysListedMedian,
-                              p75: stats.liveDaysListedP75,
-                            })
-                          : t('marketOverview.liveAgeBasis')}
-                      </TooltipContent>
-                    </Tooltip>
+                      "sells in 30 days" with 70% of its listings past three months has a
+                      stagnant tail the sold figure alone cannot show. */}
+                  {stats.staleSharePct != null && (
+                    <p className={`flex items-center gap-1.5 ${stats.staleSharePct >= 50 ? 'text-amber-600 dark:text-amber-400' : ''}`}>
+                      {stats.staleSharePct >= 50
+                        ? <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+                        : <span className="w-3.5 shrink-0" aria-hidden />}
+                      {t('marketOverview.staleShare', {
+                        pct: stats.staleSharePct,
+                        days: stats.staleAfterDays,
+                      })}
+                    </p>
                   )}
                   {stats.askingGapPct != null && (
                     <p>{t('stats.askingGap', { pct: stats.askingGapPct })}</p>
