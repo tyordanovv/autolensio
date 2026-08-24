@@ -24,16 +24,19 @@ public class ConfigStatsFactory {
     private final int velocityGreenAbove;
     private final int priceRedBelow;
     private final int priceGreenAbove;
+    private final int minActiveForLiveAge;
 
     public ConfigStatsFactory(
             @Value("${analytics.confidence.velocity-red-below:5}") int velocityRedBelow,
             @Value("${analytics.confidence.velocity-green-above:15}") int velocityGreenAbove,
             @Value("${analytics.confidence.price-red-below:5}") int priceRedBelow,
-            @Value("${analytics.confidence.price-green-above:15}") int priceGreenAbove) {
+            @Value("${analytics.confidence.price-green-above:15}") int priceGreenAbove,
+            @Value("${analytics.aging.min-sample-size:12}") int minActiveForLiveAge) {
         this.velocityRedBelow = velocityRedBelow;
         this.velocityGreenAbove = velocityGreenAbove;
         this.priceRedBelow = priceRedBelow;
         this.priceGreenAbove = priceGreenAbove;
+        this.minActiveForLiveAge = minActiveForLiveAge;
     }
 
     public ConfigStatsView build(long soldCount,
@@ -44,10 +47,16 @@ public class ConfigStatsFactory {
                                  BigDecimal priceP25,
                                  BigDecimal priceMedian,
                                  BigDecimal priceP75,
-                                 BigDecimal askingMedian) {
+                                 BigDecimal askingMedian,
+                                 Integer liveDaysListedMedian,
+                                 Integer liveDaysListedP75) {
         Confidence dtsConfidence = velocityConfidence(soldCount);
         Confidence priceConfidence = priceConfidence(soldCount, activeCount);
         boolean publishDts = dtsConfidence != Confidence.RED;
+        // Live-age gating is its own rule, not the velocity or price confidence: those are
+        // driven by soldCount, and how long current listings have sat is measured purely on
+        // the active side. A slice with no sales at all can still have a trustworthy one.
+        boolean publishLiveAge = activeCount >= minActiveForLiveAge;
 
         return new ConfigStatsView(
                 soldCount,
@@ -61,7 +70,9 @@ public class ConfigStatsFactory {
                 priceP75,
                 askingMedian,
                 askingGapPct(askingMedian, priceMedian, priceConfidence),
-                priceConfidence
+                priceConfidence,
+                publishLiveAge ? liveDaysListedMedian : null,
+                publishLiveAge ? liveDaysListedP75 : null
         );
     }
 

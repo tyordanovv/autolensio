@@ -17,6 +17,9 @@ import java.math.BigDecimal;
  *       ACTIVE listings and never feeds velocity</li>
  *   <li>{@code askingGapPct} = rounded percent difference between askingMedian and
  *       priceMedian; null when either side is missing or price confidence is RED</li>
+ *   <li>the {@code liveDaysListed*} pair describes how long ACTIVE listings have been up
+ *       and is the counterweight to the dts fields, which only ever see cars that sold;
+ *       both are null below {@code analytics.aging.min-sample-size} active listings</li>
  * </ul>
  */
 public record ConfigStatsView(
@@ -31,5 +34,7 @@ public record ConfigStatsView(
         BigDecimal priceP75,
         BigDecimal askingMedian,  // median asking price of ACTIVE listings, context only; nullable
         Integer askingGapPct,     // null when either median missing or priceConfidence == RED
-        Confidence priceConfidence
+        Confidence priceConfidence,
+        Integer liveDaysListedMedian, // how long the typical ACTIVE listing has been up; nullable
+        Integer liveDaysListedP75     // slow end of the same live distribution; nullable
 ) {}

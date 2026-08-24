@@ -11,13 +11,13 @@ import static org.junit.jupiter.api.Assertions.*;
 class ConfigStatsFactoryTest {
 
     // defaults: velocity RED < 5, GREEN > 15; price RED (sold+active) < 5, GREEN > 15
-    private final ConfigStatsFactory factory = new ConfigStatsFactory(5, 15, 5, 15);
+    private final ConfigStatsFactory factory = new ConfigStatsFactory(5, 15, 5, 15, 12);
 
     private ConfigStatsView build(long soldCount, long activeCount) {
         return factory.build(soldCount, activeCount,
                 20, 10, 35,
                 new BigDecimal("8000"), new BigDecimal("9000"), new BigDecimal("11000"),
-                new BigDecimal("9900"));
+                new BigDecimal("9900"), 60, 140);
     }
 
     // ── RED ⇒ null gating ────────────────────────────────────────────
@@ -96,7 +96,7 @@ class ConfigStatsFactoryTest {
         ConfigStatsView stats = factory.build(10, 10,
                 20, 10, 35,
                 new BigDecimal("8000"), new BigDecimal("10000"), new BigDecimal("11000"),
-                new BigDecimal("9500"));
+                new BigDecimal("9500"), 60, 140);
         assertEquals(-5, stats.askingGapPct());
     }
 
@@ -105,7 +105,7 @@ class ConfigStatsFactoryTest {
         ConfigStatsView stats = factory.build(10, 10,
                 20, 10, 35,
                 new BigDecimal("8000"), new BigDecimal("9000"), new BigDecimal("11000"),
-                null);
+                null, 60, 140);
         assertNull(stats.askingGapPct());
     }
 
@@ -114,7 +114,7 @@ class ConfigStatsFactoryTest {
         ConfigStatsView stats = factory.build(10, 10,
                 20, 10, 35,
                 null, null, null,
-                new BigDecimal("9900"));
+                new BigDecimal("9900"), 60, 140);
         assertNull(stats.askingGapPct());
     }
 
@@ -131,7 +131,7 @@ class ConfigStatsFactoryTest {
     @Test
     void emptyGroupIsAllRedWithNullStats() {
         ConfigStatsView stats = factory.build(0, 0,
-                null, null, null, null, null, null, null);
+                null, null, null, null, null, null, null, null, null);
 
         assertEquals(0, stats.soldCount());
         assertEquals(Confidence.RED, stats.dtsConfidence());
@@ -146,7 +146,41 @@ class ConfigStatsFactoryTest {
         ConfigStatsView stats = factory.build(10, 10,
                 20, 10, 35,
                 BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO,
-                new BigDecimal("9900"));
+                new BigDecimal("9900"), 60, 140);
         assertNull(stats.askingGapPct());
+    }
+
+    // ── live listing age ─────────────────────────────────────────────
+
+    @Test
+    void liveAgeIsPublishedOnceThereAreEnoughActiveListings() {
+        ConfigStatsView stats = build(20, 12);   // min-sample-size is 12
+
+        assertEquals(60, stats.liveDaysListedMedian());
+        assertEquals(140, stats.liveDaysListedP75());
+    }
+
+    @Test
+    void liveAgeIsNulledBelowTheActiveSampleFloor() {
+        ConfigStatsView stats = build(20, 11);
+
+        assertNull(stats.liveDaysListedMedian());
+        assertNull(stats.liveDaysListedP75());
+        assertEquals(11, stats.activeCount());   // the count itself still stands
+    }
+
+    /**
+     * Live age is gated on actives alone, not on velocity confidence — that one is driven by
+     * soldCount, while how long current listings have sat is measured entirely on the active
+     * side. A slice nobody has sold a car in can still report a trustworthy one.
+     */
+    @Test
+    void liveAgeSurvivesRedVelocityConfidence() {
+        ConfigStatsView stats = build(0, 20);
+
+        assertEquals(Confidence.RED, stats.dtsConfidence());
+        assertNull(stats.dtsMedian());
+        assertEquals(60, stats.liveDaysListedMedian());
+        assertEquals(140, stats.liveDaysListedP75());
     }
 }

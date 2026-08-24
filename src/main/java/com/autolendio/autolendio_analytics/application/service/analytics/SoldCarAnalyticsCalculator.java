@@ -144,6 +144,16 @@ public class SoldCarAnalyticsCalculator implements CarStatsCalculationPort {
                 .filter(java.util.Objects::nonNull)
                 .sorted()
                 .toList();
+        // Ages of listings that are still up. Never mixed into `days` above: those cars sold,
+        // these have not, and averaging a censored observation into days-to-sell would quietly
+        // inflate it. Kept separate so a surface can show both and say which is which.
+        List<Long> liveDays = active.stream()
+                .map(ActiveCarRaw::daysListed)
+                .filter(java.util.Objects::nonNull)
+                .filter(age -> age >= 0)
+                .map(Integer::longValue)
+                .sorted()
+                .toList();
 
         return statsFactory.build(
                 sold.size(),
@@ -154,7 +164,9 @@ public class SoldCarAnalyticsCalculator implements CarStatsCalculationPort {
                 PercentileMath.percentilePrice(soldPrices, 0.25),
                 PercentileMath.percentilePrice(soldPrices, 0.5),
                 PercentileMath.percentilePrice(soldPrices, 0.75),
-                PercentileMath.percentilePrice(askingPrices, 0.5));
+                PercentileMath.percentilePrice(askingPrices, 0.5),
+                percentileDays(liveDays, 0.5),
+                percentileDays(liveDays, 0.75));
     }
 
     private interface VelocityViewFactory<V> {

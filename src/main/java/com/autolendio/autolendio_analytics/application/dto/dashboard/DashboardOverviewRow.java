@@ -20,5 +20,7 @@ public record DashboardOverviewRow(
         BigDecimal priceP25,
         BigDecimal priceMedian,
         BigDecimal priceP75,
-        BigDecimal askingMedian
+        BigDecimal askingMedian,
+        Integer liveDaysListedMedian,
+        Integer liveDaysListedP75
 ) {}

@@ -15,4 +15,6 @@ public interface DashboardOverviewProjection {
     BigDecimal getPriceMedian();
     BigDecimal getPriceP75();
     BigDecimal getAskingMedian();
+    Double getLiveDaysListedMedian();
+    Double getLiveDaysListedP75();
 }

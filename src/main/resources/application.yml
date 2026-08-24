@@ -150,6 +150,8 @@ analytics:
     # Below this many live comparables the resolver falls back to the whole generation, and
     # failing that reports UNKNOWN rather than a percentile off a handful of rows. Cheap to
     # fall back: 97% of live offers sit in a generation carrying 30+ of them.
+    # ConfigStatsFactory reuses this as the floor for publishing liveDaysListedMedian/P75 —
+    # one policy number for "enough live listings to describe their ages".
     min-sample-size: ${AGING_MIN_SAMPLE_SIZE:12}
   market-movers:
     # Trailing window the monthly campaign's "fastest mover" story ranks over.

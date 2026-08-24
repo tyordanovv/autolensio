@@ -31,7 +31,7 @@ class ModelAnalyticsQueryServiceTest {
     private ModelAnalyticsQueryService service(boolean quotaEnforced) {
         return new ModelAnalyticsQueryService(
                 analyticsQueryPort,
-                new SoldCarAnalyticsCalculator(new ConfigStatsFactory(5, 15, 5, 15)),
+                new SoldCarAnalyticsCalculator(new ConfigStatsFactory(5, 15, 5, 15, 12)),
                 usageTrackingService,
                 quotaEnforced);
     }

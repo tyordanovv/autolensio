@@ -15,7 +15,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class SoldCarAnalyticsCalculatorTest {
 
     private final SoldCarAnalyticsCalculator calculator =
-            new SoldCarAnalyticsCalculator(new ConfigStatsFactory(5, 15, 5, 15));
+            new SoldCarAnalyticsCalculator(new ConfigStatsFactory(5, 15, 5, 15, 12));
 
     private static final LocalDate SOLD = LocalDate.of(2024, 6, 3); // a Monday
 
@@ -319,5 +319,60 @@ class SoldCarAnalyticsCalculatorTest {
         assertEquals(3, trend.get(0).soldUnits());
         assertEquals(monday.plusWeeks(1), trend.get(1).weekStart());
         assertEquals(1, trend.get(1).soldUnits());
+    }
+
+    // ── live listing age ─────────────────────────────────────────────
+
+    private ActiveCarRaw activeAged(int daysListed) {
+        return new ActiveCarRaw("Diesel", "Manual", 80000, new BigDecimal("10000"), daysListed);
+    }
+
+    private List<ActiveCarRaw> activesAged(int firstAge, int lastAge) {
+        List<ActiveCarRaw> rows = new ArrayList<>();
+        for (int age = firstAge; age <= lastAge; age++) {
+            rows.add(activeAged(age));
+        }
+        return rows;
+    }
+
+    @Test
+    void overallStats_summarisesHowLongLiveListingsHaveBeenUp() {
+        // ages 1..20 -> median 11 (10.5 rounded), p75 15 (15.25 rounded)
+        ConfigStatsView stats = calculator.overallStats(soldWithDays(10, 12, 14, 16, 18, 20), activesAged(1, 20));
+
+        assertEquals(11, stats.liveDaysListedMedian());
+        assertEquals(15, stats.liveDaysListedP75());
+    }
+
+    /**
+     * The two distributions must never be pooled. These live listings have all sat far longer
+     * than anything in the sold sample, and days-to-sell has to stay exactly where it was —
+     * folding a car that has not sold into it would quietly inflate the number every surface
+     * quotes as "how long this takes to sell".
+     */
+    @Test
+    void liveAgesNeverLeakIntoDaysToSell() {
+        List<SoldCarRaw> sold = soldWithDays(10, 10, 10, 10, 10, 10);
+
+        ConfigStatsView withoutActives = calculator.overallStats(sold, List.of());
+        ConfigStatsView withOldActives = calculator.overallStats(sold, activesAged(300, 320));
+
+        assertEquals(10, withoutActives.dtsMedian());
+        assertEquals(10, withOldActives.dtsMedian());
+        assertEquals(10, withOldActives.dtsP75());
+        assertEquals(310, withOldActives.liveDaysListedMedian());
+    }
+
+    @Test
+    void nullAndNegativeListingAgesAreSkipped() {
+        List<ActiveCarRaw> actives = new ArrayList<>(activesAged(1, 20));
+        actives.add(new ActiveCarRaw("Diesel", "Manual", 80000, new BigDecimal("10000"), null));
+        actives.add(activeAged(-4));
+
+        ConfigStatsView stats = calculator.overallStats(soldWithDays(10, 12, 14, 16, 18, 20), actives);
+
+        assertEquals(11, stats.liveDaysListedMedian());
+        assertEquals(15, stats.liveDaysListedP75());
+        assertEquals(22, stats.activeCount());   // counts stay whole, only the ages are filtered
     }
 }

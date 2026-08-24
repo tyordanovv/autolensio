@@ -30,7 +30,9 @@ public class CarOfferDashboardAnalyticsAdapter implements CarOfferDashboardAnaly
                         p.getPriceP25(),
                         p.getPriceMedian(),
                         p.getPriceP75(),
-                        p.getAskingMedian()
+                        p.getAskingMedian(),
+                        roundToDays(p.getLiveDaysListedMedian()),
+                        roundToDays(p.getLiveDaysListedP75())
                 ))
                 .toList();
     }

@@ -59,7 +59,7 @@ class GarageBenchmarkServiceTest {
                 new ComparableSliceResolver(
                         analyticsQueryPort,
                         generationQueryPort,
-                        new SoldCarAnalyticsCalculator(new ConfigStatsFactory(5, 15, 5, 15)),
+                        new SoldCarAnalyticsCalculator(new ConfigStatsFactory(5, 15, 5, 15, 12)),
                         250_000,
                         300_000),
                 new MarketPriceBandResolver(8, 8.0),

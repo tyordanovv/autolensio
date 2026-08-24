@@ -39,7 +39,7 @@ class ConsumerReportEmailTemplatesTest {
                 p75 != null ? new BigDecimal(p75) : null,
                 median != null ? new BigDecimal(median).add(BigDecimal.valueOf(500)) : null,
                 null,
-                confidence);
+                confidence, null, null);
     }
 
     private static ConfigStatsView emptyStats() {
@@ -223,7 +223,7 @@ class ConsumerReportEmailTemplatesTest {
         ConfigStatsView modelStats = new ConfigStatsView(
                 80, 40, 30, 25, 40, Confidence.GREEN,
                 new BigDecimal("9000"), new BigDecimal("12000"), new BigDecimal("15000"),
-                new BigDecimal("13200"), 10, Confidence.GREEN);
+                new BigDecimal("13200"), 10, Confidence.GREEN, null, null);
 
         ConsumerReportData report = data(emptyStats(), modelStats, null, ComparableScope.GENERATION);
 

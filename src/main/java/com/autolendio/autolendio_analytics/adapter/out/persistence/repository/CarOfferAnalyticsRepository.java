@@ -147,7 +147,9 @@ public interface CarOfferAnalyticsRepository extends JpaRepository<CarOfferEntit
           PERCENTILE_CONT(0.25) WITHIN GROUP (ORDER BY last_price) FILTER (WHERE sold_valid) AS priceP25,
           PERCENTILE_CONT(0.5)  WITHIN GROUP (ORDER BY last_price) FILTER (WHERE sold_valid) AS priceMedian,
           PERCENTILE_CONT(0.75) WITHIN GROUP (ORDER BY last_price) FILTER (WHERE sold_valid) AS priceP75,
-          PERCENTILE_CONT(0.5)  WITHIN GROUP (ORDER BY last_price) FILTER (WHERE is_active) AS askingMedian
+          PERCENTILE_CONT(0.5)  WITHIN GROUP (ORDER BY last_price) FILTER (WHERE is_active) AS askingMedian,
+          PERCENTILE_CONT(0.5)  WITHIN GROUP (ORDER BY days_listed) FILTER (WHERE is_active) AS liveDaysListedMedian,
+          PERCENTILE_CONT(0.75) WITHIN GROUP (ORDER BY days_listed) FILTER (WHERE is_active) AS liveDaysListedP75
         FROM (
           SELECT
             make,
@@ -158,6 +160,7 @@ public interface CarOfferAnalyticsRepository extends JpaRepository<CarOfferEntit
               AND delisted_at >= CURRENT_DATE - INTERVAL '90 days'
               AND (delisted_at - listing_created_at) >= 2) AS sold_valid,
             (delisted_at - listing_created_at) AS days_to_sell,
+            (CURRENT_DATE - listing_created_at) AS days_listed,
             (prices->-1->>'price')::NUMERIC AS last_price
           FROM car_offers co
           WHERE computed_generation IS NOT NULL

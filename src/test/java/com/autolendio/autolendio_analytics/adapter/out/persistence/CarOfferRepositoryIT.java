@@ -329,6 +329,27 @@ class CarOfferRepositoryIT {
         assertEquals(0, new BigDecimal("21000").compareTo(row.getAskingMedian()));
     }
 
+    /**
+     * Live listing age is aggregated over ACTIVE rows only. The sold rows here have short
+     * lifetimes on purpose: if they leaked into the percentiles the numbers would drop well
+     * below the two actives' 30 and 120 days.
+     */
+    @Test
+    void dashboardOverview_reportsLiveListingAgeFromActivesOnly() {
+        repository.save(activeOffer("BMW", "320d", "20000"));            // listed 30 days ago
+        repository.save(baseOffer("BMW", "320d")
+                .isForSale(true).listingCreatedAt(LocalDate.now().minusDays(120))
+                .prices(List.of(new PriceHistoryJson(new BigDecimal("22000"), LocalDate.now().toString())))
+                .build());
+        repository.save(soldOffer("BMW", "320d", 10, 5, "15000"));
+        repository.save(soldOffer("BMW", "320d", 10, 6, "16000"));
+
+        DashboardOverviewProjection row = repository.findDashboardOverview().getFirst();
+
+        assertEquals(75.0, row.getLiveDaysListedMedian());    // midpoint of 30 and 120
+        assertEquals(97.5, row.getLiveDaysListedP75());
+    }
+
     @Test
     void dashboardOverview_windowedSoldPricesExcludeJunkAndOldSales() {
         // only this row may contribute to price stats
