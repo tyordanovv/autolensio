@@ -13,6 +13,13 @@ export interface StatsBlock {
   askingMedian: number | null;
   askingGapPct: number | null;
   priceConfidence: Confidence;
+  /**
+   * How long listings that are STILL UP have been live. The counterweight to the dts fields
+   * above, which only ever see cars that sold and so cannot describe a car still waiting.
+   * Both null below the backend's active-sample floor.
+   */
+  liveDaysListedMedian: number | null;
+  liveDaysListedP75: number | null;
 }
 
 export interface DashboardOverviewItem {

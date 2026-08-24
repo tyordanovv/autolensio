@@ -118,48 +118,84 @@ const StatColumn = ({ label, info, confidence, soldCount, value, subtext, muted 
   </div>
 );
 
-// The three numbers a dealer actually opens this page for: what it sells for, how
-// long that takes, and how far off the asking price is. Everything else on the
-// page is supporting detail for these.
+const STAT_GRID_COLS: Record<number, string> = {
+  1: 'lg:grid-cols-1',
+  2: 'lg:grid-cols-2',
+  3: 'lg:grid-cols-3',
+  4: 'lg:grid-cols-4',
+};
+
+// The numbers a dealer actually opens this page for: what it sells for, how long that takes,
+// how long the cars that HAVEN'T sold have been waiting, and how far off the asking price is.
+// Everything else on the page is supporting detail for these.
 const HeadlineStats = ({ stats }: { stats: StatsBlock }) => {
   const { t } = useTranslation();
   const hasPrice = stats.priceMedian != null && stats.priceP25 != null && stats.priceP75 != null;
   const hasDts = stats.dtsMedian != null;
   const hasGap = stats.askingGapPct != null;
+  const hasLiveAge = stats.liveDaysListedMedian != null;
+
+  const columns = [
+    <StatColumn
+      key="price"
+      label={t('stats.priceMarket')}
+      confidence={stats.priceConfidence}
+      soldCount={stats.soldCount}
+      value={hasPrice ? formatPrice(stats.priceMedian as number) : t('stats.notEnoughPriceData')}
+      subtext={hasPrice ? `${formatPrice(stats.priceP25 as number)} – ${formatPrice(stats.priceP75 as number)}` : undefined}
+      muted={!hasPrice}
+    />,
+    <StatColumn
+      key="dts"
+      label={t('analyticsDetail.avgDaysOnMarket')}
+      confidence={stats.dtsConfidence}
+      soldCount={stats.soldCount}
+      value={hasDts ? <>~{stats.dtsMedian} {t('dashboard.days')}</> : t('stats.notEnoughVelocityData')}
+      subtext={hasDts ? `${stats.dtsP25}–${stats.dtsP75} ${t('dashboard.days')}` : undefined}
+      muted={!hasDts}
+    />,
+  ];
+
+  // Sits next to days-to-sell rather than replacing it: that one counts only cars that sold,
+  // so on its own it silently omits everything still stuck on the market. Its own column
+  // because the two are measured over different populations and must not read as one range.
+  if (hasLiveAge) {
+    columns.push(
+      <StatColumn
+        key="liveAge"
+        label={t('analyticsDetail.liveAgeLabel')}
+        info={t('analyticsDetail.liveAgeInfo', {
+          count: stats.activeCount,
+          median: stats.liveDaysListedMedian,
+        })}
+        value={<>~{stats.liveDaysListedMedian} {t('dashboard.days')}</>}
+        subtext={
+          stats.liveDaysListedP75 != null
+            ? t('analyticsDetail.liveAgeSubtext', { p75: stats.liveDaysListedP75 })
+            : undefined
+        }
+      />
+    );
+  }
+
+  if (hasGap) {
+    columns.push(
+      <StatColumn
+        key="gap"
+        label={t('analyticsDetail.askingGapLabel')}
+        info={t('stats.askingGap', { pct: stats.askingGapPct })}
+        value={`${(stats.askingGapPct as number) > 0 ? '+' : ''}${stats.askingGapPct}%`}
+        subtext={t('analyticsDetail.askingGapSubtext')}
+      />
+    );
+  }
 
   return (
     <div className="card-glass p-5 sm:p-7 animate-fade-in">
       <div
-        className={
-          hasGap
-            ? 'grid grid-cols-1 lg:grid-cols-3 divide-y lg:divide-y-0 lg:divide-x divide-border/60'
-            : 'grid grid-cols-1 lg:grid-cols-2 divide-y lg:divide-y-0 lg:divide-x divide-border/60'
-        }
+        className={`grid grid-cols-1 ${STAT_GRID_COLS[columns.length]} divide-y lg:divide-y-0 lg:divide-x divide-border/60`}
       >
-        <StatColumn
-          label={t('priceDistribution.priceMarket')}
-          confidence={stats.priceConfidence}
-          soldCount={stats.soldCount}
-          value={hasPrice ? formatPrice(stats.priceMedian as number) : t('stats.notEnoughPriceData')}
-          subtext={hasPrice ? `${formatPrice(stats.priceP25 as number)} – ${formatPrice(stats.priceP75 as number)}` : undefined}
-          muted={!hasPrice}
-        />
-        <StatColumn
-          label={t('analyticsDetail.avgDaysOnMarket')}
-          confidence={stats.dtsConfidence}
-          soldCount={stats.soldCount}
-          value={hasDts ? <>~{stats.dtsMedian} {t('dashboard.days')}</> : t('stats.notEnoughVelocityData')}
-          subtext={hasDts ? `${stats.dtsP25}–${stats.dtsP75} ${t('dashboard.days')}` : undefined}
-          muted={!hasDts}
-        />
-        {hasGap && (
-          <StatColumn
-            label={t('analyticsDetail.askingGapLabel')}
-            info={t('stats.askingGap', { pct: stats.askingGapPct })}
-            value={`${(stats.askingGapPct as number) > 0 ? '+' : ''}${stats.askingGapPct}%`}
-            subtext={t('analyticsDetail.askingGapSubtext')}
-          />
-        )}
+        {columns}
       </div>
     </div>
   );

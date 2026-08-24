@@ -233,7 +233,7 @@ const SoldPerformanceTable = ({ data, isLoading }: SoldPerformanceTableProps) =>
                   </p>
                 </div>
                 <div className="rounded-lg border border-border p-3">
-                  <p className="text-xs text-muted-foreground">{t('priceDistribution.priceMarket')}</p>
+                  <p className="text-xs text-muted-foreground">{t('stats.priceMarket')}</p>
                   <p className="text-lg font-semibold text-foreground mt-1">
                     {selected.stats.priceMedian != null ? formatPrice(selected.stats.priceMedian) : '—'}
                   </p>

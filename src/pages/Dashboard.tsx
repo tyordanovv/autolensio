@@ -1,8 +1,7 @@
 import { useDashboardOverview } from '@/hooks/useDashboard';
 import DashboardLayout from '@/components/layout/DashboardLayout';
 import SoldPerformanceTable from '@/components/dashboard/SoldPerformanceTable';
-import ActivityCards from '@/components/dashboard/ActivityCards';
-import PriceDistribution from '@/components/dashboard/PriceDistribution';
+import MarketOverviewCards from '@/components/dashboard/MarketOverviewCards';
 import CarPicker from '@/components/dashboard/CarPicker';
 import { useNavigate } from 'react-router-dom';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -104,8 +103,7 @@ const Dashboard = () => {
         <div data-tour="dashboard-sold-table">
           <SoldPerformanceTable data={data ?? []} isLoading={isLoading} />
         </div>
-        <ActivityCards data={data ?? []} isLoading={isLoading} />
-        <PriceDistribution data={data ?? []} isLoading={isLoading} />
+        <MarketOverviewCards data={data ?? []} isLoading={isLoading} />
       </div>
     </DashboardLayout>
   );
