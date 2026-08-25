@@ -81,6 +81,7 @@ public class GetUserProfileService implements GetUserProfileUseCase {
                 user.getEmail().value(),
                 user.getFirstName(),
                 user.getLastName(),
+                user.getPhone(),
                 user.getCreatedAt(),
                 user.getLastLoginAt(),
                 plan.getPlanType(),

@@ -7,6 +7,7 @@ public record DealerAnalyticsSummaryResponse(
         String dealershipName,
         String firstName,
         String lastName,
+        String phone,
         boolean active,
         long savedConfigurations,
         long totalSearches
@@ -17,6 +18,7 @@ public record DealerAnalyticsSummaryResponse(
                 view.dealer().dealershipName(),
                 view.dealer().firstName(),
                 view.dealer().lastName(),
+                view.dealer().phone(),
                 view.dealer().active(),
                 view.savedConfigurations(),
                 view.totalSearches()

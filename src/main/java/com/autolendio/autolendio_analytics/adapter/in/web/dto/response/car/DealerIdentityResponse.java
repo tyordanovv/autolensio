@@ -7,6 +7,7 @@ public record DealerIdentityResponse(
         String dealershipName,
         String firstName,
         String lastName,
+        String phone,
         boolean active
 ) {
     public static DealerIdentityResponse from(DealerIdentity dealer) {
@@ -15,6 +16,7 @@ public record DealerIdentityResponse(
                 dealer.dealershipName(),
                 dealer.firstName(),
                 dealer.lastName(),
+                dealer.phone(),
                 dealer.active()
         );
     }

@@ -8,6 +8,8 @@ public record DealerIdentity(
         String dealershipName,
         String firstName,
         String lastName,
+        /** Contact phone from registration; null for accounts that never gave one. */
+        String phone,
         boolean active
 ) {
     public static DealerIdentity from(User user) {
@@ -16,6 +18,7 @@ public record DealerIdentity(
                 user.getDealershipName(),
                 user.getFirstName(),
                 user.getLastName(),
+                user.getPhone(),
                 user.isActive()
         );
     }

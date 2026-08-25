@@ -14,6 +14,8 @@ public record UserProfileResponse(
         String email,
         String firstName,
         String lastName,
+        /** Contact phone from registration; null for accounts that never gave one. */
+        String phone,
         @JsonFormat(pattern = "yyyy-MM-dd'T'HH:mm:ss'Z'", timezone = "UTC")
         Instant createdAt,
         @JsonFormat(pattern = "yyyy-MM-dd'T'HH:mm:ss'Z'", timezone = "UTC")
@@ -38,6 +40,7 @@ public record UserProfileResponse(
                 .email(view.email())
                 .firstName(view.firstName())
                 .lastName(view.lastName())
+                .phone(view.phone())
                 .createdAt(view.createdAt())
                 .lastLoginAt(view.lastLoginAt())
                 .planType(view.planType())

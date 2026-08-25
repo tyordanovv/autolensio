@@ -107,6 +107,7 @@ Production overrides in `application-prod.yml` — the placeholder `<HOST>/<PORT
 | `ScraperRunController` | `/api/admin/scraper` | Admin only |
 | `DealerAnalyticsAdminController` | `/api/admin/dealers` | Admin only |
 | `DataQualityAdminController` | `/api/admin/data-quality` | Admin only |
+| `CrmNoteController` | `/api/admin/crm` | Admin only |
 | `SystemStateController` | `/api/system` | Required |
 | `UserProfileController` | `/api/users` | Required (`/all` is admin only) |
 | `EmailTrackingController` | `/api/public/email-tracking` | Public (tracking pixel) |
@@ -148,7 +149,18 @@ All three live outside `application.service.*` on purpose — they are shared by
 
 `DataQualityAdminController` (`/api/admin/data-quality`, `DataQualityService`) puts a number on the delete-and-repost caveat that the ≥2-day lifetime guard only approximates. `GET /repost-rate?windowDays=90` counts sold rows whose near-identical twin appears within `analytics.repost-detection.max-gap-days` of the delist date, at a similar odometer (`km-tolerance`) and price (`price-pct`). It reports **two numbers that must not be summed**: `specMatchedPct` (spec+price only — an upper bound, since it also matches a genuinely similar car) and `dealerMatchedPct` (the same conditions **plus** the same `dealer_url` — a lower bound, since dealer identity is only parsed for some rows). `dealerMatched` is deliberately a strict subset of `specMatched` so the pair brackets the real rate instead of merely overlapping; quote them together or not at all. It is a self-join over the sold window with no supporting index — a diagnostic to run off-peak, never a dashboard widget. Nothing filters on it yet; it exists to size the problem before the guard is replaced.
 
-The full admin user listing (with email, unlike the dealer-analytics view above) is `GET /api/users/all` (`UserProfileController` → `GetUserProfileService`), which reuses the same `UserProfileResponse` returned by a dealer's own `GET /api/users/me`.
+The full admin user listing (with email, unlike the dealer-analytics view above) is `GET /api/users/all` (`UserProfileController` → `GetUserProfileService`), which reuses the same `UserProfileResponse` returned by a dealer's own `GET /api/users/me`. Both it and `DealerIdentity` (the `/api/admin/dealers` views) carry `phone` — `users.phone` from registration, null for accounts that never gave one and for every account created before V23.
+
+### Admin CRM (`/api/admin/crm`)
+
+`CrmNoteController` → `CrmNoteService` is the outbound-sales log over the customer base: notes on a dealer plus the date someone actually reached them. Admin-only in full, with no dealer-facing counterpart — a customer must never see what we wrote about them, which is why none of it hangs off `UserProfileResponse` (that DTO is shared with the dealer's own `/api/users/me`).
+
+- `GET /contacts` is the roll-up the admin user list joins client-side: one row per customer that has notes, from a single `GROUP BY` (`summarizeGroupedByUserId`), so the list stays one extra query however many customers exist.
+- `GET/POST /users/{userId}/notes`, `PATCH/DELETE /notes/{noteId}` are the log itself.
+
+**There is no `users.last_contacted_at` column.** "Last contacted" is `MAX(contacted_on)` over the customer's notes (`user_crm_notes`, V35), so it cannot drift from the history that produced it — deleting the note that recorded a call also un-records the call, which is the honest outcome. `lastContactedOn` stays null while every note is note-only ("written about, never actually reached"), which is a different state from having no notes at all, and `lastNoteAt` is deliberately reported alongside it because writing a note is not contacting anyone.
+
+`contacted_on` is a **`DATE`, not a timestamp**: an admin logs "I called them on the 20th", and storing that as an instant makes a late-evening call in Sofia render as the previous day in UTC. Future dates are rejected in the domain model as well as by `@PastOrPresent` — a typo'd year would otherwise win every "last contacted" comparison until real time caught up with it. Edits keep the original `author_user_id` (the note records who spoke to the customer; a typo fix must not rewrite that), and author name/email are resolved live from `users` at read time — batched through `UserQueryPort.findByIds`, never denormalized onto the row.
 
 ### Email consent, terms acceptance, and campaign opt-out
 

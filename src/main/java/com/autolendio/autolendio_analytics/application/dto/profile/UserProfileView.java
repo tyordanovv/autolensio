@@ -10,6 +10,8 @@ public record UserProfileView(
         String email,
         String firstName,
         String lastName,
+        /** Contact phone from registration; null for accounts that never gave one. */
+        String phone,
         Instant createdAt,
         Instant lastLoginAt,
         UserSubscriptionPlan.PlanType planType,
