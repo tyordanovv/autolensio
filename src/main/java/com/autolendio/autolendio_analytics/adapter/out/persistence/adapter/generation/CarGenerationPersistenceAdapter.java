@@ -65,6 +65,20 @@ public class CarGenerationPersistenceAdapter implements CarGenerationQueryPort, 
                 });
     }
 
+    @Override
+    public Optional<CarGeneration> updateDetails(String make, String model, String generationName,
+                                                  String newGenerationName, Integer startYear, Integer endYear) {
+        return repository.findByMakeAndModelAndGenerationName(make, model, generationName)
+                .map(entity -> {
+                    entity.setGenerationName(newGenerationName);
+                    entity.setStartYear(startYear);
+                    entity.setEndYear(endYear);
+                    // flush now so a rename colliding with uc_generation surfaces here, inside
+                    // the caller's try/catch, rather than at commit after the method returned.
+                    return toDomain(repository.saveAndFlush(entity));
+                });
+    }
+
     private CarGeneration toDomain(CarGenerationEntity e) {
         return new CarGeneration(
                 e.getMake(),
