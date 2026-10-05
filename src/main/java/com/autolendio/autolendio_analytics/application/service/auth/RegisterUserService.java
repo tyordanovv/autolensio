@@ -3,6 +3,7 @@ package com.autolendio.autolendio_analytics.application.service.auth;
 import com.autolendio.autolendio_analytics.application.dto.auth.RegisterUserCommand;
 import com.autolendio.autolendio_analytics.domain.exception.auth.EmailAlreadyExistsException;
 import com.autolendio.autolendio_analytics.domain.model.auth.User;
+import com.autolendio.autolendio_analytics.domain.model.car.StorefrontUrls;
 import com.autolendio.autolendio_analytics.domain.port.in.auth.RegisterUserUseCase;
 import com.autolendio.autolendio_analytics.domain.port.out.auth.UserQueryPort;
 import com.autolendio.autolendio_analytics.infrastructure.app.AppProperties;
@@ -45,7 +46,7 @@ public class RegisterUserService implements RegisterUserUseCase {
                 command.officialDealer() ? command.dealershipCity() : null,
                 command.acceptedTermsVersion(),
                 command.marketingConsent()
-        );
+        ).withPendingStorefrontUrl(StorefrontUrls.normalize(command.storefrontUrl()));
 
         User savedUser = userQueryPort.save(user);
 

@@ -174,15 +174,19 @@ public class DealerImportScraperAdapter implements StorefrontScrapePort {
         payload.put("title", listing.title());
         payload.put("price_eur", listing.priceEur());
         payload.put("km", listing.km());
+        payload.put("reserved", listing.reserved());
         return payload;
     }
 
     private StorefrontScan toScan(ScanRaw raw) {
         List<StorefrontListing> listings = raw.listings() == null ? List.of() : raw.listings().stream()
-                .map(l -> new StorefrontListing(l.platformId(), l.url(), l.title(), l.priceEur(), l.km(), l.photoUrl()))
+                .map(l -> new StorefrontListing(l.platformId(), l.url(), l.title(), l.priceEur(), l.km(), l.photoUrl(),
+                        Boolean.TRUE.equals(l.reserved())))
                 .toList();
 
-        return new StorefrontScan(raw.storefrontUrl(), raw.pages(), raw.truncated(), listings);
+        // A scraper predating 'complete' only knew about truncation, so fall back to that.
+        boolean complete = raw.complete() != null ? raw.complete() : !raw.truncated();
+        return new StorefrontScan(raw.storefrontUrl(), raw.pages(), raw.truncated(), complete, listings);
     }
 
     private OfferImportOutcome toOutcome(ResultRaw raw) {
@@ -228,6 +232,7 @@ public class DealerImportScraperAdapter implements StorefrontScrapePort {
             @JsonProperty("storefront_url") String storefrontUrl,
             int pages,
             boolean truncated,
+            Boolean complete,
             List<ListingRaw> listings
     ) {}
 
@@ -238,7 +243,8 @@ public class DealerImportScraperAdapter implements StorefrontScrapePort {
             String title,
             @JsonProperty("price_eur") BigDecimal priceEur,
             Integer km,
-            @JsonProperty("photo_url") String photoUrl
+            @JsonProperty("photo_url") String photoUrl,
+            Boolean reserved
     ) {}
 
     @JsonIgnoreProperties(ignoreUnknown = true)

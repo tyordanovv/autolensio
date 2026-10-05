@@ -32,6 +32,11 @@ public class User {
      * missing here is merged back as NULL by every ordinary save (login, password change, …).
      */
     private final String storefrontUrl;
+    /**
+     * Storefront link entered at registration, already normalized, waiting for email
+     * verification to start the import. Never a scanned URL — that is {@link #storefrontUrl}.
+     */
+    private final String pendingStorefrontUrl;
     private final boolean emailVerified;
     private final boolean isActive;
     private final Instant createdAt;
@@ -94,6 +99,12 @@ public class User {
                 .emailVerified(true)
                 .isActive(true)
                 .updatedAt(Instant.now())
+                .build();
+    }
+
+    public User withPendingStorefrontUrl(String normalizedUrl) {
+        return toBuilder()
+                .pendingStorefrontUrl(normalizedUrl)
                 .build();
     }
 

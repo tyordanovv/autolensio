@@ -1,0 +1,59 @@
+package com.autolendio.autolendio_analytics.adapter.in.web.dto.request.auth;
+
+import jakarta.validation.ConstraintViolation;
+import jakarta.validation.Validation;
+import jakarta.validation.Validator;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+
+import java.util.Set;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+class RegisterRequestTest {
+
+    private static jakarta.validation.ValidatorFactory factory;
+    private static Validator validator;
+
+    @BeforeAll
+    static void setUp() {
+        factory = Validation.buildDefaultValidatorFactory();
+        validator = factory.getValidator();
+    }
+
+    @AfterAll
+    static void tearDown() {
+        factory.close();
+    }
+
+    private static RegisterRequest withStorefront(String storefrontUrl) {
+        return new RegisterRequest("dealer@example.com", "Password123", "Ivan", "Petrov", "0888123456",
+                true, "Autotrade95", "Пловдив", "2026-07-13-draft", true, storefrontUrl);
+    }
+
+    private static Set<ConstraintViolation<RegisterRequest>> violations(RegisterRequest request) {
+        return validator.validate(request);
+    }
+
+    @Test
+    void storefrontIsOptional() {
+        assertTrue(violations(withStorefront(null)).isEmpty());
+        assertTrue(violations(withStorefront("  ")).isEmpty());
+        assertNull(withStorefront("  ").storefrontUrlOrNull());
+    }
+
+    @Test
+    void storefrontIsNormalizedTheWayTheImportNormalizesIt() {
+        RegisterRequest request = withStorefront(" https://AutoTrade95.mobile.bg/ ");
+
+        assertTrue(violations(request).isEmpty());
+        assertEquals("https://autotrade95.mobile.bg", request.storefrontUrlOrNull());
+    }
+
+    @Test
+    void aLinkThatIsNotAStorefrontIsRejected() {
+        assertFalse(violations(withStorefront("https://www.mobile.bg/obiava-11784235755537261")).isEmpty());
+        assertFalse(violations(withStorefront("autotrade95")).isEmpty());
+    }
+}

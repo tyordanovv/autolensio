@@ -66,6 +66,42 @@ class DealerImportScraperAdapterTest {
         assertEquals(new BigDecimal("15200.0"), listing.priceEur());
         assertEquals(165000, listing.km());
         assertEquals("https://x/123.webp", listing.photoUrl());
+        assertFalse(listing.reserved());
+        // no 'complete' from a scraper that predates it: falls back to !truncated
+        assertTrue(scan.complete());
+    }
+
+    @Test
+    void shouldMapReservedListingsAndAnIncompleteScan() {
+        server.expect(requestTo("http://localhost:8080/storefront/scan"))
+                .andRespond(withSuccess("""
+                        {
+                          "storefront_url": "https://autotrade95.mobile.bg",
+                          "pages": 2,
+                          "truncated": false,
+                          "complete": false,
+                          "listings": [
+                            {"platform_id": "11784235755537261", "url": "https://x/obiava-1", "title": "Peugeot 3008",
+                             "price_eur": null, "km": 153186, "photo_url": null, "reserved": true}
+                          ]
+                        }
+                        """, MediaType.APPLICATION_JSON));
+
+        StorefrontScan scan = adapter.scan("https://autotrade95.mobile.bg");
+
+        assertFalse(scan.complete());
+        assertTrue(scan.listings().getFirst().reserved());
+        assertNull(scan.listings().getFirst().priceEur());
+    }
+
+    @Test
+    void shouldTreatATruncatedScanFromAnOlderScraperAsIncomplete() {
+        server.expect(requestTo("http://localhost:8080/storefront/scan"))
+                .andRespond(withSuccess("""
+                        {"storefront_url": "u", "pages": 30, "truncated": true, "listings": []}
+                        """, MediaType.APPLICATION_JSON));
+
+        assertFalse(adapter.scan("u").complete());
     }
 
     @Test
@@ -112,6 +148,7 @@ class DealerImportScraperAdapterTest {
     void shouldImportOffersAndMapOutcomes() {
         server.expect(requestTo("http://localhost:8080/offers/import"))
                 .andExpect(jsonPath("$.listings[0].platform_id").value("123"))
+                .andExpect(jsonPath("$.listings[0].reserved").value(false))
                 .andRespond(withSuccess("""
                         {"results": [
                           {"platform_id": "123", "status": "created", "make": "BMW", "model": "X3"},
@@ -121,7 +158,7 @@ class DealerImportScraperAdapterTest {
 
         List<OfferImportOutcome> outcomes = adapter.importOffers(List.of(
                 new StorefrontListing("123", "https://x/obiava-123", "BMW X3",
-                        new BigDecimal("15200"), 165000, null)
+                        new BigDecimal("15200"), 165000, null, false)
         ));
 
         assertEquals(2, outcomes.size());
@@ -138,7 +175,7 @@ class DealerImportScraperAdapterTest {
                         """, MediaType.APPLICATION_JSON));
 
         List<OfferImportOutcome> outcomes = adapter.importOffers(List.of(
-                new StorefrontListing("123", "https://x/obiava-123", "BMW X3", null, null, null)));
+                new StorefrontListing("123", "https://x/obiava-123", "BMW X3", null, null, null, false)));
 
         assertEquals(OfferImportStatus.FAILED, outcomes.getFirst().status());
     }

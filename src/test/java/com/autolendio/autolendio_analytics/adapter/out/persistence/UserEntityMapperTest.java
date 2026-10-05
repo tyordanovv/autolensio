@@ -30,6 +30,7 @@ class UserEntityMapperTest {
         entity.setDealershipName("Chaika Cars");
         entity.setDealershipCity("Бургас");
         entity.setStorefrontUrl("https://chaikacars.mobile.bg");
+        entity.setPendingStorefrontUrl("https://othercars.mobile.bg");
         entity.setEmailVerified(true);
         entity.setActive(true);
         entity.setCreatedAt(Instant.now());
@@ -86,6 +87,7 @@ class UserEntityMapperTest {
         assertEquals(original.getDealershipName(), remapped.getDealershipName());
         assertEquals(original.getDealershipCity(), remapped.getDealershipCity());
         assertEquals(original.getStorefrontUrl(), remapped.getStorefrontUrl());
+        assertEquals(original.getPendingStorefrontUrl(), remapped.getPendingStorefrontUrl());
         assertEquals(original.isEmailVerified(), remapped.isEmailVerified());
         assertEquals(original.isActive(), remapped.isActive());
         assertEquals(original.getLastLoginAt(), remapped.getLastLoginAt());

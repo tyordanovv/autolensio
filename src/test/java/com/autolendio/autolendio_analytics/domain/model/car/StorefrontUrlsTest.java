@@ -3,7 +3,9 @@ package com.autolendio.autolendio_analytics.domain.model.car;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * Mirrors the scraper's {@code normalize_storefront_url} test cases (autolensio-scraper) —
@@ -49,5 +51,19 @@ class StorefrontUrlsTest {
     void nullAndBlankBecomeNull() {
         assertNull(StorefrontUrls.normalize(null));
         assertNull(StorefrontUrls.normalize("   "));
+    }
+
+    @Test
+    void dealerSubdomainOfMobileBgIsAStorefront() {
+        assertTrue(StorefrontUrls.isStorefront("https://autotrade95.mobile.bg"));
+    }
+
+    @Test
+    void anythingElseIsNotAStorefront() {
+        assertFalse(StorefrontUrls.isStorefront("https://www.mobile.bg/obiava-123"));
+        assertFalse(StorefrontUrls.isStorefront("https://autotrade95.mobile.bg.evil.com"));
+        assertFalse(StorefrontUrls.isStorefront("https://cars.bg"));
+        assertFalse(StorefrontUrls.isStorefront("autotrade95"));
+        assertFalse(StorefrontUrls.isStorefront(null));
     }
 }

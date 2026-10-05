@@ -187,24 +187,42 @@ public class DealerOfferImportService implements DealerOfferImportUseCase {
 
             List<StorefrontListing> toFetch = new ArrayList<>();
             for (StorefrontListing listing : scan.listings()) {
+                if (listing.reserved()) {
+                    state.reserved++;
+                }
                 CarOfferRef known = knownByPlatformId.get(listing.platformId());
                 if (known != null) {
                     commandPort.upsert(userId, known.id(), listing.photoUrl(), listing.url());
                     state.alreadyKnown++;
+                    // Known but still open although the storefront shows it reserved: send it
+                    // through the scraper's upsert too, which closes it as a sale — and dates
+                    // the sale from its price history, which nothing on this side can see.
+                    if (listing.reserved() && known.forSale()) {
+                        toFetch.add(listing);
+                    }
                 } else {
                     toFetch.add(listing);
                 }
             }
 
             state.phase = DealerImportPhase.IMPORTING;
-            importMissingOffers(userId, storefrontUrl, toFetch, state);
+            importMissingOffers(userId, storefrontUrl, toFetch, knownByPlatformId.keySet(), state);
 
-            closeOutVanishedOffers(previouslyActive, scannedIds, state);
+            if (scan.complete()) {
+                closeOutVanishedOffers(previouslyActive, scannedIds, state);
+            } else {
+                // A page that failed to load (or one past the page cap) would otherwise read as
+                // every car on it having left the storefront — i.e. sold, in shared market data.
+                state.incompleteScan = true;
+                log.warn("Dealer '{}' storefront scan was incomplete ({} pages, truncated={}); "
+                        + "skipping the delisting of offers missing from it", userId, scan.pages(), scan.truncated());
+            }
 
             state.phase = DealerImportPhase.COMPLETED;
             log.info("Dealer '{}' storefront import completed: {} known, {} created, {} unmatched, "
-                            + "{} failed, {} delisted",
-                    userId, state.alreadyKnown, state.created, state.unmatched, state.failed, state.delisted);
+                            + "{} failed, {} delisted, {} reserved",
+                    userId, state.alreadyKnown, state.created, state.unmatched, state.failed, state.delisted,
+                    state.reserved);
         } catch (Exception e) {
             log.error("Dealer '{}' storefront import failed: {}", userId, e.getMessage(), e);
             state.phase = DealerImportPhase.FAILED;
@@ -230,8 +248,12 @@ public class DealerOfferImportService implements DealerOfferImportUseCase {
         return "The import could not be completed. Please try again later.";
     }
 
+    /**
+     * @param knownIds listings already mapped and counted before this ran — the ones here only
+     *                 to be closed as reserved — so their outcomes are not counted a second time
+     */
     private void importMissingOffers(String userId, String storefrontUrl, List<StorefrontListing> toFetch,
-                                     JobState state) {
+                                     Set<String> knownIds, JobState state) {
         for (List<StorefrontListing> batch : partition(toFetch, IMPORT_BATCH_SIZE)) {
             List<OfferImportOutcome> outcomes = scrapePort.importOffers(batch);
             Map<String, StorefrontListing> listingsById = batch.stream()
@@ -239,6 +261,9 @@ public class DealerOfferImportService implements DealerOfferImportUseCase {
 
             List<String> succeededIds = new ArrayList<>();
             for (OfferImportOutcome outcome : outcomes) {
+                if (knownIds.contains(outcome.platformId())) {
+                    continue;
+                }
                 switch (outcome.status()) {
                     case CREATED, EXISTING -> {
                         state.created++;
@@ -292,6 +317,8 @@ public class DealerOfferImportService implements DealerOfferImportUseCase {
         volatile int unmatched;
         volatile int failed;
         volatile int delisted;
+        volatile int reserved;
+        volatile boolean incompleteScan;
         final Instant startedAt = Instant.now();
         volatile Instant finishedAt;
         volatile String error;
@@ -309,6 +336,8 @@ public class DealerOfferImportService implements DealerOfferImportUseCase {
                     .unmatched(unmatched)
                     .failed(failed)
                     .delisted(delisted)
+                    .reserved(reserved)
+                    .incompleteScan(incompleteScan)
                     .startedAt(startedAt)
                     .finishedAt(finishedAt)
                     .error(error)

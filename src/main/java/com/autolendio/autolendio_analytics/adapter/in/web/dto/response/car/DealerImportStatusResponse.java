@@ -14,6 +14,8 @@ public record DealerImportStatusResponse(
         int unmatched,
         int failed,
         int delisted,
+        int reserved,
+        boolean incompleteScan,
         Instant startedAt,
         Instant finishedAt,
         String error
@@ -27,6 +29,8 @@ public record DealerImportStatusResponse(
                 .unmatched(view.unmatched())
                 .failed(view.failed())
                 .delisted(view.delisted())
+                .reserved(view.reserved())
+                .incompleteScan(view.incompleteScan())
                 .startedAt(view.startedAt())
                 .finishedAt(view.finishedAt())
                 .error(view.error())

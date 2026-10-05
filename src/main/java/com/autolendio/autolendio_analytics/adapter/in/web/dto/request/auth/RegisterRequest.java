@@ -1,5 +1,6 @@
 package com.autolendio.autolendio_analytics.adapter.in.web.dto.request.auth;
 
+import com.autolendio.autolendio_analytics.domain.model.car.StorefrontUrls;
 import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
@@ -17,7 +18,9 @@ public record RegisterRequest(
         @Size(max = 255) String dealershipName,
         @Size(max = 100) String dealershipCity,
         @NotBlank String acceptedTermsVersion,
-        Boolean marketingConsent
+        Boolean marketingConsent,
+        // Optional: a used-car dealer's mobile.bg storefront, imported once they verify.
+        @Size(max = 255) String storefrontUrl
 ) {
     public boolean officialDealerOrDefault() {
         return Boolean.TRUE.equals(officialDealer);
@@ -27,6 +30,19 @@ public record RegisterRequest(
     // client build) is treated the same way rather than silently opting the user out.
     public boolean marketingConsentOrDefault() {
         return !Boolean.FALSE.equals(marketingConsent);
+    }
+
+    /** Normalized storefront URL, or null when none was given. */
+    public String storefrontUrlOrNull() {
+        return StorefrontUrls.normalize(storefrontUrl);
+    }
+
+    // Checked here rather than left to the import: registration can't scan the storefront,
+    // so a typo would otherwise only surface after verification, as a failed import.
+    @AssertTrue(message = "Storefront link must look like https://<dealer>.mobile.bg")
+    public boolean isStorefrontUrlValid() {
+        String normalized = storefrontUrlOrNull();
+        return normalized == null || StorefrontUrls.isStorefront(normalized);
     }
 
     public String phoneOrNull() {

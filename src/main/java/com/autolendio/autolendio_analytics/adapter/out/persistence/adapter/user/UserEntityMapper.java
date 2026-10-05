@@ -22,6 +22,7 @@ public class UserEntityMapper {
                 .dealershipName(entity.getDealershipName())
                 .dealershipCity(entity.getDealershipCity())
                 .storefrontUrl(entity.getStorefrontUrl())
+                .pendingStorefrontUrl(entity.getPendingStorefrontUrl())
                 .emailVerified(entity.isEmailVerified())
                 .isActive(entity.isActive())
                 .createdAt(entity.getCreatedAt())
@@ -52,6 +53,7 @@ public class UserEntityMapper {
         // Must be carried across: save() merges this whole entity, so omitting it here would
         // clear the dealer's connected storefront on every login and password change.
         entity.setStorefrontUrl(domain.getStorefrontUrl());
+        entity.setPendingStorefrontUrl(domain.getPendingStorefrontUrl());
         entity.setEmailVerified(domain.isEmailVerified());
         entity.setActive(domain.isActive());
         entity.setCreatedAt(domain.getCreatedAt());

@@ -55,6 +55,10 @@ public class UserEntity {
     @Column(name = "storefront_url")
     private String storefrontUrl;
 
+    // Storefront link from the registration form, awaiting email verification.
+    @Column(name = "pending_storefront_url")
+    private String pendingStorefrontUrl;
+
     @Column(name = "email_verified", nullable = false)
     private boolean emailVerified;
 

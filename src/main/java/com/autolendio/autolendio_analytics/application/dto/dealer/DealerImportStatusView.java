@@ -13,6 +13,10 @@ public record DealerImportStatusView(
         int unmatched,
         int failed,
         int delisted,
+        // Listings the storefront shows as reserved ("капариран") — recorded as sold.
+        int reserved,
+        // The scan missed pages, so nothing was marked delisted this run.
+        boolean incompleteScan,
         Instant startedAt,
         Instant finishedAt,
         String error
@@ -26,6 +30,7 @@ public record DealerImportStatusView(
                 .unmatched(0)
                 .failed(0)
                 .delisted(0)
+                .reserved(0)
                 .build();
     }
 }

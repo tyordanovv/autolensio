@@ -13,7 +13,9 @@ public interface StorefrontScrapePort {
 
     /**
      * Paginates a dealer's storefront and returns its listings. Read-only — no car_offers writes
-     * happen on the scraper side for a scan.
+     * happen on the scraper side for a scan. {@link StorefrontScan#complete()} is false when the
+     * scan is known to be missing listings (a page failed, or the storefront ran past the page
+     * cap) — an offer absent from such a scan is not evidence it left the storefront.
      *
      * @throws com.autolendio.autolendio_analytics.domain.exception.system.ScraperUnavailableException the
      *         scraper is unreachable, rejects the URL as not a storefront, or cannot reach the
@@ -54,13 +56,17 @@ public interface StorefrontScrapePort {
             String title,
             BigDecimal priceEur,
             Integer km,
-            String photoUrl
+            String photoUrl,
+            // mobile.bg's "капариран" badge: a deposit was taken. The scraper records these as
+            // sold at their last real price; the storefront shows "Запитване" instead of one.
+            boolean reserved
     ) {}
 
     record StorefrontScan(
             String storefrontUrl,
             int pages,
             boolean truncated,
+            boolean complete,
             List<StorefrontListing> listings
     ) {}
 

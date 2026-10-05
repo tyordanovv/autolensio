@@ -14,5 +14,6 @@ public record RegisterUserCommand(
         String dealershipName,
         String dealershipCity,
         @NotBlank String acceptedTermsVersion,
-        boolean marketingConsent
+        boolean marketingConsent,
+        String storefrontUrl
 ) {}

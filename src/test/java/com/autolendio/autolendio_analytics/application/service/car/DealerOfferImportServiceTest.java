@@ -73,7 +73,7 @@ class DealerOfferImportServiceTest {
 
     private static StorefrontListing listing(String platformId) {
         return new StorefrontListing(platformId, "https://x/obiava-" + platformId, "BMW X3",
-                new BigDecimal("15200"), 165000, "https://x/" + platformId + ".webp");
+                new BigDecimal("15200"), 165000, "https://x/" + platformId + ".webp", false);
     }
 
     private static DealerImportedOfferView importedOfferView(Long id, String platformId, String offerUrl) {
@@ -93,7 +93,7 @@ class DealerOfferImportServiceTest {
     void alreadyKnownOffersAreMappedWithoutCallingTheScraperImportEndpoint() {
         when(queryPort.findActivePlatformIds("user-1")).thenReturn(List.of());
         when(scrapePort.scan("https://x.mobile.bg")).thenReturn(
-                new StorefrontScan("https://x.mobile.bg", 1, false, List.of(listing("1"), listing("2"))));
+                new StorefrontScan("https://x.mobile.bg", 1, false, true, List.of(listing("1"), listing("2"))));
         when(lookupPort.findByPlatformIds(Set.of("1", "2"))).thenReturn(List.of(
                 new CarOfferRef(10L, "1", true), new CarOfferRef(20L, "2", true)));
 
@@ -116,7 +116,7 @@ class DealerOfferImportServiceTest {
                 .toList();
 
         when(queryPort.findActivePlatformIds("user-1")).thenReturn(List.of());
-        when(scrapePort.scan("u")).thenReturn(new StorefrontScan("u", 1, false, listings));
+        when(scrapePort.scan("u")).thenReturn(new StorefrontScan("u", 1, false, true, listings));
 
         // The first lookup call dedupes the whole 11-listing scan (nothing known yet); every later
         // call is the post-import lookup for one batch's succeeded ids.
@@ -149,7 +149,7 @@ class DealerOfferImportServiceTest {
     @Test
     void unmatchedAndFailedOutcomesAreCountedSeparatelyFromCreated() {
         when(queryPort.findActivePlatformIds("user-1")).thenReturn(List.of());
-        when(scrapePort.scan(anyString())).thenReturn(new StorefrontScan("u", 1, false,
+        when(scrapePort.scan(anyString())).thenReturn(new StorefrontScan("u", 1, false, true,
                 List.of(listing("1"), listing("2"), listing("3"))));
         when(lookupPort.findByPlatformIds(any())).thenReturn(List.of());
         when(scrapePort.importOffers(any())).thenReturn(List.of(
@@ -169,7 +169,7 @@ class DealerOfferImportServiceTest {
     @Test
     void offersMissingFromANewScanAreMarkedDelisted() {
         when(queryPort.findActivePlatformIds("user-1")).thenReturn(List.of("1", "2", "3"));
-        when(scrapePort.scan(anyString())).thenReturn(new StorefrontScan("u", 1, false, List.of(listing("1"))));
+        when(scrapePort.scan(anyString())).thenReturn(new StorefrontScan("u", 1, false, true, List.of(listing("1"))));
         when(lookupPort.findByPlatformIds(any())).thenReturn(List.of(new CarOfferRef(10L, "1", true)));
         when(scrapePort.markDelisted(any())).thenReturn(List.of("2", "3"));
 
@@ -187,7 +187,7 @@ class DealerOfferImportServiceTest {
     @Test
     void noOffersAreMarkedDelistedWhenNothingDisappeared() {
         when(queryPort.findActivePlatformIds("user-1")).thenReturn(List.of("1"));
-        when(scrapePort.scan(anyString())).thenReturn(new StorefrontScan("u", 1, false, List.of(listing("1"))));
+        when(scrapePort.scan(anyString())).thenReturn(new StorefrontScan("u", 1, false, true, List.of(listing("1"))));
         when(lookupPort.findByPlatformIds(any())).thenReturn(List.of(new CarOfferRef(10L, "1", true)));
 
         DealerOfferImportService service = serviceWithSynchronousExecutor();
@@ -213,7 +213,7 @@ class DealerOfferImportServiceTest {
     void successfulScanPersistsTheNormalizedStorefrontUrl() {
         when(queryPort.findActivePlatformIds("user-1")).thenReturn(List.of());
         when(scrapePort.scan("https://chaikacars2026.mobile.bg")).thenReturn(
-                new StorefrontScan("https://chaikacars2026.mobile.bg", 1, false, List.of()));
+                new StorefrontScan("https://chaikacars2026.mobile.bg", 1, false, true, List.of()));
 
         DealerOfferImportService service = serviceWithSynchronousExecutor();
         service.startImport("user-1", "https://ChaikaCars2026.mobile.bg/");
@@ -237,7 +237,7 @@ class DealerOfferImportServiceTest {
     void alreadyKnownOffersGetTheDealerUrlStampedInBulk() {
         when(queryPort.findActivePlatformIds("user-1")).thenReturn(List.of());
         when(scrapePort.scan("https://x.mobile.bg")).thenReturn(
-                new StorefrontScan("https://x.mobile.bg", 1, false, List.of(listing("1"), listing("2"))));
+                new StorefrontScan("https://x.mobile.bg", 1, false, true, List.of(listing("1"), listing("2"))));
         when(lookupPort.findByPlatformIds(Set.of("1", "2"))).thenReturn(List.of(
                 new CarOfferRef(10L, "1", true), new CarOfferRef(20L, "2", true)));
 
@@ -250,7 +250,7 @@ class DealerOfferImportServiceTest {
     @Test
     void freshlyImportedOffersGetTheDealerUrlStampedPerBatch() {
         when(queryPort.findActivePlatformIds("user-1")).thenReturn(List.of());
-        when(scrapePort.scan(anyString())).thenReturn(new StorefrontScan("https://x.mobile.bg", 1, false,
+        when(scrapePort.scan(anyString())).thenReturn(new StorefrontScan("https://x.mobile.bg", 1, false, true,
                 List.of(listing("1"), listing("2"))));
         when(lookupPort.findByPlatformIds(Set.of("1", "2"))).thenReturn(List.of());
         when(scrapePort.importOffers(any())).thenReturn(List.of(
@@ -265,6 +265,77 @@ class DealerOfferImportServiceTest {
         verify(carOfferCommandPort).stampDealerUrl("https://x.mobile.bg", List.of("1"));
     }
 
+    private static StorefrontListing reservedListing(String platformId) {
+        // What a "капариран" card scans as: the badge, and "Запитване" where the price would be.
+        return new StorefrontListing(platformId, "https://x/obiava-" + platformId, "BMW X3",
+                null, 165000, "https://x/" + platformId + ".webp", true);
+    }
+
+    @Test
+    void newReservedListingIsImportedAndCounted() {
+        when(queryPort.findActivePlatformIds("user-1")).thenReturn(List.of());
+        when(scrapePort.scan(anyString())).thenReturn(new StorefrontScan("u", 1, false, true,
+                List.of(reservedListing("1"), listing("2"))));
+        when(lookupPort.findByPlatformIds(Set.of("1", "2"))).thenReturn(List.of());
+        when(scrapePort.importOffers(any())).thenReturn(List.of(
+                new OfferImportOutcome("1", OfferImportStatus.CREATED, "BMW", "X3", null),
+                new OfferImportOutcome("2", OfferImportStatus.CREATED, "BMW", "X3", null)));
+        when(lookupPort.findByPlatformIds(List.of("1", "2"))).thenReturn(List.of(
+                new CarOfferRef(10L, "1", false), new CarOfferRef(20L, "2", true)));
+
+        DealerImportStatusView status = serviceWithSynchronousExecutor().startImport("user-1", "u");
+
+        assertEquals(2, status.created());
+        assertEquals(1, status.reserved());
+        verify(commandPort).upsert("user-1", 10L, reservedListing("1").photoUrl(), reservedListing("1").url());
+    }
+
+    @Test
+    void knownOpenOfferNowReservedIsSentToTheScraperToBeClosedWithoutBeingCountedTwice() {
+        when(queryPort.findActivePlatformIds("user-1")).thenReturn(List.of("1"));
+        when(scrapePort.scan(anyString())).thenReturn(new StorefrontScan("u", 1, false, true,
+                List.of(reservedListing("1"))));
+        when(lookupPort.findByPlatformIds(Set.of("1"))).thenReturn(List.of(new CarOfferRef(10L, "1", true)));
+        when(scrapePort.importOffers(any())).thenReturn(List.of(
+                new OfferImportOutcome("1", OfferImportStatus.EXISTING, "BMW", "X3", null)));
+
+        DealerImportStatusView status = serviceWithSynchronousExecutor().startImport("user-1", "u");
+
+        verify(scrapePort).importOffers(List.of(reservedListing("1")));
+        assertEquals(1, status.alreadyKnown());
+        assertEquals(0, status.created());
+        // mapped up front, so a title the scraper can't match can never lose it
+        verify(commandPort, times(1)).upsert(eq("user-1"), eq(10L), any(), any());
+    }
+
+    @Test
+    void knownOfferAlreadyClosedAsReservedIsNotSentAgain() {
+        when(queryPort.findActivePlatformIds("user-1")).thenReturn(List.of());
+        when(scrapePort.scan(anyString())).thenReturn(new StorefrontScan("u", 1, false, true,
+                List.of(reservedListing("1"))));
+        when(lookupPort.findByPlatformIds(Set.of("1"))).thenReturn(List.of(new CarOfferRef(10L, "1", false)));
+
+        DealerImportStatusView status = serviceWithSynchronousExecutor().startImport("user-1", "u");
+
+        verify(scrapePort, never()).importOffers(any());
+        assertEquals(1, status.reserved());
+    }
+
+    @Test
+    void incompleteScanMarksNothingDelisted() {
+        // page 2 failed to load: "2" and "3" are missing from the scan, not from the storefront
+        when(queryPort.findActivePlatformIds("user-1")).thenReturn(List.of("1", "2", "3"));
+        when(scrapePort.scan(anyString())).thenReturn(new StorefrontScan("u", 2, false, false, List.of(listing("1"))));
+        when(lookupPort.findByPlatformIds(any())).thenReturn(List.of(new CarOfferRef(10L, "1", true)));
+
+        DealerImportStatusView status = serviceWithSynchronousExecutor().startImport("user-1", "u");
+
+        assertEquals(DealerImportPhase.COMPLETED, status.status());
+        assertTrue(status.incompleteScan());
+        assertEquals(0, status.delisted());
+        verify(scrapePort, never()).markDelisted(any());
+    }
+
     // Uses a real background executor (not the synchronous test seam) because the whole point is to
     // observe the guard while the first import is still in flight.
     @Test
@@ -276,7 +347,7 @@ class DealerOfferImportServiceTest {
         when(scrapePort.scan(anyString())).thenAnswer(invocation -> {
             scanStarted.countDown();
             releaseScan.await();
-            return new StorefrontScan("u", 1, false, List.of());
+            return new StorefrontScan("u", 1, false, true, List.of());
         });
 
         ExecutorService realExecutor = Executors.newSingleThreadExecutor();

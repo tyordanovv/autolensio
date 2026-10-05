@@ -1,5 +1,7 @@
 package com.autolendio.autolendio_analytics.domain.model.car;
 
+import java.util.regex.Pattern;
+
 /**
  * Canonicalizes mobile.bg dealer storefront URLs to the one form both sides of the
  * integration agree on: {@code https://<host>.mobile.bg} — https scheme, lowercase,
@@ -14,6 +16,18 @@ package com.autolendio.autolendio_analytics.domain.model.car;
 public final class StorefrontUrls {
 
     private StorefrontUrls() {
+    }
+
+    private static final Pattern STOREFRONT =
+            Pattern.compile("^https://[a-z0-9-]+\\.mobile\\.bg$");
+
+    /**
+     * Whether an already-{@link #normalize normalized} URL is a dealer storefront. Mirrors the
+     * scraper's {@code STOREFRONT_URL_PATTERN} (dealer_import.py) — the scraper rejects anything
+     * else, so this only matters where a URL is accepted without being scanned (registration).
+     */
+    public static boolean isStorefront(String normalizedUrl) {
+        return normalizedUrl != null && STOREFRONT.matcher(normalizedUrl).matches();
     }
 
     public static String normalize(String url) {
