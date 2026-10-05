@@ -7,9 +7,10 @@ import { Label } from '@/components/ui/label';
 import { Checkbox } from '@/components/ui/checkbox';
 import {
   Loader2, AlertCircle, Mail, Lock, User, Phone, Eye, EyeOff,
-  Building2, MapPin, Globe, ArrowLeft, MailCheck,
+  Building2, MapPin, Globe, ArrowLeft, MailCheck, Store,
 } from 'lucide-react';
 import { useTranslation, Trans } from 'react-i18next';
+import { normalizeStorefrontUrl } from '@/lib/storefront';
 import { TERMS_VERSION, TERMS_PATH, PRIVACY_PATH } from '@/lib/legal';
 
 const Login = ({ initialRegister = false }: { initialRegister?: boolean }) => {
@@ -28,6 +29,8 @@ const Login = ({ initialRegister = false }: { initialRegister?: boolean }) => {
   const [officialDealer, setOfficialDealer] = useState(false);
   const [dealershipName, setDealershipName] = useState('');
   const [dealershipCity, setDealershipCity] = useState('');
+  const [storefrontUrl, setStorefrontUrl] = useState('');
+  const [registeredStorefront, setRegisteredStorefront] = useState<string | null>(null);
   const [acceptedTerms, setAcceptedTerms] = useState(false);
   const [marketingConsent, setMarketingConsent] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -63,12 +66,15 @@ const Login = ({ initialRegister = false }: { initialRegister?: boolean }) => {
       dealershipCity: t('login.dealershipCity'),
       dealershipInfoComplete: t('login.dealershipStep'),
       acceptedTermsVersion: t('login.termsLabel'),
+      storefrontUrl: t('login.storefrontUrl'),
+      storefrontUrlValid: t('login.storefrontUrl'),
     };
     return labels[field] ?? field;
   };
 
   const STEP2_FIELDS = [
     'dealershipName', 'dealershipCity', 'dealershipInfoComplete', 'officialDealer', 'acceptedTermsVersion',
+    'storefrontUrl', 'storefrontUrlValid',
   ];
 
   const switchMode = (register: boolean) => {
@@ -99,6 +105,14 @@ const Login = ({ initialRegister = false }: { initialRegister?: boolean }) => {
       return;
     }
 
+    // Optional — but a link that is given must be a storefront, or the import that starts on
+    // email verification would only fail later, out of the dealer's sight.
+    const storefront = isRegister && officialDealer ? normalizeStorefrontUrl(storefrontUrl) : null;
+    if (isRegister && officialDealer && storefrontUrl.trim() && !storefront) {
+      setError(t('login.storefrontUrlInvalid'));
+      return;
+    }
+
     setIsSubmitting(true);
     try {
       if (isRegister) {
@@ -113,7 +127,9 @@ const Login = ({ initialRegister = false }: { initialRegister?: boolean }) => {
           dealershipCity: officialDealer ? dealershipCity : null,
           acceptedTermsVersion: TERMS_VERSION,
           marketingConsent,
+          storefrontUrl: storefront,
         });
+        setRegisteredStorefront(storefront);
         setRegisteredEmail(email);
       } else {
         await login({ email, password });
@@ -166,9 +182,14 @@ const Login = ({ initialRegister = false }: { initialRegister?: boolean }) => {
                 <MailCheck className="w-8 h-8" style={{ color: '#1a56db' }} />
               </div>
               <h2 className="text-xl font-semibold text-foreground mb-3">{t('login.registeredTitle')}</h2>
-              <p className="text-sm text-muted-foreground mb-8">
+              <p className={`text-sm text-muted-foreground ${registeredStorefront ? 'mb-3' : 'mb-8'}`}>
                 {t('login.registeredText', { email: registeredEmail })}
               </p>
+              {registeredStorefront && (
+                <p className="text-sm text-muted-foreground mb-8">
+                  {t('login.registeredStorefrontText', { url: registeredStorefront })}
+                </p>
+              )}
               <Button
                 className="w-full h-12 btn-primary-glow text-primary-foreground font-semibold"
                 onClick={() => switchMode(false)}
@@ -366,6 +387,16 @@ const Login = ({ initialRegister = false }: { initialRegister?: boolean }) => {
                             <MapPin className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-muted-foreground" />
                             <Input id="dealershipCity" placeholder={t('login.dealershipCityPlaceholder')} value={dealershipCity} onChange={(e) => setDealershipCity(e.target.value)} required className={inputWithIcon} disabled={isSubmitting} />
                           </div>
+                        </div>
+                        <div className="space-y-2">
+                          <Label htmlFor="storefrontUrl" className="text-foreground">
+                            {t('login.storefrontUrl')} <span className="text-muted-foreground font-normal">{t('login.optional')}</span>
+                          </Label>
+                          <div className="relative">
+                            <Store className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-muted-foreground" />
+                            <Input id="storefrontUrl" type="text" inputMode="url" autoCapitalize="none" spellCheck={false} placeholder="https://yourdealer.mobile.bg" value={storefrontUrl} onChange={(e) => setStorefrontUrl(e.target.value)} className={inputWithIcon} disabled={isSubmitting} />
+                          </div>
+                          <p className="text-xs text-muted-foreground">{t('login.storefrontUrlHelp')}</p>
                         </div>
                       </div>
                     )}

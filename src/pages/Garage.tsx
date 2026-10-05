@@ -6,6 +6,7 @@ import { isSessionExpiredError } from '@/contexts/AuthContext';
 import { DealerCarResponse, DealerImportedOfferResponse, GarageBenchmarkResponse, SaveDealerCarRequest } from '@/services/dashboardApi';
 import { CarGenerationDto } from '@/types/dashboard';
 import ImportDialog from '@/pages/garage/ImportDialog';
+import ImportStatusBanner from '@/pages/garage/ImportStatusBanner';
 import PurchasePriceDialog from '@/pages/garage/PurchasePriceDialog';
 import MarketVerdict from '@/pages/garage/MarketVerdict';
 import { Button } from '@/components/ui/button';
@@ -462,6 +463,8 @@ const Garage = () => {
             </Button>
           </div>
         </div>
+
+        <ImportStatusBanner hidden={importDialogOpen} onRetry={() => setImportDialogOpen(true)} />
 
         <div data-tour="garage-cars" className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
           <StatCard label={t('garage.title')}        value={combinedLoading ? '—' : String(stats.total)} />

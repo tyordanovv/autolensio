@@ -29,6 +29,11 @@ export interface RegisterUserRequest {
   acceptedTermsVersion: string;
   /** Opt-in to marketing/campaign emails. The registration checkbox defaults checked. */
   marketingConsent: boolean;
+  /**
+   * Optional mobile.bg storefront (https://<dealer>.mobile.bg). Held until the email is
+   * verified, then imported into the garage automatically.
+   */
+  storefrontUrl?: string | null;
 }
 
 export interface ErrorResponse {

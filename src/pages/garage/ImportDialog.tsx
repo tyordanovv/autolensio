@@ -16,8 +16,7 @@ import {
 } from '@/components/ui/dialog';
 import { Loader2, CheckCircle2, XCircle } from 'lucide-react';
 import { toast } from 'sonner';
-
-const MOBILE_BG_URL_PATTERN = /^https:\/\/[a-zA-Z0-9-]+\.mobile\.bg\/?$/;
+import { normalizeStorefrontUrl } from '@/lib/storefront';
 
 interface ImportDialogProps {
   open: boolean;
@@ -45,14 +44,14 @@ const ImportDialog = ({ open, onOpenChange }: ImportDialogProps) => {
   };
 
   const handleSubmit = async () => {
-    const trimmed = url.trim();
-    if (!MOBILE_BG_URL_PATTERN.test(trimmed)) {
+    const storefront = normalizeStorefrontUrl(url);
+    if (!storefront) {
       setUrlError(t('garage.importUrlInvalid'));
       return;
     }
     setUrlError('');
     try {
-      const result = await startMutation.mutateAsync(trimmed);
+      const result = await startMutation.mutateAsync(storefront);
       if (!result.ok) {
         toast.info(t('garage.importAlreadyRunning'));
       }
@@ -65,6 +64,7 @@ const ImportDialog = ({ open, onOpenChange }: ImportDialogProps) => {
 
   const handleDone = () => {
     queryClient.invalidateQueries({ queryKey: ['dealerImports'] });
+    queryClient.invalidateQueries({ queryKey: ['garageBenchmarks'] });
     toast.success(t('garage.importDoneToast'));
     resetAndClose();
   };
@@ -150,6 +150,16 @@ const ImportDialog = ({ open, onOpenChange }: ImportDialogProps) => {
               {t('garage.importFailedExplain', { count: status.failed })}
             </p>
           )}
+          {status.reserved > 0 && (
+            <p className="text-xs text-muted-foreground">
+              {t('garage.importReservedExplain', { count: status.reserved })}
+            </p>
+          )}
+          {status.incompleteScan && (
+            <p className="text-xs text-muted-foreground">
+              {t('garage.importIncompleteScanExplain')}
+            </p>
+          )}
         </div>
       );
     }
@@ -162,7 +172,7 @@ const ImportDialog = ({ open, onOpenChange }: ImportDialogProps) => {
           {t('garage.importFailedTitle')}
         </div>
         <p className="text-sm text-muted-foreground">
-          {t('garage.importUnknownError')}
+          {status.error || t('garage.importUnknownError')}
         </p>
       </div>
     );

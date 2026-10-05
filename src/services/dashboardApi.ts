@@ -265,6 +265,10 @@ export interface DealerImportStatusResponse {
   unmatched: number;
   failed: number;
   delisted: number;
+  /** Listings shown as reserved ("капариран") on mobile.bg — recorded as sold. */
+  reserved: number;
+  /** Some storefront pages failed to load, so nothing was closed out this run. */
+  incompleteScan: boolean;
   startedAt: string | null;
   finishedAt: string | null;
   error: string | null;
