@@ -25,6 +25,24 @@ public class User {
     private final String dealershipName;
     private final String dealershipCity;
     /**
+     * DEALER (the original, and still default, audience) or CARRIER — a transport company
+     * that posts/searches trips instead of using the market-analytics side of the app.
+     * Drives both the frontend's role routing and the backend's {@code ROLE_DEALER}/
+     * {@code ROLE_CARRIER} authority (see {@code CustomUserDetailsService}).
+     */
+    private final AccountType accountType;
+    /** Carrier company name. Null for dealers — {@link #dealershipName} is their equivalent. */
+    private final String companyName;
+    /** Carrier company city. Null for dealers — {@link #dealershipCity} is their equivalent. */
+    private final String companyCity;
+    /** Bulgarian company registration number (ЕИК). Optional even for carriers. */
+    private final String companyEik;
+    /**
+     * Set by an admin after checking a carrier company (phone call + ЕИК). Unverified carriers
+     * can still publish trips — they are just labeled accordingly wherever a dealer sees them.
+     */
+    private final boolean carrierVerified;
+    /**
      * Normalized mobile.bg storefront URL from the dealer's last successful import scan, read by
      * the scraper nightly to auto-map new offers. Written only by
      * {@code DealerStorefrontCommandPort}, never set here — but it must round-trip through this
@@ -70,6 +88,7 @@ public class User {
                 .officialDealer(officialDealer)
                 .dealershipName(dealershipName)
                 .dealershipCity(dealershipCity)
+                .accountType(AccountType.DEALER)
                 .emailVerified(false)
                 .isActive(false)
                 .createdAt(now)
@@ -108,6 +127,31 @@ public class User {
                 .build();
     }
 
+    /**
+     * Turns a freshly {@link #create}d user into a carrier. Applied after {@code create()}
+     * rather than folded into its parameter list — like {@link #withPendingStorefrontUrl} —
+     * because only one of the two account types ever needs these fields.
+     */
+    public User asCarrier(String companyName, String companyCity, String companyEik) {
+        return toBuilder()
+                .accountType(AccountType.CARRIER)
+                .companyName(companyName)
+                .companyCity(companyCity)
+                .companyEik(companyEik)
+                .build();
+    }
+
+    public User withCarrierVerified(boolean verified) {
+        return toBuilder()
+                .carrierVerified(verified)
+                .updatedAt(Instant.now())
+                .build();
+    }
+
+    public boolean isCarrier() {
+        return accountType == AccountType.CARRIER;
+    }
+
     public User withLastLogin() {
         return toBuilder()
                 .lastLoginAt(Instant.now())
@@ -121,6 +165,10 @@ public class User {
                 .marketingConsentUpdatedAt(now)
                 .updatedAt(now)
                 .build();
+    }
+
+    public enum AccountType {
+        DEALER, CARRIER
     }
 
     // Value objects for type safety

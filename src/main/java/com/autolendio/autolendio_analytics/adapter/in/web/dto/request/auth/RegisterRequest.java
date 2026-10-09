@@ -1,5 +1,6 @@
 package com.autolendio.autolendio_analytics.adapter.in.web.dto.request.auth;
 
+import com.autolendio.autolendio_analytics.domain.model.auth.User;
 import com.autolendio.autolendio_analytics.domain.model.car.StorefrontUrls;
 import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.Email;
@@ -14,16 +15,31 @@ public record RegisterRequest(
         // The registration form requires a phone, but the API keeps it optional —
         // pre-existing accounts have no phone and must stay valid.
         @Size(min = 6, max = 30) String phone,
+        // "DEALER" or "CARRIER" (case-insensitive). Missing/blank defaults to DEALER so
+        // older clients that have never heard of carriers keep registering dealers.
+        String accountType,
         Boolean officialDealer,
         @Size(max = 255) String dealershipName,
         @Size(max = 100) String dealershipCity,
+        // Carrier company fields — required when accountType is CARRIER, see isCompanyInfoComplete.
+        @Size(max = 255) String companyName,
+        @Size(max = 100) String companyCity,
+        @Size(max = 20) String companyEik,
         @NotBlank String acceptedTermsVersion,
         Boolean marketingConsent,
         // Optional: a used-car dealer's mobile.bg storefront, imported once they verify.
         @Size(max = 255) String storefrontUrl
 ) {
+    public User.AccountType accountTypeOrDefault() {
+        return "CARRIER".equalsIgnoreCase(accountType) ? User.AccountType.CARRIER : User.AccountType.DEALER;
+    }
+
+    public boolean isCarrier() {
+        return accountTypeOrDefault() == User.AccountType.CARRIER;
+    }
+
     public boolean officialDealerOrDefault() {
-        return Boolean.TRUE.equals(officialDealer);
+        return !isCarrier() && Boolean.TRUE.equals(officialDealer);
     }
 
     // The registration checkbox defaults checked client-side; a missing value (e.g. an older
@@ -32,9 +48,9 @@ public record RegisterRequest(
         return !Boolean.FALSE.equals(marketingConsent);
     }
 
-    /** Normalized storefront URL, or null when none was given. */
+    /** Normalized storefront URL, or null when none was given — always null for a carrier. */
     public String storefrontUrlOrNull() {
-        return StorefrontUrls.normalize(storefrontUrl);
+        return isCarrier() ? null : StorefrontUrls.normalize(storefrontUrl);
     }
 
     // Checked here rather than left to the import: registration can't scan the storefront,
@@ -53,6 +69,23 @@ public record RegisterRequest(
     public boolean isDealershipInfoComplete() {
         return !officialDealerOrDefault()
                 || (notBlank(dealershipName) && notBlank(dealershipCity));
+    }
+
+    public String companyNameOrNull() {
+        return isCarrier() && notBlank(companyName) ? companyName.trim() : null;
+    }
+
+    public String companyCityOrNull() {
+        return isCarrier() && notBlank(companyCity) ? companyCity.trim() : null;
+    }
+
+    public String companyEikOrNull() {
+        return isCarrier() && notBlank(companyEik) ? companyEik.trim() : null;
+    }
+
+    @AssertTrue(message = "Company name, city and phone are required for transport companies")
+    public boolean isCompanyInfoComplete() {
+        return !isCarrier() || (notBlank(companyName) && notBlank(companyCity) && notBlank(phone));
     }
 
     private static boolean notBlank(String value) {

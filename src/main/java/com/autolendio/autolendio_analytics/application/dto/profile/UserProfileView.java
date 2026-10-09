@@ -1,5 +1,6 @@
 package com.autolendio.autolendio_analytics.application.dto.profile;
 
+import com.autolendio.autolendio_analytics.domain.model.auth.User;
 import com.autolendio.autolendio_analytics.domain.model.auth.UserSubscriptionPlan;
 
 import java.time.Instant;
@@ -12,6 +13,12 @@ public record UserProfileView(
         String lastName,
         /** Contact phone from registration; null for accounts that never gave one. */
         String phone,
+        User.AccountType accountType,
+        /** Carrier company fields; null for DEALER accounts. */
+        String companyName,
+        String companyCity,
+        String companyEik,
+        boolean carrierVerified,
         Instant createdAt,
         Instant lastLoginAt,
         UserSubscriptionPlan.PlanType planType,

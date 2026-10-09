@@ -48,6 +48,10 @@ public class RegisterUserService implements RegisterUserUseCase {
                 command.marketingConsent()
         ).withPendingStorefrontUrl(StorefrontUrls.normalize(command.storefrontUrl()));
 
+        if (command.accountType() == User.AccountType.CARRIER) {
+            user = user.asCarrier(command.companyName(), command.companyCity(), command.companyEik());
+        }
+
         User savedUser = userQueryPort.save(user);
 
         verificationEmailSender.issueAndSend(savedUser);

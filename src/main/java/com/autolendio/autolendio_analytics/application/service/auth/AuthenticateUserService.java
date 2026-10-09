@@ -50,7 +50,8 @@ public class AuthenticateUserService implements AuthenticateUserUseCase {
                 token,
                 jwtTokenProvider.getExpirationTime(),
                 user.getId().value(),
-                user.getEmail().value()
+                user.getEmail().value(),
+                user.getAccountType()
         );
     }
 
