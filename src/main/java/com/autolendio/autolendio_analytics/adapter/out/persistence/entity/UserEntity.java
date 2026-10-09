@@ -50,6 +50,21 @@ public class UserEntity {
     @Column(name = "dealership_city", length = 100)
     private String dealershipCity;
 
+    @Column(name = "account_type", nullable = false, length = 20)
+    private String accountType;
+
+    @Column(name = "company_name")
+    private String companyName;
+
+    @Column(name = "company_city", length = 100)
+    private String companyCity;
+
+    @Column(name = "company_eik", length = 20)
+    private String companyEik;
+
+    @Column(name = "carrier_verified", nullable = false)
+    private boolean carrierVerified;
+
     // Normalized (https://<host>.mobile.bg) storefront URL from the dealer's last
     // successful import scan; read by the scraper nightly. Not unique by design.
     @Column(name = "storefront_url")

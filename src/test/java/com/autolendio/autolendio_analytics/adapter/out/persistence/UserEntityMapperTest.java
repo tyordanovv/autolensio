@@ -29,6 +29,8 @@ class UserEntityMapperTest {
         entity.setOfficialDealer(true);
         entity.setDealershipName("Chaika Cars");
         entity.setDealershipCity("Бургас");
+        entity.setAccountType("DEALER");
+        entity.setCarrierVerified(false);
         entity.setStorefrontUrl("https://chaikacars.mobile.bg");
         entity.setPendingStorefrontUrl("https://othercars.mobile.bg");
         entity.setEmailVerified(true);
@@ -86,6 +88,11 @@ class UserEntityMapperTest {
         assertEquals(original.isOfficialDealer(), remapped.isOfficialDealer());
         assertEquals(original.getDealershipName(), remapped.getDealershipName());
         assertEquals(original.getDealershipCity(), remapped.getDealershipCity());
+        assertEquals(original.getAccountType(), remapped.getAccountType());
+        assertEquals(original.getCompanyName(), remapped.getCompanyName());
+        assertEquals(original.getCompanyCity(), remapped.getCompanyCity());
+        assertEquals(original.getCompanyEik(), remapped.getCompanyEik());
+        assertEquals(original.isCarrierVerified(), remapped.isCarrierVerified());
         assertEquals(original.getStorefrontUrl(), remapped.getStorefrontUrl());
         assertEquals(original.getPendingStorefrontUrl(), remapped.getPendingStorefrontUrl());
         assertEquals(original.isEmailVerified(), remapped.isEmailVerified());
@@ -95,5 +102,30 @@ class UserEntityMapperTest {
         assertEquals(original.getTermsAcceptedAt(), remapped.getTermsAcceptedAt());
         assertEquals(original.getTermsVersion(), remapped.getTermsVersion());
         assertEquals(original.getUnsubscribeToken(), remapped.getUnsubscribeToken());
+    }
+
+    @Test
+    void carriesCarrierCompanyFieldsAcrossAnEntityRoundTrip() {
+        UserEntity entity = persistedUser();
+        entity.setAccountType("CARRIER");
+        entity.setCompanyName("ТрансАвто ЕООД");
+        entity.setCompanyCity("Пловдив");
+        entity.setCompanyEik("123456789");
+        entity.setCarrierVerified(true);
+        entity.setDealershipName(null);
+        entity.setDealershipCity(null);
+        entity.setOfficialDealer(false);
+
+        User domain = mapper.toDomain(entity);
+        assertEquals(User.AccountType.CARRIER, domain.getAccountType());
+        assertTrue(domain.isCarrier());
+        assertTrue(domain.isCarrierVerified());
+
+        UserEntity remapped = mapper.toEntity(domain);
+        assertEquals("CARRIER", remapped.getAccountType());
+        assertEquals("ТрансАвто ЕООД", remapped.getCompanyName());
+        assertEquals("Пловдив", remapped.getCompanyCity());
+        assertEquals("123456789", remapped.getCompanyEik());
+        assertTrue(remapped.isCarrierVerified());
     }
 }

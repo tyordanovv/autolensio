@@ -29,7 +29,8 @@ class RegisterRequestTest {
 
     private static RegisterRequest withStorefront(String storefrontUrl) {
         return new RegisterRequest("dealer@example.com", "Password123", "Ivan", "Petrov", "0888123456",
-                true, "Autotrade95", "Пловдив", "2026-07-13-draft", true, storefrontUrl);
+                "DEALER", true, "Autotrade95", "Пловдив", null, null, null,
+                "2026-07-13-draft", true, storefrontUrl);
     }
 
     private static Set<ConstraintViolation<RegisterRequest>> violations(RegisterRequest request) {
@@ -55,5 +56,47 @@ class RegisterRequestTest {
     void aLinkThatIsNotAStorefrontIsRejected() {
         assertFalse(violations(withStorefront("https://www.mobile.bg/obiava-11784235755537261")).isEmpty());
         assertFalse(violations(withStorefront("autotrade95")).isEmpty());
+    }
+
+    private static RegisterRequest carrierRequest(String companyName, String companyCity, String phone) {
+        return new RegisterRequest("carrier@example.com", "Password123", "Ivan", "Petrov", phone,
+                "CARRIER", null, null, null, companyName, companyCity, "123456789",
+                "2026-07-13-draft", true, null);
+    }
+
+    @Test
+    void missingAccountTypeDefaultsToDealer() {
+        RegisterRequest request = withStorefront(null);
+        assertEquals(com.autolendio.autolendio_analytics.domain.model.auth.User.AccountType.DEALER,
+                request.accountTypeOrDefault());
+        assertFalse(request.isCarrier());
+    }
+
+    @Test
+    void carrierAccountTypeIsRecognizedCaseInsensitively() {
+        RegisterRequest request = carrierRequest("ТрансАвто", "Пловдив", "0888123456");
+        assertEquals(com.autolendio.autolendio_analytics.domain.model.auth.User.AccountType.CARRIER,
+                request.accountTypeOrDefault());
+        assertTrue(request.isCarrier());
+        assertTrue(violations(request).isEmpty());
+    }
+
+    @Test
+    void carrierRegistrationRequiresCompanyNameCityAndPhone() {
+        assertFalse(violations(carrierRequest(null, "Пловдив", "0888123456")).isEmpty());
+        assertFalse(violations(carrierRequest("ТрансАвто", null, "0888123456")).isEmpty());
+        assertFalse(violations(carrierRequest("ТрансАвто", "Пловдив", null)).isEmpty());
+    }
+
+    @Test
+    void carrierNeverGetsDealershipOrStorefrontFields() {
+        RegisterRequest request = new RegisterRequest("carrier@example.com", "Password123", "Ivan", "Petrov",
+                "0888123456", "CARRIER", true, "Should be ignored", "Also ignored",
+                "ТрансАвто", "Пловдив", "123456789", "2026-07-13-draft", true,
+                "https://autotrade95.mobile.bg");
+
+        assertFalse(request.officialDealerOrDefault());
+        assertNull(request.storefrontUrlOrNull());
+        assertEquals("ТрансАвто", request.companyNameOrNull());
     }
 }

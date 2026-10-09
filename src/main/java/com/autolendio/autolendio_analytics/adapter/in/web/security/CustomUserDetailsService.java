@@ -59,6 +59,10 @@ public class CustomUserDetailsService implements UserDetailsService {
 
         authorities.add(new SimpleGrantedAuthority("ROLE_USER"));
         authorities.add(new SimpleGrantedAuthority("PLAN_" + plan.getPlanType().name()));
+        // Gates dealer-only vs. carrier-only endpoints (@PreAuthorize on the respective
+        // controllers). Reloaded from the DB on every request, so an admin-flipped account
+        // type takes effect on the user's very next call, no re-login required.
+        authorities.add(new SimpleGrantedAuthority("ROLE_" + user.getAccountType().name()));
 
         if (securityProperties.isAdmin(user.getEmail().value())) {
             authorities.add(new SimpleGrantedAuthority("ROLE_ADMIN"));

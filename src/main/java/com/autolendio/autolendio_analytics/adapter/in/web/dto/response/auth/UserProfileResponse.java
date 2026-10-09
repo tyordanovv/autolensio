@@ -1,6 +1,7 @@
 package com.autolendio.autolendio_analytics.adapter.in.web.dto.response.auth;
 
 import com.autolendio.autolendio_analytics.application.dto.profile.UserProfileView;
+import com.autolendio.autolendio_analytics.domain.model.auth.User;
 import com.autolendio.autolendio_analytics.domain.model.auth.UserSubscriptionPlan;
 import com.fasterxml.jackson.annotation.JsonFormat;
 import lombok.Builder;
@@ -16,6 +17,12 @@ public record UserProfileResponse(
         String lastName,
         /** Contact phone from registration; null for accounts that never gave one. */
         String phone,
+        User.AccountType accountType,
+        /** Carrier company fields; null for DEALER accounts. */
+        String companyName,
+        String companyCity,
+        String companyEik,
+        boolean carrierVerified,
         @JsonFormat(pattern = "yyyy-MM-dd'T'HH:mm:ss'Z'", timezone = "UTC")
         Instant createdAt,
         @JsonFormat(pattern = "yyyy-MM-dd'T'HH:mm:ss'Z'", timezone = "UTC")
@@ -41,6 +48,11 @@ public record UserProfileResponse(
                 .firstName(view.firstName())
                 .lastName(view.lastName())
                 .phone(view.phone())
+                .accountType(view.accountType())
+                .companyName(view.companyName())
+                .companyCity(view.companyCity())
+                .companyEik(view.companyEik())
+                .carrierVerified(view.carrierVerified())
                 .createdAt(view.createdAt())
                 .lastLoginAt(view.lastLoginAt())
                 .planType(view.planType())

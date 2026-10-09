@@ -60,12 +60,16 @@ public class AuthController {
                     request.firstName(),
                     request.lastName(),
                     request.phoneOrNull(),
+                    request.accountTypeOrDefault(),
                     request.officialDealerOrDefault(),
                     request.dealershipName(),
                     request.dealershipCity(),
+                    request.storefrontUrlOrNull(),
+                    request.companyNameOrNull(),
+                    request.companyCityOrNull(),
+                    request.companyEikOrNull(),
                     request.acceptedTermsVersion(),
-                    request.marketingConsentOrDefault(),
-                    request.storefrontUrlOrNull()
+                    request.marketingConsentOrDefault()
             ));
             log.info("Registration successful, verification email sent: email={}, ip={}", request.email(), ip);
             return ResponseEntity.status(HttpStatus.CREATED)
@@ -85,7 +89,7 @@ public class AuthController {
             AuthResult result = verifyEmailUseCase.verifyEmail(new VerifyEmailCommand(token));
             log.info("Email verified: userId={}, ip={}", result.userId(), ip);
             return ResponseEntity.ok(AuthResponse.from(
-                    result.token(), result.expiresIn(), result.userId(), result.email()));
+                    result.token(), result.expiresIn(), result.userId(), result.email(), result.accountType()));
         } catch (InvalidOrExpiredTokenException e) {
             log.warn("Email verification failed - invalid/expired token: ip={}", ip);
             return ResponseEntity.status(HttpStatus.BAD_REQUEST)
@@ -104,7 +108,7 @@ public class AuthController {
             log.info("Login successful: email={}, userId={}, ip={}", authResult.email(), authResult.userId(), ip);
 
             return ResponseEntity.ok(AuthResponse.from(
-                    authResult.token(), authResult.expiresIn(), authResult.userId(), authResult.email()));
+                    authResult.token(), authResult.expiresIn(), authResult.userId(), authResult.email(), authResult.accountType()));
 
         } catch (EmailNotVerifiedException e) {
             log.warn("Login failed - email not verified: email={}, ip={}", request.email(), ip);

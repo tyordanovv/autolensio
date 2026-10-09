@@ -57,7 +57,8 @@ public class VerifyEmailService implements VerifyEmailUseCase {
                 jwtToken,
                 jwtTokenProvider.getExpirationTime(),
                 verifiedUser.getId().value(),
-                verifiedUser.getEmail().value()
+                verifiedUser.getEmail().value(),
+                verifiedUser.getAccountType()
         );
     }
 

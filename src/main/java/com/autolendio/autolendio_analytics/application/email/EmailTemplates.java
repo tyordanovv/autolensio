@@ -139,10 +139,17 @@ public class EmailTemplates {
         appendRow(rows, "Име", fullName);
         appendRow(rows, "Имейл", user.getEmail().value());
         appendRow(rows, "Телефон", user.getPhone());
-        appendRow(rows, "Официален дилър", user.isOfficialDealer() ? "Да" : "Не");
-        if (user.isOfficialDealer()) {
-            appendRow(rows, "Автокъща", user.getDealershipName());
-            appendRow(rows, "Град", user.getDealershipCity());
+        appendRow(rows, "Тип профил", user.isCarrier() ? "Превозвач" : "Автокъща");
+        if (user.isCarrier()) {
+            appendRow(rows, "Фирма", user.getCompanyName());
+            appendRow(rows, "Град", user.getCompanyCity());
+            appendRow(rows, "ЕИК", user.getCompanyEik());
+        } else {
+            appendRow(rows, "Официален дилър", user.isOfficialDealer() ? "Да" : "Не");
+            if (user.isOfficialDealer()) {
+                appendRow(rows, "Автокъща", user.getDealershipName());
+                appendRow(rows, "Град", user.getDealershipCity());
+            }
         }
         appendRow(rows, "Държава", user.getCountry());
         appendRow(rows, "Регистриран на", user.getCreatedAt().atZone(SOFIA).format(REGISTERED_AT));
