@@ -1,9 +1,11 @@
 package com.autolendio.autolendio_analytics.application.service.auth;
 
 import com.autolendio.autolendio_analytics.application.dto.profile.UserProfileView;
+import com.autolendio.autolendio_analytics.domain.model.analytics.UserUsageLimit;
 import com.autolendio.autolendio_analytics.domain.model.auth.User;
 import com.autolendio.autolendio_analytics.domain.model.auth.UserSubscriptionPlan;
 import com.autolendio.autolendio_analytics.domain.port.in.auth.GetUserProfileUseCase;
+import com.autolendio.autolendio_analytics.domain.port.out.analytics.UserUsageLimitQueryPort;
 import com.autolendio.autolendio_analytics.domain.port.out.auth.UserOnboardingProgressPort;
 import com.autolendio.autolendio_analytics.domain.port.out.auth.UserQueryPort;
 import com.autolendio.autolendio_analytics.domain.port.out.auth.UserSubscriptionPlanQueryPort;
@@ -13,8 +15,11 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
+import java.time.YearMonth;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 @Service
 @Slf4j
@@ -27,6 +32,7 @@ public class GetUserProfileService implements GetUserProfileUseCase {
     private final UserSubscriptionPlanQueryPort planQueryPort;
     private final UserOnboardingProgressPort onboardingProgressPort;
     private final SecurityProperties securityProperties;
+    private final UserUsageLimitQueryPort usageLimitQueryPort;
 
     /** @see com.autolendio.autolendio_analytics.application.service.analytics.ModelAnalyticsQueryService */
     private final boolean quotaEnforced;
@@ -36,11 +42,13 @@ public class GetUserProfileService implements GetUserProfileUseCase {
             UserSubscriptionPlanQueryPort planQueryPort,
             UserOnboardingProgressPort onboardingProgressPort,
             SecurityProperties securityProperties,
+            UserUsageLimitQueryPort usageLimitQueryPort,
             @Value("${analytics.usage.enforce-quota:false}") boolean quotaEnforced) {
         this.userQueryPort = userQueryPort;
         this.planQueryPort = planQueryPort;
         this.onboardingProgressPort = onboardingProgressPort;
         this.securityProperties = securityProperties;
+        this.usageLimitQueryPort = usageLimitQueryPort;
         this.quotaEnforced = quotaEnforced;
     }
 
@@ -65,17 +73,32 @@ public class GetUserProfileService implements GetUserProfileUseCase {
         // Limits are reported as configured on the plan, not as currently effective: this is an
         // admin config view ("this dealer is on FREE = 5/50"), and blanking every row to
         // "unlimited" for the duration of the beta would hide the plan the user is actually on.
+        //
+        // This month's metered usage rides along so the admin can see the limit and how much of it
+        // is used side by side. One query for every user, not one per row.
+        Map<String, UserUsageLimit> usageByUser = usageLimitQueryPort.findAllByMonth(YearMonth.now()).stream()
+                .collect(Collectors.toMap(UserUsageLimit::getUserId, u -> u, (a, b) -> a));
+
         return userQueryPort.findAll().stream()
                 .map(user -> {
                     UserSubscriptionPlan plan = planQueryPort.findByUserId(user.getId().value())
                             .orElseGet(() -> defaultFreePlan(user.getId().value()));
-                    return toView(user, plan, Set.of(), false);
+                    UserUsageLimit usage = usageByUser.get(user.getId().value());
+                    return toView(user, plan, Set.of(), false,
+                            usage != null ? usage.getUniqueModelsQueried() : 0,
+                            usage != null ? usage.getTotalQueries() : 0);
                 })
                 .toList();
     }
 
     private UserProfileView toView(User user, UserSubscriptionPlan plan,
                                    Set<String> completedOnboardingTours, boolean asEffectiveLimits) {
+        return toView(user, plan, completedOnboardingTours, asEffectiveLimits, null, null);
+    }
+
+    private UserProfileView toView(User user, UserSubscriptionPlan plan,
+                                   Set<String> completedOnboardingTours, boolean asEffectiveLimits,
+                                   Integer modelsUsedThisMonth, Integer queriesUsedThisMonth) {
         return new UserProfileView(
                 user.getId().value(),
                 user.getEmail().value(),
@@ -98,7 +121,11 @@ public class GetUserProfileService implements GetUserProfileUseCase {
                 user.isMarketingConsent(),
                 user.getMarketingConsentUpdatedAt(),
                 user.getTermsAcceptedAt(),
-                user.getTermsVersion()
+                user.getTermsVersion(),
+                modelsUsedThisMonth,
+                queriesUsedThisMonth,
+                quotaEnforced,
+                user.isActive()
         );
     }
 

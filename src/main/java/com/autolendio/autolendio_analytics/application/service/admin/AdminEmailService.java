@@ -11,6 +11,9 @@ import com.autolendio.autolendio_analytics.domain.port.in.admin.TrackEmailOpenUs
 import com.autolendio.autolendio_analytics.domain.port.out.admin.AdminEmailCommandPort;
 import com.autolendio.autolendio_analytics.domain.port.out.admin.AdminEmailQueryPort;
 import com.autolendio.autolendio_analytics.domain.port.out.auth.UserQueryPort;
+import com.autolendio.autolendio_analytics.domain.model.system.EmailMessage;
+import com.autolendio.autolendio_analytics.domain.port.out.system.EmailNotificationPort;
+import com.autolendio.autolendio_analytics.infrastructure.exception.NotFoundException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -31,6 +34,7 @@ public class AdminEmailService implements AdminEmailUseCase, TrackEmailOpenUseCa
     private final AdminEmailCommandPort commandPort;
     private final AdminEmailQueryPort queryPort;
     private final AdminEmailDispatcher dispatcher;
+    private final EmailNotificationPort emailNotificationPort;
 
     @Override
     public SendAdminEmailResult send(SendAdminEmailCommand command) {
@@ -50,6 +54,19 @@ public class AdminEmailService implements AdminEmailUseCase, TrackEmailOpenUseCa
         dispatcher.dispatch(email.getId(), command.subject(), command.htmlBody());
 
         return new SendAdminEmailResult(email.getId(), recipientRows.size());
+    }
+
+    @Override
+    public String sendTest(String subject, String htmlBody, String adminUserId) {
+        User admin = userQueryPort.findById(adminUserId)
+                .orElseThrow(() -> new NotFoundException("User not found: " + adminUserId));
+        String to = admin.getEmail().value();
+        emailNotificationPort.sendSync(new EmailMessage(
+                to,
+                "[TEST] " + EmailPersonalization.text(subject, admin),
+                EmailPersonalization.html(htmlBody, admin)));
+        log.info("Admin {} sent a test copy of '{}' to themselves", adminUserId, subject);
+        return to;
     }
 
     private List<User> resolveRecipients(SendAdminEmailCommand command) {

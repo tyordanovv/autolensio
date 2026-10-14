@@ -39,7 +39,12 @@ public record UserProfileResponse(
         Instant marketingConsentUpdatedAt,
         @JsonFormat(pattern = "yyyy-MM-dd'T'HH:mm:ss'Z'", timezone = "UTC")
         Instant termsAcceptedAt,
-        String termsVersion
+        String termsVersion,
+        /** This month's metered usage — admin listing only, null on {@code /me}. */
+        Integer modelsUsedThisMonth,
+        Integer queriesUsedThisMonth,
+        boolean quotaEnforced,
+        boolean active
 ) {
     public static UserProfileResponse from(UserProfileView view) {
         return UserProfileResponse.builder()
@@ -65,6 +70,10 @@ public record UserProfileResponse(
                 .marketingConsentUpdatedAt(view.marketingConsentUpdatedAt())
                 .termsAcceptedAt(view.termsAcceptedAt())
                 .termsVersion(view.termsVersion())
+                .modelsUsedThisMonth(view.modelsUsedThisMonth())
+                .queriesUsedThisMonth(view.queriesUsedThisMonth())
+                .quotaEnforced(view.quotaEnforced())
+                .active(view.active())
                 .build();
     }
 }

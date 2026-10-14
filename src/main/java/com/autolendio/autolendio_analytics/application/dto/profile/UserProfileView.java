@@ -31,5 +31,16 @@ public record UserProfileView(
         boolean marketingConsent,
         Instant marketingConsentUpdatedAt,
         Instant termsAcceptedAt,
-        String termsVersion
+        String termsVersion,
+        /**
+         * Metered usage this month — filled for the admin listing only, null on a dealer's own
+         * profile. Read-only: shown next to the plan limits so an admin can see who is near or
+         * past them; nothing here changes how the quota is applied.
+         */
+        Integer modelsUsedThisMonth,
+        Integer queriesUsedThisMonth,
+        /** Whether over-quota queries are actually rejected ({@code analytics.usage.enforce-quota}). */
+        boolean quotaEnforced,
+        /** Email verified / account active — "send to all active users" goes only to these. */
+        boolean active
 ) {}

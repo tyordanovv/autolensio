@@ -1,6 +1,8 @@
 package com.autolendio.autolendio_analytics.adapter.in.web.controller;
 
 import com.autolendio.autolendio_analytics.adapter.in.web.dto.request.admin.SendAdminEmailRequest;
+import com.autolendio.autolendio_analytics.adapter.in.web.dto.request.admin.SendTestEmailRequest;
+import com.autolendio.autolendio_analytics.adapter.in.web.dto.response.admin.SendTestEmailResponse;
 import com.autolendio.autolendio_analytics.adapter.in.web.dto.response.admin.AdminEmailResponse;
 import com.autolendio.autolendio_analytics.adapter.in.web.dto.response.admin.SendAdminEmailResponse;
 import com.autolendio.autolendio_analytics.adapter.in.web.security.CustomUserDetails;
@@ -48,6 +50,18 @@ public class AdminEmailController {
 
         return ResponseEntity.status(HttpStatus.ACCEPTED)
                 .body(SendAdminEmailResponse.from(result));
+    }
+
+    @PostMapping("/test")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<SendTestEmailResponse> sendTestEmail(
+            @Valid @RequestBody SendTestEmailRequest request,
+            @AuthenticationPrincipal CustomUserDetails userDetails
+    ) {
+        log.info("Admin {} sending a test copy of '{}'", userDetails.getUserId(), request.subject());
+        String sentTo = adminEmailUseCase.sendTest(
+                request.subject(), request.htmlBody(), userDetails.getUserId());
+        return ResponseEntity.ok(new SendTestEmailResponse(sentTo));
     }
 
     @GetMapping

@@ -44,20 +44,22 @@ public class AdminEmailDispatcher {
         log.info("Dispatching admin email {} to {} recipients", emailId, pending.size());
 
         // Batch-fetched once up front rather than per recipient inside the loop below.
-        Map<String, String> unsubscribeTokenByUserId = userQueryPort
+        Map<String, User> userById = userQueryPort
                 .findByIds(pending.stream().map(AdminEmailRecipient::getUserId).toList())
                 .stream()
-                .collect(Collectors.toMap(user -> user.getId().value(), User::getUnsubscribeToken));
+                .collect(Collectors.toMap(user -> user.getId().value(), user -> user, (a, b) -> a));
 
         for (AdminEmailRecipient recipient : pending) {
-            String body = appendTrackingPixel(htmlBody, trackingPixelUrl(recipient.getTrackingToken()));
-            String unsubscribeToken = unsubscribeTokenByUserId.get(recipient.getUserId());
+            User user = userById.get(recipient.getUserId());
+            String body = appendTrackingPixel(
+                    EmailPersonalization.html(htmlBody, user), trackingPixelUrl(recipient.getTrackingToken()));
+            String unsubscribeToken = user != null ? user.getUnsubscribeToken() : null;
             if (unsubscribeToken != null) {
                 body = appendUnsubscribeFooter(body, unsubscribeUrl(unsubscribeToken));
             }
             try {
-                emailNotificationPort.sendSync(
-                        new EmailMessage(recipient.getRecipientEmail(), subject, body));
+                emailNotificationPort.sendSync(new EmailMessage(
+                        recipient.getRecipientEmail(), EmailPersonalization.text(subject, user), body));
                 commandPort.markRecipientSent(recipient.getId(), Instant.now());
             } catch (Exception e) {
                 log.warn("Admin email {} failed for recipient {} ({})",
