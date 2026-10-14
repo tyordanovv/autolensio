@@ -89,9 +89,9 @@ describe('onboarding tour', () => {
   const finishDashboardTourThroughStepThree = async () => {
     await screen.findByText('Search a car');
     fireEvent.click(screen.getByRole('button', { name: /next/i }));
-    await screen.findByText('Your fleet at a glance');
+    await screen.findByText('The market at a glance');
     fireEvent.click(screen.getByRole('button', { name: /next/i }));
-    await screen.findByText('Sold performance by model');
+    await screen.findByText('Market by model');
   };
 
   it('auto-starts the dashboard tour, and finishing its last step leads into the search tour on /analytics', async () => {
@@ -102,7 +102,7 @@ describe('onboarding tour', () => {
 
     await waitFor(() => expect(postedTourKeys).toContain('dashboard'));
     await screen.findByText('Pick a spec');
-    expect(screen.queryByText('Sold performance by model')).not.toBeInTheDocument();
+    expect(screen.queryByText('Market by model')).not.toBeInTheDocument();
   });
 
   it('does not chain into the next tour if it is already completed', async () => {
@@ -113,7 +113,7 @@ describe('onboarding tour', () => {
     fireEvent.click(screen.getByRole('button', { name: /done/i }));
 
     await waitFor(() => expect(postedTourKeys).toContain('dashboard'));
-    expect(screen.queryByText('Sold performance by model')).not.toBeInTheDocument();
+    expect(screen.queryByText('Market by model')).not.toBeInTheDocument();
     expect(screen.queryByText('Pick a spec')).not.toBeInTheDocument();
   });
 

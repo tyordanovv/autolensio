@@ -106,9 +106,19 @@ export function AppSidebar() {
               ))}
               {comingSoonItems.map((item) => (
                 <SidebarMenuItem key={item.title}>
-                  <SidebarMenuButton tooltip={item.title} onClick={handleComingSoon} className="flex items-center gap-3 opacity-60 hover:opacity-100 cursor-pointer hover:bg-sidebar-accent">
+                  {/* Looked like any other link but did nothing visible but a 2-second toast. The
+                      badge says up front that it isn't open yet. */}
+                  <SidebarMenuButton
+                    tooltip={`${item.title} · ${t('nav.comingSoonBadge')}`}
+                    onClick={handleComingSoon}
+                    aria-disabled
+                    className="flex items-center gap-3 text-sidebar-foreground/60 cursor-default hover:bg-transparent hover:text-sidebar-foreground/60"
+                  >
                     <item.icon className="h-4 w-4" />
                     <span>{item.title}</span>
+                    <span className="ml-auto rounded-full border border-sidebar-border px-1.5 py-px text-[10px] font-medium uppercase tracking-wide">
+                      {t('nav.comingSoonBadge')}
+                    </span>
                   </SidebarMenuButton>
                 </SidebarMenuItem>
               ))}
@@ -133,7 +143,7 @@ export function AppSidebar() {
             className={footerButtonClass}
           >
             {theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
-            {!collapsed && <span className="ml-2">{theme === 'dark' ? 'Light mode' : 'Dark mode'}</span>}
+            {!collapsed && <span className="ml-2">{theme === 'dark' ? t('nav.lightMode') : t('nav.darkMode')}</span>}
           </Button>
 
           {/* Language toggle */}

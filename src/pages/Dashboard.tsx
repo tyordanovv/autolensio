@@ -1,18 +1,16 @@
 import { useDashboardOverview } from '@/hooks/useDashboard';
 import DashboardLayout from '@/components/layout/DashboardLayout';
-import SoldPerformanceTable from '@/components/dashboard/SoldPerformanceTable';
-import MarketOverviewCards from '@/components/dashboard/MarketOverviewCards';
-import CarPicker from '@/components/dashboard/CarPicker';
-import { useNavigate } from 'react-router-dom';
+import MarketModels from '@/components/dashboard/MarketModels';
+import QuickModelSearch from '@/components/dashboard/QuickModelSearch';
 import { Skeleton } from '@/components/ui/skeleton';
 import { HelpCircle } from 'lucide-react';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { AutoStartTour } from '@/contexts/OnboardingContext';
 import { useTranslation } from 'react-i18next';
+import { formatNumber } from '@/lib/format';
 
 const Dashboard = () => {
   const { t } = useTranslation();
-  const navigate = useNavigate();
   const { data, isLoading, error } = useDashboardOverview();
 
   const itemsWithVelocity = data?.filter(v => v.stats.dtsMedian != null) ?? [];
@@ -30,7 +28,7 @@ const Dashboard = () => {
   const stats = [
     { label: t('dashboard.avgDaysToSell'), value: `${avgDaysToSell} ${t('dashboard.days')}`, info: t('dashboard.avgDaysToSellInfo') },
     { label: t('dashboard.avgSellThrough'), value: `${avgSellThrough.toFixed(1)}%`, info: t('dashboard.avgSellThroughInfo') },
-    { label: t('dashboard.modelsTracked'), value: modelsTracked.toLocaleString(), info: t('dashboard.modelsTrackedInfo') },
+    { label: t('dashboard.modelsTracked'), value: formatNumber(modelsTracked), info: t('dashboard.modelsTrackedInfo') },
   ];
 
   if (error) {
@@ -56,7 +54,7 @@ const Dashboard = () => {
             <p className="text-muted-foreground mt-1 text-sm sm:text-base">{t('dashboard.subtitle')}</p>
           </div>
           <div data-tour="dashboard-search">
-            <CarPicker onSelect={(make, model, generation) => navigate(`/analytics/${encodeURIComponent(make)}/${encodeURIComponent(model)}/${encodeURIComponent(generation)}`)} />
+            <QuickModelSearch />
           </div>
         </div>
 
@@ -101,9 +99,8 @@ const Dashboard = () => {
         </TooltipProvider>
 
         <div data-tour="dashboard-sold-table">
-          <SoldPerformanceTable data={data ?? []} isLoading={isLoading} />
+          <MarketModels data={data ?? []} isLoading={isLoading} />
         </div>
-        <MarketOverviewCards data={data ?? []} isLoading={isLoading} />
       </div>
     </DashboardLayout>
   );

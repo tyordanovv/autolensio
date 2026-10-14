@@ -1,253 +1,125 @@
-import { useState, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { DashboardOverviewItem } from '@/types/dashboard';
-import { Input } from '@/components/ui/input';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { Skeleton } from '@/components/ui/skeleton';
-import { Search, ArrowUpDown, ChevronRight, ArrowRight } from 'lucide-react';
+import { ArrowDown, ArrowUp, ArrowUpDown, ChevronRight } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { useTranslation } from 'react-i18next';
 import ConfidenceDot from './ConfidenceDot';
 import BrandLogo from './BrandLogo';
+import { formatEur, formatMake, formatNumber } from '@/lib/format';
+import { MarketSort, analyticsPath } from './marketSort';
 
 interface SoldPerformanceTableProps {
-  data: DashboardOverviewItem[];
-  isLoading: boolean;
+  items: DashboardOverviewItem[];
+  sort: MarketSort;
+  onSortChange: (sort: MarketSort) => void;
 }
 
-type SortField = 'name' | 'dtsMedian';
-type SortDirection = 'asc' | 'desc';
-
-const ITEMS_PER_PAGE = 10;
-
-const formatPrice = (price: number) =>
-  new Intl.NumberFormat('en-US', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 }).format(price);
-
-const SoldPerformanceTable = ({ data, isLoading }: SoldPerformanceTableProps) => {
+/**
+ * The table view of "Market by model". A row goes straight to the model's analytics — it used
+ * to open a popup repeating four of the numbers below and ask for a second click.
+ */
+const SoldPerformanceTable = ({ items, sort, onSortChange }: SoldPerformanceTableProps) => {
   const { t } = useTranslation();
   const navigate = useNavigate();
-  const [search, setSearch] = useState('');
-  const [sortField, setSortField] = useState<SortField>('dtsMedian');
-  const [sortDirection, setSortDirection] = useState<SortDirection>('asc');
-  const [visibleCount, setVisibleCount] = useState(ITEMS_PER_PAGE);
-  const [selected, setSelected] = useState<DashboardOverviewItem | null>(null);
 
-  const filteredAndSortedData = useMemo(() => {
-    const result = data.filter(
-      (item) =>
-        item.make.toLowerCase().includes(search.toLowerCase()) ||
-        item.model.toLowerCase().includes(search.toLowerCase()) ||
-        item.computedGeneration.toLowerCase().includes(search.toLowerCase())
-    );
+  const header = (label: string, active: boolean, onClick: () => void, icon?: React.ReactNode, align: 'left' | 'right' = 'left') => (
+    <TableHead className={align === 'right' ? 'text-right' : undefined}>
+      <Button
+        variant="ghost"
+        size="sm"
+        onClick={onClick}
+        className={`font-medium -mx-3 text-xs sm:text-sm ${active ? 'text-foreground' : 'text-muted-foreground hover:text-foreground'}`}
+      >
+        {label}
+        {icon ?? <ArrowUpDown className="ml-1.5 h-3.5 w-3.5 opacity-60" />}
+      </Button>
+    </TableHead>
+  );
 
-    result.sort((a, b) => {
-      const modifier = sortDirection === 'asc' ? 1 : -1;
-
-      if (sortField === 'name') {
-        const byName =
-          a.make.localeCompare(b.make) ||
-          a.model.localeCompare(b.model) ||
-          a.computedGeneration.localeCompare(b.computedGeneration);
-        return byName * modifier;
-      }
-      // dtsMedian: nulls always sort last regardless of direction
-      const aVal = a.stats.dtsMedian;
-      const bVal = b.stats.dtsMedian;
-      if (aVal == null && bVal == null) return 0;
-      if (aVal == null) return 1;
-      if (bVal == null) return -1;
-      return (aVal - bVal) * modifier;
-    });
-
-    return result;
-  }, [data, search, sortField, sortDirection]);
-
-  const visibleData = filteredAndSortedData.slice(0, visibleCount);
-  const hasMore = visibleCount < filteredAndSortedData.length;
-
-  const handleSort = (field: SortField) => {
-    if (sortField === field) {
-      setSortDirection(sortDirection === 'asc' ? 'desc' : 'asc');
-    } else {
-      setSortField(field);
-      setSortDirection(field === 'name' ? 'asc' : 'desc');
-    }
-  };
-
-  const openAnalytics = (item: DashboardOverviewItem) => {
-    navigate(
-      `/analytics/${encodeURIComponent(item.make)}/${encodeURIComponent(item.model)}/${encodeURIComponent(item.computedGeneration)}`
-    );
-  };
-
-  if (isLoading) {
-    return (
-      <div className="card-glass p-4 sm:p-6 space-y-4">
-        <div className="flex items-center justify-between">
-          <Skeleton className="h-8 w-48" />
-          <Skeleton className="h-10 w-64" />
-        </div>
-        <div className="space-y-3">
-          {[...Array(5)].map((_, i) => (
-            <Skeleton key={i} className="h-14 w-full" />
-          ))}
-        </div>
-      </div>
-    );
-  }
+  const down = <ArrowDown className="ml-1.5 h-3.5 w-3.5" />;
+  const up = <ArrowUp className="ml-1.5 h-3.5 w-3.5" />;
 
   return (
-    <div className="card-glass p-4 sm:p-6">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between mb-4 sm:mb-6">
-        <div>
-          <h2 className="text-lg sm:text-xl font-semibold text-foreground">{t('soldPerformance.title')}</h2>
-          <p className="text-xs sm:text-sm text-muted-foreground">{t('soldPerformance.subtitle')}</p>
-          <p className="text-xs text-muted-foreground/80 mt-0.5">{t('soldPerformance.rowHint')}</p>
-        </div>
-        <div className="relative w-full sm:w-64">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-          <Input
-            placeholder={t('soldPerformance.searchPlaceholder')}
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            className="pl-10 input-automotive"
-          />
-        </div>
-      </div>
-
-      <div className="rounded-lg border border-border overflow-x-auto -mx-4 sm:mx-0">
-        <Table>
-          <TableHeader>
-            <TableRow className="bg-secondary/50 hover:bg-secondary/50">
-              <TableHead>
-                <Button variant="ghost" size="sm" onClick={() => handleSort('name')} className="font-medium text-muted-foreground hover:text-foreground -ml-3 text-xs sm:text-sm">
-                  {t('soldPerformance.vehicle')} <ArrowUpDown className="ml-1 sm:ml-2 h-3 w-3 sm:h-4 sm:w-4" />
-                </Button>
-              </TableHead>
-              <TableHead>
-                <Button variant="ghost" size="sm" onClick={() => handleSort('dtsMedian')} className="font-medium text-muted-foreground hover:text-foreground -ml-3 text-xs sm:text-sm">
-                  {t('soldPerformance.avgDaysToSell')} <ArrowUpDown className="ml-1 sm:ml-2 h-3 w-3 sm:h-4 sm:w-4" />
-                </Button>
-              </TableHead>
-              <TableHead className="w-8" />
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {visibleData.map((item) => {
-              const { stats } = item;
-              return (
-                <TableRow
-                  key={`${item.make}-${item.model}-${item.computedGeneration}`}
-                  role="button"
-                  tabIndex={0}
-                  aria-label={`${item.make} ${item.model} ${item.computedGeneration}`}
-                  onClick={() => setSelected(item)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' || e.key === ' ') {
-                      e.preventDefault();
-                      setSelected(item);
-                    }
-                  }}
-                  className="cursor-pointer hover:bg-secondary/50 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-                >
-                  <TableCell>
-                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                      <BrandLogo make={item.make} className="w-6 h-6" />
-                      <span className="font-medium text-foreground text-xs sm:text-sm">
-                        {item.make} {item.model}
+    <div className="rounded-lg border border-border overflow-x-auto">
+      <Table className="min-w-[640px]">
+        <TableHeader>
+          <TableRow className="bg-secondary/50 hover:bg-secondary/50">
+            {header(t('soldPerformance.vehicle'), sort === 'name', () => onSortChange('name'), sort === 'name' ? down : undefined)}
+            {header(
+              t('marketOverview.colPrice'),
+              sort === 'priceAsc' || sort === 'priceDesc',
+              () => onSortChange(sort === 'priceAsc' ? 'priceDesc' : 'priceAsc'),
+              sort === 'priceAsc' ? up : sort === 'priceDesc' ? down : undefined,
+              'right',
+            )}
+            {header(t('marketOverview.colSold'), sort === 'activity', () => onSortChange('activity'), sort === 'activity' ? down : undefined, 'right')}
+            <TableHead className="text-right text-xs sm:text-sm font-medium text-muted-foreground">
+              {t('marketOverview.colActive')}
+            </TableHead>
+            {header(t('marketOverview.colDts'), sort === 'fastest', () => onSortChange('fastest'), sort === 'fastest' ? up : undefined)}
+            <TableHead className="w-8" />
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {items.map(item => {
+            const { stats } = item;
+            const label = `${formatMake(item.make)} ${item.model} ${item.computedGeneration}`;
+            return (
+              <TableRow
+                key={`${item.make}-${item.model}-${item.computedGeneration}`}
+                role="link"
+                tabIndex={0}
+                aria-label={label}
+                onClick={() => navigate(analyticsPath(item))}
+                onKeyDown={e => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    navigate(analyticsPath(item));
+                  }
+                }}
+                className="cursor-pointer hover:bg-secondary/50 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+              >
+                <TableCell>
+                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                    <BrandLogo make={item.make} className="w-6 h-6" />
+                    <span className="font-medium text-foreground text-sm">
+                      {formatMake(item.make)} {item.model}
+                    </span>
+                    <span className="px-2 py-0.5 rounded-md bg-primary/10 text-primary text-xs whitespace-nowrap">
+                      {item.computedGeneration}
+                    </span>
+                  </div>
+                </TableCell>
+                <TableCell className="text-right">
+                  <div className="flex items-center justify-end gap-2">
+                    <span className="text-sm text-foreground tabular-nums">{formatEur(stats.priceMedian)}</span>
+                    <ConfidenceDot confidence={stats.priceConfidence} />
+                  </div>
+                </TableCell>
+                <TableCell className="text-right text-sm tabular-nums text-foreground">{formatNumber(stats.soldCount)}</TableCell>
+                <TableCell className="text-right text-sm tabular-nums text-foreground">{formatNumber(stats.activeCount)}</TableCell>
+                <TableCell>
+                  <div className="flex items-center gap-2">
+                    <ConfidenceDot confidence={stats.dtsConfidence} />
+                    {stats.dtsMedian != null ? (
+                      <span className="text-sm text-foreground tabular-nums">
+                        ~{stats.dtsMedian} {t('dashboard.days')}
+                        <span className="text-muted-foreground text-xs ml-1">({stats.dtsP25}–{stats.dtsP75})</span>
                       </span>
-                      <span className="px-2 py-0.5 rounded-md bg-primary/10 text-primary text-xs whitespace-nowrap">
-                        {item.computedGeneration}
-                      </span>
-                    </div>
-                  </TableCell>
-                  <TableCell>
-                    <div className="flex items-center gap-2">
-                      <ConfidenceDot confidence={stats.dtsConfidence} />
-                      {stats.dtsMedian != null ? (
-                        <span className="font-medium text-xs sm:text-sm text-foreground">
-                          ~{stats.dtsMedian} {t('dashboard.days')} ({stats.dtsP25}–{stats.dtsP75})
-                        </span>
-                      ) : (
-                        <span className="text-xs sm:text-sm text-muted-foreground">
-                          {t('stats.notEnoughVelocityData')}
-                        </span>
-                      )}
-                    </div>
-                  </TableCell>
-                  <TableCell className="w-8 pl-0">
-                    <ChevronRight className="w-4 h-4 text-muted-foreground" />
-                  </TableCell>
-                </TableRow>
-              );
-            })}
-          </TableBody>
-        </Table>
-      </div>
-
-      {hasMore && (
-        <div className="flex justify-center mt-4">
-          <Button variant="outline" onClick={() => setVisibleCount((c) => c + ITEMS_PER_PAGE)}>
-            {t('soldPerformance.showMore')} ({filteredAndSortedData.length - visibleCount} {t('soldPerformance.remaining')})
-          </Button>
-        </div>
-      )}
-
-      {filteredAndSortedData.length === 0 && (
-        <div className="text-center py-8 text-muted-foreground">
-          {t('soldPerformance.noResults')} "{search}"
-        </div>
-      )}
-
-      <Dialog open={selected != null} onOpenChange={(open) => !open && setSelected(null)}>
-        <DialogContent className="sm:max-w-md">
-          {selected && (
-            <>
-              <DialogHeader>
-                <DialogTitle className="flex flex-wrap items-center gap-2">
-                  <BrandLogo make={selected.make} className="w-6 h-6" />
-                  {selected.make} {selected.model}
-                  <span className="px-2 py-0.5 rounded-md bg-primary/10 text-primary text-sm font-medium">
-                    {selected.computedGeneration}
-                  </span>
-                </DialogTitle>
-                <DialogDescription>{t('soldPerformance.dialogSubtitle')}</DialogDescription>
-              </DialogHeader>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div className="rounded-lg border border-border p-3">
-                  <p className="text-xs text-muted-foreground">{t('soldPerformance.soldUnits')}</p>
-                  <p className="text-lg font-semibold text-foreground mt-1">{selected.stats.soldCount}</p>
-                </div>
-                <div className="rounded-lg border border-border p-3">
-                  <p className="text-xs text-muted-foreground">{t('activity.active')}</p>
-                  <p className="text-lg font-semibold text-foreground mt-1">{selected.stats.activeCount}</p>
-                </div>
-                <div className="rounded-lg border border-border p-3">
-                  <p className="text-xs text-muted-foreground">{t('soldPerformance.avgDaysToSell')}</p>
-                  <p className="text-lg font-semibold text-foreground mt-1">
-                    {selected.stats.dtsMedian != null
-                      ? `~${selected.stats.dtsMedian} ${t('dashboard.days')}`
-                      : '—'}
-                  </p>
-                </div>
-                <div className="rounded-lg border border-border p-3">
-                  <p className="text-xs text-muted-foreground">{t('stats.priceMarket')}</p>
-                  <p className="text-lg font-semibold text-foreground mt-1">
-                    {selected.stats.priceMedian != null ? formatPrice(selected.stats.priceMedian) : '—'}
-                  </p>
-                </div>
-              </div>
-
-              <Button className="w-full" onClick={() => openAnalytics(selected)}>
-                {t('soldPerformance.openAnalytics')}
-                <ArrowRight className="ml-2 h-4 w-4" />
-              </Button>
-            </>
-          )}
-        </DialogContent>
-      </Dialog>
+                    ) : (
+                      <span className="text-xs text-muted-foreground">{t('stats.notEnoughVelocityData')}</span>
+                    )}
+                  </div>
+                </TableCell>
+                <TableCell className="w-8 pl-0">
+                  <ChevronRight className="w-4 h-4 text-muted-foreground" />
+                </TableCell>
+              </TableRow>
+            );
+          })}
+        </TableBody>
+      </Table>
     </div>
   );
 };

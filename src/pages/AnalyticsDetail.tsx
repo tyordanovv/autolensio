@@ -1,5 +1,5 @@
 import { useState, useCallback, useMemo } from 'react';
-import { useParams, Link, useNavigate, useLocation } from 'react-router-dom';
+import { useParams, Link, useLocation } from 'react-router-dom';
 import DashboardLayout from '@/components/layout/DashboardLayout';
 import ConfidenceDot from '@/components/dashboard/ConfidenceDot';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -10,7 +10,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import CarFilterFields from '@/components/dashboard/CarFilterFields';
-import { ArrowLeft, Fuel, Gauge, TrendingUp, Calendar, SlidersHorizontal, X, HelpCircle, Bookmark } from 'lucide-react';
+import { ChevronRight, Fuel, Gauge, TrendingUp, TrendingDown, Minus, Calendar, SlidersHorizontal, X, HelpCircle, Bookmark } from 'lucide-react';
 import { toast } from 'sonner';
 import { useTranslation } from 'react-i18next';
 import { Tooltip as UITooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
@@ -18,7 +18,10 @@ import {
   BarChart, Bar, Cell, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
   AreaChart, Area, ReferenceLine,
 } from 'recharts';
-import { Confidence, StatsBlock } from '@/types/dashboard';
+import { Confidence, StatsBlock, SoldUnitsWeeklyTrend } from '@/types/dashboard';
+import { formatEur, formatMake, formatShortDate, fuelKey, gearboxKey, sortByBucket } from '@/lib/format';
+import { askingGapText } from '@/lib/marketCopy';
+import { buildFilterChips } from '@/lib/filterChips';
 
 const CONFIDENCE_COLOR: Record<Confidence, string> = {
   GREEN: 'hsl(142 71% 45%)',
@@ -26,13 +29,56 @@ const CONFIDENCE_COLOR: Record<Confidence, string> = {
   RED: 'hsl(0 84% 60%)',
 };
 
-const formatPrice = (price: number) =>
-  new Intl.NumberFormat('en-US', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 }).format(price);
+const AXIS_TICK = { fill: 'hsl(215 20% 55%)', fontSize: 11 };
 
-const withChartValue = <T extends { dtsMedian: number | null }>(items: T[]): (T & { chartValue: number })[] => {
-  const max = items.reduce((m, d) => Math.max(m, d.dtsMedian ?? 0), 0);
+/**
+ * Buckets ordered along the axis (cheapest / lowest mileage first) — they used to arrive grouped
+ * by confidence, so the x-axis read 12–14k, 9–10k, 10–12k, 7–8k… A bucket with no data keeps a
+ * short stub so its slot is still visible, but is drawn as an empty outline, not a real bar.
+ */
+const toChartRows = <T extends { dtsMedian: number | null }>(items: T[], labelOf: (item: T) => string) => {
+  const sorted = sortByBucket(items, labelOf);
+  const max = sorted.reduce((m, d) => Math.max(m, d.dtsMedian ?? 0), 0);
   const stub = max > 0 ? Math.max(max * 0.08, 1) : 1;
-  return items.map(d => ({ ...d, chartValue: d.dtsMedian ?? stub }));
+  return sorted.map(d => ({ ...d, chartValue: d.dtsMedian ?? stub }));
+};
+
+/**
+ * The fastest bucket among those with solid data. The API's own pick could land on an amber
+ * "limited data" bucket, so the headline claim rested on the weakest bar in the chart.
+ */
+const fastestReliable = <T extends { dtsMedian: number | null; confidence: Confidence }>(
+  items: T[],
+  labelOf: (item: T) => string,
+): { bucket: string; dtsMedian: number } | null => {
+  const best = items
+    .filter(d => d.confidence === 'GREEN' && d.dtsMedian != null)
+    .sort((a, b) => (a.dtsMedian as number) - (b.dtsMedian as number))[0];
+  return best ? { bucket: labelOf(best), dtsMedian: best.dtsMedian as number } : null;
+};
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** A week that hasn't ended yet always looks like a collapse in sales; flag it so it can be drawn as such. */
+const isPartialWeek = (weekStart: string) => new Date(weekStart).getTime() + 7 * DAY_MS > Date.now();
+
+interface TrendRow extends SoldUnitsWeeklyTrend {
+  complete: number | null;
+  partial: number | null;
+}
+
+const toTrendRows = (trend: SoldUnitsWeeklyTrend[]): TrendRow[] => {
+  const lastPartial = trend.length > 0 && isPartialWeek(trend[trend.length - 1].weekStart);
+  return trend.map((d, i) => {
+    const isLast = i === trend.length - 1;
+    const isBridge = i === trend.length - 2;
+    return {
+      ...d,
+      complete: lastPartial && isLast ? null : d.soldUnits,
+      // The dashed segment runs from the last full week into the partial one.
+      partial: lastPartial && (isLast || isBridge) ? d.soldUnits : null,
+    };
+  });
 };
 
 const VelocityTooltip = ({ active, payload, label }: { active?: boolean; payload?: { payload: { dtsMedian: number | null } }[]; label?: string }) => {
@@ -83,6 +129,98 @@ const ConfidenceLegend = () => {
         <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: CONFIDENCE_COLOR.RED }} />
         {t('analyticsDetail.confidenceLow')}
       </span>
+    </div>
+  );
+};
+
+const TrendTooltip = ({ active, payload }: { active?: boolean; payload?: { payload: TrendRow }[] }) => {
+  const { t } = useTranslation();
+  if (!active || !payload?.length) return null;
+  const row = payload[0].payload;
+  return (
+    <div
+      className="rounded-lg px-3 py-2 text-xs shadow-md"
+      style={{ backgroundColor: 'hsl(222 47% 8%)', border: '1px solid hsl(217 33% 17%)', color: 'hsl(210 40% 98%)' }}
+    >
+      <p className="font-medium mb-1">{formatShortDate(row.weekStart)}</p>
+      <p>{row.soldUnits} {t('analyticsDetail.soldUnits').toLowerCase()}</p>
+      {isPartialWeek(row.weekStart) && <p className="opacity-70 italic mt-0.5">{t('analyticsDetail.partialWeek')}</p>}
+    </div>
+  );
+};
+
+const TREND_BADGE = {
+  up: { icon: TrendingUp, key: 'analyticsDetail.trend_up', className: 'bg-green-500/10 text-green-600 dark:text-green-400 border-green-500/20' },
+  down: { icon: TrendingDown, key: 'analyticsDetail.trend_down', className: 'bg-red-500/10 text-red-600 dark:text-red-400 border-red-500/20' },
+  stable: { icon: Minus, key: 'analyticsDetail.trend_stable', className: 'bg-muted text-muted-foreground border-border' },
+} as const;
+
+// Only "up" used to get a badge, so a falling model just looked unlabelled.
+const TrendBadge = ({ dir }: { dir: keyof typeof TREND_BADGE }) => {
+  const { t } = useTranslation();
+  const { icon: Icon, key, className } = TREND_BADGE[dir];
+  return (
+    <span className={`ml-auto flex items-center gap-1 text-xs px-2 py-0.5 rounded-full border font-medium whitespace-nowrap ${className}`}>
+      <Icon className="w-3 h-3" />
+      {t(key)}
+    </span>
+  );
+};
+
+interface VelocityChartCardProps {
+  icon: React.ReactNode;
+  title: string;
+  info: string;
+  description: string;
+  sweetSpot: string | null;
+  rows: { dtsMedian: number | null; confidence: Confidence; chartValue: number }[];
+  dataKey: 'priceBucket' | 'mileageRange';
+  delay: number;
+}
+
+const VelocityChartCard = ({ icon, title, info, description, sweetSpot, rows, dataKey, delay }: VelocityChartCardProps) => {
+  const { t } = useTranslation();
+  return (
+    <div className="card-glass p-4 sm:p-6 animate-fade-in" style={{ animationDelay: `${delay}ms` }}>
+      <div className="mb-4 sm:mb-5">
+        <div className="flex items-center gap-2">
+          {icon}
+          <h2 className="text-base sm:text-lg font-semibold text-foreground">{title}</h2>
+          <InfoTooltip content={info} />
+        </div>
+        <p className="text-xs text-muted-foreground mt-1 ml-7">{description}</p>
+        <ConfidenceLegend />
+        {sweetSpot && <p className="text-xs text-primary mt-2 ml-7">★ {sweetSpot}</p>}
+      </div>
+      {rows.length === 0 ? (
+        <div className="flex items-center justify-center h-[250px] text-sm text-muted-foreground">
+          {t('analyticsDetail.notEnoughData')}
+        </div>
+      ) : (
+        <ResponsiveContainer width="100%" height={250}>
+          <BarChart data={rows}>
+            <CartesianGrid strokeDasharray="3 3" stroke="hsl(217 33% 17%)" vertical={false} />
+            <XAxis dataKey={dataKey} tick={AXIS_TICK} angle={-35} textAnchor="end" height={52} interval={0} />
+            <YAxis
+              tick={AXIS_TICK}
+              width={44}
+              label={{ value: t('analyticsDetail.axisDays'), angle: -90, position: 'insideLeft', fill: 'hsl(215 20% 55%)', fontSize: 11, dx: 6 }}
+            />
+            <Tooltip content={<VelocityTooltip />} cursor={{ fill: 'hsl(215 20% 55% / 0.08)' }} />
+            <Bar dataKey="chartValue" name={t('analyticsDetail.avgDays')} radius={[4, 4, 0, 0]}>
+              {rows.map((entry, i) =>
+                entry.dtsMedian == null ? (
+                  // No data is not a short bar: an empty dashed slot keeps the bucket on the axis
+                  // without suggesting a value.
+                  <Cell key={i} fill="transparent" stroke={CONFIDENCE_COLOR.RED} strokeDasharray="3 3" strokeOpacity={0.7} />
+                ) : (
+                  <Cell key={i} fill={CONFIDENCE_COLOR[entry.confidence]} />
+                ),
+              )}
+            </Bar>
+          </BarChart>
+        </ResponsiveContainer>
+      )}
     </div>
   );
 };
@@ -138,8 +276,8 @@ const HeadlineStats = ({ stats }: { stats: StatsBlock }) => {
       key="price"
       label={t('stats.priceMarket')}
       confidence={stats.priceConfidence}
-      value={hasPrice ? formatPrice(stats.priceMedian as number) : t('stats.notEnoughPriceData')}
-      subtext={hasPrice ? `${formatPrice(stats.priceP25 as number)} – ${formatPrice(stats.priceP75 as number)}` : undefined}
+      value={hasPrice ? formatEur(stats.priceMedian) : t('stats.notEnoughPriceData')}
+      subtext={hasPrice ? `${formatEur(stats.priceP25)} – ${formatEur(stats.priceP75)}` : undefined}
       muted={!hasPrice}
     />,
     <StatColumn
@@ -172,7 +310,7 @@ const HeadlineStats = ({ stats }: { stats: StatsBlock }) => {
       <StatColumn
         key="gap"
         label={t('analyticsDetail.askingGapLabel')}
-        info={t('stats.askingGap', { pct: stats.askingGapPct })}
+        info={askingGapText(t, stats.askingGapPct as number)}
         value={`${(stats.askingGapPct as number) > 0 ? '+' : ''}${stats.askingGapPct}%`}
         subtext={t('analyticsDetail.askingGapSubtext')}
       />
@@ -215,7 +353,6 @@ const filtersFromSearch = (search: string): CarDetailFilters | null => {
 
 const AnalyticsDetail = () => {
   const { t } = useTranslation();
-  const navigate = useNavigate();
   const location = useLocation();
   const { make = '', model = '', generation = '' } = useParams();
 
@@ -234,6 +371,7 @@ const AnalyticsDetail = () => {
   const [filters, setFilters] = useState<CarDetailFilters>(initialFilters);
   const [draft, setDraft] = useState<CarDetailFilters>(initialFilters);
   const [saveOpen, setSaveOpen] = useState(false);
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const [configName, setConfigName] = useState('');
   const [failedImageUrl, setFailedImageUrl] = useState<string | null>(null);
   const createConfig = useCreateAnalyticsConfiguration();
@@ -241,7 +379,7 @@ const AnalyticsDetail = () => {
   const { data, isLoading, error } = useCarDetail(make, model, generation, filters);
   const { data: generationsCatalog } = useCarGenerations();
 
-  const title = `${decodeURIComponent(make)} ${decodeURIComponent(model)} – ${decodeURIComponent(generation)}`;
+  const title = `${formatMake(decodeURIComponent(make))} ${decodeURIComponent(model)} – ${decodeURIComponent(generation)}`;
 
   // Exact generation photo when set; otherwise any photo from the same model (per-model
   // images for now). No image (or a broken link) renders nothing at all.
@@ -253,12 +391,32 @@ const AnalyticsDetail = () => {
 
   const applyFilters = useCallback(() => {
     setFilters({ ...draft });
+    setFiltersOpen(false);
   }, [draft]);
 
   const clearFilters = useCallback(() => {
     setDraft({});
     setFilters({});
   }, []);
+
+  const CHIP_KEYS: Record<string, (keyof CarDetailFilters)[]> = {
+    ps: ['minPs', 'maxPs'],
+    year: ['minYear', 'maxYear'],
+    km: ['minKm', 'maxKm'],
+    fuel: ['fuel'],
+    gearbox: ['gearbox'],
+    awd: ['allWheelDrive'],
+  };
+
+  // Removing a chip applies at once — it is a single, obvious change, not a draft to confirm.
+  const removeChip = (chipKey: string) => {
+    const next = { ...filters };
+    CHIP_KEYS[chipKey]?.forEach(k => delete next[k]);
+    setFilters(next);
+    setDraft(next);
+  };
+
+  const filterChips = buildFilterChips(filters, t);
 
   const handleSaveConfig = async () => {
     if (!configName.trim()) return;
@@ -282,12 +440,22 @@ const AnalyticsDetail = () => {
 
   const hasActiveFilters = Object.values(filters).some(v => v != null && v !== '');
 
-  const avgSoldUnits = data?.soldUnitsWeeklyTrend.length
-    ? Math.round(data.soldUnitsWeeklyTrend.reduce((s, d) => s + d.soldUnits, 0) / data.soldUnitsWeeklyTrend.length)
+  // Averages and the trend verdict only count finished weeks; the running one is always short.
+  const completeWeeks = (data?.soldUnitsWeeklyTrend ?? []).filter(d => !isPartialWeek(d.weekStart));
+  const hasPartialWeek = completeWeeks.length < (data?.soldUnitsWeeklyTrend.length ?? 0);
+
+  const avgSoldUnits = completeWeeks.length
+    ? Math.round(completeWeeks.reduce((s, d) => s + d.soldUnits, 0) / completeWeeks.length)
     : 0;
 
+  const priceRows = data ? toChartRows(data.velocityByPrice, d => d.priceBucket) : [];
+  const mileageRows = data ? toChartRows(data.velocityByMileage, d => d.mileageRange) : [];
+  const priceSweetSpot = data ? fastestReliable(data.velocityByPrice, d => d.priceBucket) : null;
+  const mileageSweetSpot = data ? fastestReliable(data.velocityByMileage, d => d.mileageRange) : null;
+  const trendRows = data ? toTrendRows(data.soldUnitsWeeklyTrend) : [];
+
   const trendDir = (() => {
-    const trend = data?.soldUnitsWeeklyTrend ?? [];
+    const trend = completeWeeks;
     if (trend.length < 6) return 'stable' as const;
     const last3 = trend.slice(-3).reduce((s, d) => s + d.soldUnits, 0) / 3;
     const prev3 = trend.slice(-6, -3).reduce((s, d) => s + d.soldUnits, 0) / 3;
@@ -303,9 +471,14 @@ const AnalyticsDetail = () => {
         <div className="flex flex-col gap-4 animate-fade-in">
           <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4">
             <div>
-              <Link to="/" className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground mb-2 transition-colors">
-                <ArrowLeft className="w-4 h-4" /> {t('analytics.backToDashboard')}
-              </Link>
+              {/* One breadcrumb instead of two competing back links ("to dashboard", "to analyses"). */}
+              <nav aria-label="breadcrumb" className="flex flex-wrap items-center gap-1 text-sm text-muted-foreground mb-2">
+                <Link to="/analytics" className="hover:text-foreground transition-colors">{t('nav.advancedAnalytics')}</Link>
+                <ChevronRight className="w-3.5 h-3.5" aria-hidden />
+                <span>{formatMake(decodeURIComponent(make))} {decodeURIComponent(model)}</span>
+                <ChevronRight className="w-3.5 h-3.5" aria-hidden />
+                <span className="text-foreground" aria-current="page">{decodeURIComponent(generation)}</span>
+              </nav>
               <h1 className="text-2xl sm:text-3xl font-bold text-foreground">{title}</h1>
               {data && (
                 <p className="text-muted-foreground mt-1">
@@ -324,15 +497,6 @@ const AnalyticsDetail = () => {
             )}
           </div>
           <div className="flex items-center gap-3">
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => navigate('/analytics')}
-              className="h-9 px-4 bg-background/50 border-border/60 hover:bg-accent/10"
-            >
-              <ArrowLeft className="w-4 h-4 mr-2" />
-              {t('analyticsDetail.backToAnalytics')}
-            </Button>
             <Button
               variant="outline"
               size="sm"
@@ -376,32 +540,63 @@ const AnalyticsDetail = () => {
           </Dialog>
         </div>
 
-        {/* Filters — always visible */}
-        <div className="card-glass p-4 sm:p-6 animate-fade-in">
-          <div className="flex items-center justify-between mb-4">
-            <div className="flex items-center gap-2">
-              <SlidersHorizontal className="w-5 h-5 text-primary" />
-              <h2 className="text-base sm:text-lg font-semibold text-foreground">
-                {t('analyticsDetail.filters')}
-              </h2>
-              {hasActiveFilters && (
-                <span className="px-2 py-0.5 text-xs rounded-full bg-primary/15 text-primary border border-primary/25 font-medium">
-                  {t('analyticsDetail.active')}
+        {/* Filters: the applied slice as removable chips; the full form only on demand. It used
+            to repeat the whole nine-field form from the search page above every result. */}
+        <div className="card-glass p-4 sm:p-5 animate-fade-in">
+          <div className="flex flex-wrap items-center gap-2">
+            <SlidersHorizontal className="w-4 h-4 text-primary shrink-0" />
+            <span className="text-sm font-semibold text-foreground mr-1">{t('analyticsDetail.filters')}:</span>
+            {filterChips.length === 0 ? (
+              <span className="text-sm text-muted-foreground">{t('analyticsDetail.noFiltersApplied')}</span>
+            ) : (
+              filterChips.map(chip => (
+                <span
+                  key={chip.key}
+                  className="inline-flex items-center gap-1 pl-2.5 pr-1 py-0.5 rounded-full text-xs bg-primary/10 text-primary border border-primary/20 font-medium"
+                >
+                  {chip.label}
+                  <button
+                    type="button"
+                    onClick={() => removeChip(chip.key)}
+                    aria-label={`${t('analyticsDetail.clearAll')}: ${chip.label}`}
+                    className="rounded-full p-0.5 hover:bg-primary/20"
+                  >
+                    <X className="w-3 h-3" />
+                  </button>
                 </span>
-              )}
-            </div>
+              ))
+            )}
             {hasActiveFilters && (
-              <button onClick={clearFilters} className="text-xs text-muted-foreground hover:text-foreground flex items-center gap-1 transition-colors">
-                <X className="w-3 h-3" /> {t('analyticsDetail.clearAll')}
+              <button onClick={clearFilters} className="text-xs text-muted-foreground hover:text-foreground transition-colors">
+                {t('analyticsDetail.clearAll')}
               </button>
             )}
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                setDraft(filters);
+                setFiltersOpen(o => !o);
+              }}
+              aria-expanded={filtersOpen}
+              className="ml-auto h-8"
+            >
+              {filtersOpen ? t('analyticsDetail.hideFilters') : t('analyticsDetail.editFilters')}
+            </Button>
           </div>
 
-          <CarFilterFields filters={draft} onChange={patch => setDraft(d => ({ ...d, ...patch }))} />
-
-          <div className="flex justify-end mt-4 pt-3 border-t border-border/40">
-            <Button onClick={applyFilters} size="sm" className="px-6 h-9">{t('analyticsDetail.apply')}</Button>
-          </div>
+          {filtersOpen && (
+            <div className="mt-4 pt-4 border-t border-border/40">
+              <CarFilterFields
+                filters={draft}
+                onChange={patch => setDraft(d => ({ ...d, ...patch }))}
+                yearRange={data ? [data.startYear, data.endYear] : undefined}
+              />
+              <div className="flex justify-end mt-4">
+                <Button onClick={applyFilters} size="sm" className="px-6 h-9">{t('analyticsDetail.apply')}</Button>
+              </div>
+            </div>
+          )}
         </div>
 
         {error && (
@@ -454,11 +649,15 @@ const AnalyticsDetail = () => {
                       <tbody>
                         {rows.map((s, i) => (
                           <tr key={i} className="border-b border-border/50 hover:bg-accent/5 transition-colors">
-                            <td className="py-2 sm:py-3 px-3 sm:px-4 text-foreground">{t(`fuel.${s.fuelType?.toLowerCase()}`, { defaultValue: s.fuelType })}</td>
-                            <td className="py-2 sm:py-3 px-3 sm:px-4 text-foreground capitalize">{s.gearbox}</td>
-                            <td className="py-2 sm:py-3 px-3 sm:px-4 text-right text-foreground">{s.stats.soldCount}</td>
-                            <td className="py-2 sm:py-3 px-3 sm:px-4 text-right text-foreground">
-                              {s.stats.priceMedian != null ? `€${s.stats.priceMedian.toLocaleString()}` : (
+                            <td className="py-2 sm:py-3 px-3 sm:px-4 text-foreground">
+                              {s.fuelType ? t(`fuel.${fuelKey(s.fuelType)}`, { defaultValue: s.fuelType }) : '—'}
+                            </td>
+                            <td className="py-2 sm:py-3 px-3 sm:px-4 text-foreground">
+                              {s.gearbox ? t(`gearbox.${gearboxKey(s.gearbox)}`, { defaultValue: s.gearbox }) : '—'}
+                            </td>
+                            <td className="py-2 sm:py-3 px-3 sm:px-4 text-right text-foreground tabular-nums">{s.stats.soldCount}</td>
+                            <td className="py-2 sm:py-3 px-3 sm:px-4 text-right text-foreground tabular-nums">
+                              {s.stats.priceMedian != null ? formatEur(s.stats.priceMedian) : (
                                 <span className="text-muted-foreground text-xs">{t('stats.notEnoughPriceData')}</span>
                               )}
                             </td>
@@ -482,79 +681,26 @@ const AnalyticsDetail = () => {
             </div>
 
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6">
-              {/* Velocity by Price */}
-              <div className="card-glass p-4 sm:p-6 animate-fade-in" style={{ animationDelay: '100ms' }}>
-                <div className="mb-4 sm:mb-5">
-                  <div className="flex items-center gap-2">
-                    <TrendingUp className="w-5 h-5 text-primary shrink-0" />
-                    <h2 className="text-base sm:text-lg font-semibold text-foreground">{t('analyticsDetail.velocityByPrice')}</h2>
-                    <InfoTooltip content={t('analyticsDetail.velocityByPriceInfo')} />
-                  </div>
-                  <p className="text-xs text-muted-foreground mt-1 ml-7">{t('analyticsDetail.velocityByPriceDesc')}</p>
-                  <ConfidenceLegend />
-                  {data.priceSweetSpot && (
-                    <p className="text-xs text-primary mt-2 ml-7">
-                      ★ {t('stats.sweetSpotPrice', { bucket: data.priceSweetSpot.bucket, dtsMedian: data.priceSweetSpot.dtsMedian })}
-                    </p>
-                  )}
-                </div>
-                {data.velocityByPrice.length === 0 ? (
-                  <div className="flex items-center justify-center h-[250px] text-sm text-muted-foreground">
-                    {t('analyticsDetail.notEnoughData')}
-                  </div>
-                ) : (
-                  <ResponsiveContainer width="100%" height={250}>
-                    <BarChart data={withChartValue(data.velocityByPrice)}>
-                      <CartesianGrid strokeDasharray="3 3" stroke="hsl(217 33% 17%)" />
-                      <XAxis dataKey="priceBucket" tick={{ fill: 'hsl(215 20% 55%)', fontSize: 10 }} angle={-45} textAnchor="end" height={60} />
-                      <YAxis tick={{ fill: 'hsl(215 20% 55%)', fontSize: 10 }} width={35} />
-                      <Tooltip content={<VelocityTooltip />} />
-                      <Bar dataKey="chartValue" name={t('analyticsDetail.avgDays')} radius={[4, 4, 0, 0]}>
-                        {withChartValue(data.velocityByPrice).map((entry, i) => (
-                          <Cell key={i} fill={CONFIDENCE_COLOR[entry.confidence]} fillOpacity={entry.dtsMedian == null ? 0.55 : 1} />
-                        ))}
-                      </Bar>
-                    </BarChart>
-                  </ResponsiveContainer>
-                )}
-              </div>
-
-              {/* Velocity by Mileage */}
-              <div className="card-glass p-4 sm:p-6 animate-fade-in" style={{ animationDelay: '200ms' }}>
-                <div className="mb-4 sm:mb-5">
-                  <div className="flex items-center gap-2">
-                    <Gauge className="w-5 h-5 text-primary shrink-0" />
-                    <h2 className="text-base sm:text-lg font-semibold text-foreground">{t('analyticsDetail.velocityByMileage')}</h2>
-                    <InfoTooltip content={t('analyticsDetail.velocityByMileageInfo')} />
-                  </div>
-                  <p className="text-xs text-muted-foreground mt-1 ml-7">{t('analyticsDetail.velocityByMileageDesc')}</p>
-                  <ConfidenceLegend />
-                  {data.mileageSweetSpot && (
-                    <p className="text-xs text-primary mt-2 ml-7">
-                      ★ {t('stats.sweetSpotMileage', { bucket: data.mileageSweetSpot.bucket, dtsMedian: data.mileageSweetSpot.dtsMedian })}
-                    </p>
-                  )}
-                </div>
-                {data.velocityByMileage.length === 0 ? (
-                  <div className="flex items-center justify-center h-[250px] text-sm text-muted-foreground">
-                    {t('analyticsDetail.notEnoughData')}
-                  </div>
-                ) : (
-                  <ResponsiveContainer width="100%" height={250}>
-                    <BarChart data={withChartValue(data.velocityByMileage)}>
-                      <CartesianGrid strokeDasharray="3 3" stroke="hsl(217 33% 17%)" />
-                      <XAxis dataKey="mileageRange" tick={{ fill: 'hsl(215 20% 55%)', fontSize: 10 }} angle={-45} textAnchor="end" height={60} />
-                      <YAxis tick={{ fill: 'hsl(215 20% 55%)', fontSize: 10 }} width={35} />
-                      <Tooltip content={<VelocityTooltip />} />
-                      <Bar dataKey="chartValue" name={t('analyticsDetail.avgDays')} radius={[4, 4, 0, 0]}>
-                        {withChartValue(data.velocityByMileage).map((entry, i) => (
-                          <Cell key={i} fill={CONFIDENCE_COLOR[entry.confidence]} fillOpacity={entry.dtsMedian == null ? 0.55 : 1} />
-                        ))}
-                      </Bar>
-                    </BarChart>
-                  </ResponsiveContainer>
-                )}
-              </div>
+              <VelocityChartCard
+                icon={<TrendingUp className="w-5 h-5 text-primary shrink-0" />}
+                title={t('analyticsDetail.velocityByPrice')}
+                info={t('analyticsDetail.velocityByPriceInfo')}
+                description={t('analyticsDetail.velocityByPriceDesc')}
+                sweetSpot={priceSweetSpot && t('stats.sweetSpotPrice', priceSweetSpot)}
+                rows={priceRows}
+                dataKey="priceBucket"
+                delay={100}
+              />
+              <VelocityChartCard
+                icon={<Gauge className="w-5 h-5 text-primary shrink-0" />}
+                title={t('analyticsDetail.velocityByMileage')}
+                info={t('analyticsDetail.velocityByMileageInfo')}
+                description={t('analyticsDetail.velocityByMileageDesc')}
+                sweetSpot={mileageSweetSpot && t('stats.sweetSpotMileage', mileageSweetSpot)}
+                rows={mileageRows}
+                dataKey="mileageRange"
+                delay={200}
+              />
             </div>
 
             {/* Sold Units Trend */}
@@ -564,17 +710,15 @@ const AnalyticsDetail = () => {
                   <Calendar className="w-5 h-5 text-primary shrink-0" />
                   <h2 className="text-base sm:text-lg font-semibold text-foreground">{t('analyticsDetail.soldUnitsTrend')}</h2>
                   <InfoTooltip content={t('analyticsDetail.soldUnitsTrendInfo')} />
-                  {trendDir === 'up' && (
-                    <span className="ml-auto flex items-center gap-1 text-xs px-2 py-0.5 rounded-full border font-medium whitespace-nowrap bg-green-500/10 text-green-400 border-green-500/20">
-                      <TrendingUp className="w-3 h-3" />
-                      {t('analyticsDetail.trend_up')}
-                    </span>
-                  )}
+                  <TrendBadge dir={trendDir} />
                 </div>
                 <p className="text-xs text-muted-foreground mt-1 ml-7">{t('analyticsDetail.soldUnitsTrendDesc')}</p>
+                {hasPartialWeek && (
+                  <p className="text-xs text-muted-foreground mt-1 ml-7 italic">{t('analyticsDetail.partialWeek')}</p>
+                )}
               </div>
               <ResponsiveContainer width="100%" height={260}>
-                <AreaChart data={data.soldUnitsWeeklyTrend} margin={{ top: 4, right: 4, left: 0, bottom: 0 }}>
+                <AreaChart data={trendRows} margin={{ top: 4, right: 8, left: 0, bottom: 0 }}>
                   <defs>
                     <linearGradient id="soldUnitsFill" x1="0" y1="0" x2="0" y2="1">
                       <stop offset="5%" stopColor="hsl(199 89% 48%)" stopOpacity={0.3} />
@@ -582,25 +726,53 @@ const AnalyticsDetail = () => {
                     </linearGradient>
                   </defs>
                   <CartesianGrid strokeDasharray="3 3" stroke="hsl(217 33% 17%)" />
-                  <XAxis dataKey="weekStart" tick={{ fill: 'hsl(215 20% 55%)', fontSize: 10 }} angle={-45} textAnchor="end" height={60} />
-                  <YAxis tick={{ fill: 'hsl(215 20% 55%)', fontSize: 10 }} width={35} />
-                  <Tooltip contentStyle={{ backgroundColor: 'hsl(222 47% 8%)', border: '1px solid hsl(217 33% 17%)', borderRadius: '8px', color: 'hsl(210 40% 98%)' }} />
+                  <XAxis
+                    dataKey="weekStart"
+                    tick={AXIS_TICK}
+                    tickFormatter={(v: string) => formatShortDate(v)}
+                    interval="preserveStartEnd"
+                    minTickGap={16}
+                  />
+                  <YAxis
+                    tick={AXIS_TICK}
+                    width={44}
+                    allowDecimals={false}
+                    label={{ value: t('analyticsDetail.axisSoldPerWeek'), angle: -90, position: 'insideLeft', fill: 'hsl(215 20% 55%)', fontSize: 11, dx: 4, style: { textAnchor: 'middle' } }}
+                  />
+                  <Tooltip content={<TrendTooltip />} />
                   <ReferenceLine
                     y={avgSoldUnits}
                     stroke="hsl(215 20% 55%)"
                     strokeDasharray="4 4"
-                    label={{ value: t('analyticsDetail.avg'), position: 'insideTopRight', fill: 'hsl(215 20% 55%)', fontSize: 10 }}
+                    label={{ value: t('analyticsDetail.avg'), position: 'insideTopRight', fill: 'hsl(215 20% 55%)', fontSize: 11 }}
                   />
                   <Area
                     type="monotone"
-                    dataKey="soldUnits"
+                    dataKey="complete"
                     name={t('analyticsDetail.soldUnits')}
                     stroke="hsl(199 89% 48%)"
                     strokeWidth={2}
                     fill="url(#soldUnitsFill)"
+                    connectNulls={false}
                     dot={{ r: 3, fill: 'hsl(199 89% 48%)', strokeWidth: 0 }}
                     activeDot={{ r: 5, fill: 'hsl(199 89% 48%)', stroke: 'hsl(222 47% 8%)', strokeWidth: 2 }}
                   />
+                  {hasPartialWeek && (
+                    <Area
+                      type="monotone"
+                      dataKey="partial"
+                      name={t('analyticsDetail.soldUnits')}
+                      stroke="hsl(199 89% 48%)"
+                      strokeWidth={2}
+                      strokeDasharray="5 4"
+                      fill="none"
+                      connectNulls={false}
+                      dot={{ r: 3, fill: 'hsl(222 47% 8%)', stroke: 'hsl(199 89% 48%)', strokeWidth: 1.5 }}
+                      activeDot={false}
+                      legendType="none"
+                      tooltipType="none"
+                    />
+                  )}
                 </AreaChart>
               </ResponsiveContainer>
             </div>

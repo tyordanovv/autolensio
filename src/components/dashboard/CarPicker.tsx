@@ -1,17 +1,13 @@
 import { useState, useMemo } from 'react';
-import { Check, ChevronsUpDown, Car, Loader2 } from 'lucide-react';
-import { cn } from '@/lib/utils';
+import { Car } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useCarGenerations } from '@/hooks/useDashboard';
 import { CarGenerationDto } from '@/types/dashboard';
 import { CarDetailFilters } from '@/services/dashboardApi';
 import CarFilterFields from '@/components/dashboard/CarFilterFields';
+import SearchableSelect from '@/components/dashboard/SearchableSelect';
+import { formatMake } from '@/lib/format';
 import { useTranslation } from 'react-i18next';
-
-const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 interface CarPickerProps {
   onSelect: (make: string, model: string, generation: string, filters?: CarDetailFilters) => void;
@@ -22,6 +18,8 @@ interface CarPickerProps {
   showFilters?: boolean;
 }
 
+const byName = (a: string, b: string) => a.localeCompare(b, undefined, { sensitivity: 'base' });
+
 const CarPicker = ({ onSelect, defaultMake = '', defaultModel = '', defaultGeneration = '', showFilters = false }: CarPickerProps) => {
   const { t } = useTranslation();
   const { data: generations, isLoading } = useCarGenerations();
@@ -30,44 +28,44 @@ const CarPicker = ({ onSelect, defaultMake = '', defaultModel = '', defaultGener
   const [model, setModel] = useState(defaultModel);
   const [generation, setGeneration] = useState(defaultGeneration);
   const [filters, setFilters] = useState<CarDetailFilters>({});
-  const [makeOpen, setMakeOpen] = useState(false);
-  const [modelOpen, setModelOpen] = useState(false);
 
-  const makes = useMemo(() => {
-    if (!generations) return [];
-    return Object.keys(generations).sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' }));
-  }, [generations]);
+  const makes = useMemo(() => Object.keys(generations ?? {}).sort(byName), [generations]);
 
-  const models = useMemo(() => {
-    if (!generations || !make) return [];
-    return Object.keys(generations[make] ?? {}).sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' }));
-  }, [generations, make]);
+  const models = useMemo(
+    () => (make ? Object.keys(generations?.[make] ?? {}).sort(byName) : []),
+    [generations, make],
+  );
 
-  const generationOptions = useMemo((): CarGenerationDto[] => {
-    if (!generations || !make || !model) return [];
-    return generations[make]?.[model] ?? [];
-  }, [generations, make, model]);
+  const generationOptions = useMemo(
+    (): CarGenerationDto[] => (make && model ? generations?.[make]?.[model] ?? [] : []),
+    [generations, make, model],
+  );
+
+  const selectedGeneration = generationOptions.find(g => g.generation === generation) ?? null;
 
   const handleMakeSelect = (value: string) => {
     setMake(value);
     setModel('');
     setGeneration('');
-    setMakeOpen(false);
   };
 
+  // A model with a single generation has nothing to choose — pick it, rather than leave the
+  // button disabled waiting on a step that has only one answer.
   const handleModelSelect = (value: string) => {
     setModel(value);
-    setGeneration('');
-    setModelOpen(false);
+    const gens = generations?.[make]?.[value] ?? [];
+    setGeneration(gens.length === 1 ? gens[0].generation : '');
   };
 
   const yearLabel = (gen: CarGenerationDto) =>
     `${gen.startYear}–${gen.endYear ?? t('common.present')}`;
 
+  const ready = !!make && !!model && !!generation;
+
   const submitButton = (
     <Button
       onClick={() => onSelect(make, model, generation, showFilters ? filters : undefined)}
-      disabled={!make || !model || !generation}
+      disabled={!ready}
       // Only the filters variant is the Analytics page's picker — the plain
       // Dashboard picker shares this same button but isn't the search tour's target.
       data-tour={showFilters ? 'search-cta' : undefined}
@@ -78,122 +76,79 @@ const CarPicker = ({ onSelect, defaultMake = '', defaultModel = '', defaultGener
     </Button>
   );
 
+  // The button used to sit disabled with no word on why. Say what is still missing.
+  const missingHint = !ready && (
+    <p className="text-xs text-muted-foreground sm:mr-auto">{t('carPicker.selectAllHint')}</p>
+  );
+
+  const label = (text: string) => (
+    <label className="text-xs font-medium text-muted-foreground uppercase tracking-wide">{text}</label>
+  );
+
   return (
     <div className="flex flex-col gap-4">
-    <div className="flex flex-col sm:flex-row gap-3 items-end">
-      {/* Make */}
-      <div className="flex flex-col gap-1.5 w-full sm:flex-1">
-        <label className="text-xs font-medium text-muted-foreground uppercase tracking-wide">
-          {t('soldPerformance.make')}
-        </label>
-        <Popover open={makeOpen} onOpenChange={setMakeOpen}>
-          <PopoverTrigger asChild>
-            <Button
-              variant="outline"
-              role="combobox"
-              aria-expanded={makeOpen}
-              disabled={isLoading}
-              className="w-full justify-between h-10 bg-background/50 border-border/60 hover:bg-accent/10 font-normal"
-            >
-              {isLoading ? (
-                <span className="flex items-center gap-2 text-muted-foreground">
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                </span>
-              ) : make ? (
-                <span>{cap(make)}</span>
-              ) : (
-                <span className="text-muted-foreground">{t('carPicker.makePlaceholder')}</span>
-              )}
-              <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
-            </Button>
-          </PopoverTrigger>
-          <PopoverContent className="w-[--radix-popover-trigger-width] p-0" align="start">
-            <Command>
-              <CommandInput placeholder={t('carPicker.makeSearch')} />
-              <CommandList>
-                <CommandEmpty>{t('carPicker.noResults')}</CommandEmpty>
-                <CommandGroup>
-                  {makes.map(m => (
-                    <CommandItem key={m} value={m} onSelect={handleMakeSelect}>
-                      <Check className={cn('mr-2 h-4 w-4', make === m ? 'opacity-100' : 'opacity-0')} />
-                      {cap(m)}
-                    </CommandItem>
-                  ))}
-                </CommandGroup>
-              </CommandList>
-            </Command>
-          </PopoverContent>
-        </Popover>
-      </div>
+      <div className="flex flex-col sm:flex-row gap-3 items-end">
+        <div className="flex flex-col gap-1.5 w-full sm:flex-1">
+          {label(t('soldPerformance.make'))}
+          <SearchableSelect
+            value={make}
+            onChange={handleMakeSelect}
+            options={makes.map(m => ({ value: m, label: formatMake(m) }))}
+            placeholder={t('carPicker.makePlaceholder')}
+            searchPlaceholder={t('carPicker.makeSearch')}
+            emptyText={t('carPicker.noResults')}
+            loading={isLoading}
+          />
+        </div>
 
-      {/* Model */}
-      <div className="flex flex-col gap-1.5 w-full sm:flex-1">
-        <label className="text-xs font-medium text-muted-foreground uppercase tracking-wide">
-          {t('soldPerformance.model')}
-        </label>
-        <Popover open={modelOpen} onOpenChange={setModelOpen}>
-          <PopoverTrigger asChild>
-            <Button
-              variant="outline"
-              role="combobox"
-              aria-expanded={modelOpen}
-              disabled={!make}
-              className="w-full justify-between h-10 bg-background/50 border-border/60 hover:bg-accent/10 font-normal"
-            >
-              {model ? (
-                <span>{cap(model)}</span>
-              ) : (
-                <span className="text-muted-foreground">{t('carPicker.modelPlaceholder')}</span>
-              )}
-              <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
-            </Button>
-          </PopoverTrigger>
-          <PopoverContent className="w-[--radix-popover-trigger-width] p-0" align="start">
-            <Command>
-              <CommandInput placeholder={t('carPicker.modelSearch')} />
-              <CommandList>
-                <CommandEmpty>{t('carPicker.noResults')}</CommandEmpty>
-                <CommandGroup>
-                  {models.map(m => (
-                    <CommandItem key={m} value={m} onSelect={handleModelSelect}>
-                      <Check className={cn('mr-2 h-4 w-4', model === m ? 'opacity-100' : 'opacity-0')} />
-                      {cap(m)}
-                    </CommandItem>
-                  ))}
-                </CommandGroup>
-              </CommandList>
-            </Command>
-          </PopoverContent>
-        </Popover>
-      </div>
+        <div className="flex flex-col gap-1.5 w-full sm:flex-1">
+          {label(t('soldPerformance.model'))}
+          <SearchableSelect
+            value={model}
+            onChange={handleModelSelect}
+            options={models.map(m => ({ value: m, label: m }))}
+            placeholder={make ? t('carPicker.modelPlaceholder') : t('carPicker.selectMakeFirst')}
+            searchPlaceholder={t('carPicker.modelSearch')}
+            emptyText={t('carPicker.noResults')}
+            disabled={!make}
+          />
+        </div>
 
-      {/* Generation */}
-      <div className="flex flex-col gap-1.5 w-full sm:flex-1">
-        <label className="text-xs font-medium text-muted-foreground uppercase tracking-wide">
-          {t('soldPerformance.generation')}
-        </label>
-        <Select value={generation} onValueChange={setGeneration} disabled={!model}>
-          <SelectTrigger className="h-10 bg-background/50 border-border/60 focus:border-primary">
-            <SelectValue placeholder={t('carPicker.generationPlaceholder')} />
-          </SelectTrigger>
-          <SelectContent>
-            {generationOptions.map(g => (
-              <SelectItem key={g.generation} value={g.generation}>
-                {g.generation} · {yearLabel(g)}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      </div>
+        <div className="flex flex-col gap-1.5 w-full sm:flex-1">
+          {label(t('soldPerformance.generation'))}
+          <SearchableSelect
+            value={generation}
+            onChange={setGeneration}
+            options={generationOptions.map(g => ({
+              value: g.generation,
+              label: `${g.generation} · ${yearLabel(g)}`,
+            }))}
+            placeholder={model ? t('carPicker.generationPlaceholder') : t('carPicker.selectModelFirst')}
+            searchPlaceholder={t('carPicker.generationSearch')}
+            emptyText={t('carPicker.noResults')}
+            disabled={!model}
+          />
+        </div>
 
-      {/* Submit — inline with the selects when the filter grid is hidden */}
-      {!showFilters && submitButton}
-    </div>
+        {/* Submit — inline with the selects when the filter grid is hidden */}
+        {!showFilters && submitButton}
+      </div>
 
       {showFilters && (
-        <CarFilterFields filters={filters} onChange={patch => setFilters(f => ({ ...f, ...patch }))} />
+        <CarFilterFields
+          filters={filters}
+          onChange={patch => setFilters(f => ({ ...f, ...patch }))}
+          yearRange={selectedGeneration ? [selectedGeneration.startYear, selectedGeneration.endYear] : undefined}
+        />
       )}
-      {showFilters && <div className="flex justify-end">{submitButton}</div>}
+      {showFilters ? (
+        <div className="flex flex-col-reverse sm:flex-row sm:items-center sm:justify-end gap-2">
+          {missingHint}
+          {submitButton}
+        </div>
+      ) : (
+        missingHint
+      )}
     </div>
   );
 };

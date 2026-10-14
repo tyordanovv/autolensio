@@ -167,6 +167,16 @@ export const createAnalyticsConfiguration = async (data: CreateAnalyticsConfigur
   return response.json();
 };
 
+export const updateAnalyticsConfiguration = async (id: string, data: CreateAnalyticsConfigurationRequest): Promise<AnalyticsConfiguration> => {
+  const response = await authFetch(`${API_ROOT}/analytics-configurations/${id}`, {
+    method: 'PUT',
+    headers: getAuthHeaders(),
+    body: JSON.stringify(data),
+  });
+  if (!response.ok) throw new Error('Failed to update configuration');
+  return response.json();
+};
+
 export const deleteAnalyticsConfiguration = async (id: string): Promise<void> => {
   const response = await authFetch(`${API_ROOT}/analytics-configurations/${id}`, {
     method: 'DELETE',

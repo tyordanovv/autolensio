@@ -57,10 +57,14 @@ export const DashboardFooter = () => {
   const { t } = useTranslation();
   const { data: profile } = useUserProfile();
 
+  // "Models 0/∞ · Queries 0/∞" told nobody anything. Meters only earn a place in the footer
+  // once there is a cap to approach; until then the plan lives on the profile page.
+  const hasCaps = !!profile && (profile.modelLimitPerMonth >= 0 || profile.queryLimitPerMonth >= 0);
+
   return (
     <footer className="border-t border-border/40 bg-card/20 px-4 sm:px-6 py-2.5 flex items-center justify-between gap-4 text-xs text-muted-foreground/60">
       {/* Left: plan + usage */}
-      {profile ? (
+      {profile && hasCaps ? (
         <div className="flex items-center gap-3 sm:gap-4">
           <Badge
             variant={PLAN_BADGE_VARIANT[profile.planType] ?? 'outline'}
