@@ -9,6 +9,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 
 import java.time.YearMonth;
+import java.util.List;
 import java.util.Optional;
 
 @Component
@@ -24,6 +25,13 @@ public class UserUsageLimitQueryAdapter implements UserUsageLimitQueryPort {
         String monthStr = month.toString();
         return repository.findByUserIdAndUsageMonth(userId, monthStr)
                 .map(this::toDomain);
+    }
+
+    @Override
+    public List<UserUsageLimit> findAllByMonth(YearMonth month) {
+        return repository.findAllByUsageMonth(month.toString()).stream()
+                .map(this::toDomain)
+                .toList();
     }
 
     private UserUsageLimit toDomain(UserUsageLimitEntity entity) {
