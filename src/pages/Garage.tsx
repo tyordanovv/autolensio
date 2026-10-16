@@ -2,7 +2,7 @@ import { useState, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import DashboardLayout from '@/components/layout/DashboardLayout';
-import { useDealerCars, useCreateDealerCar, useUpdateDealerCar, useCarGenerations, useDealerImports, useRefreshImportedOffer, useGarageBenchmarks, useCarDetail } from '@/hooks/useDashboard';
+import { useDealerCars, useCreateDealerCar, useUpdateDealerCar, useCarGenerations, useDealerImports, useRefreshImportedOffer, useGarageBenchmarks, useGenerationStats } from '@/hooks/useDashboard';
 import { isSessionExpiredError } from '@/contexts/AuthContext';
 import { DealerCarResponse, DealerImportedOfferResponse, GarageBenchmarkResponse, SaveDealerCarRequest } from '@/services/dashboardApi';
 import { CarGenerationDto } from '@/types/dashboard';
@@ -359,11 +359,8 @@ const Garage = () => {
   // Set once the dealer has seen the "this price looks off" warning for the current value;
   // the second Save goes through.
   const [priceWarning, setPriceWarning] = useState<string | null>(null);
-  const { data: priceReference } = useCarDetail(
-    dialogOpen ? form.make : '',
-    form.model,
-    form.generation,
-  );
+  const generationStats = useGenerationStats();
+  const priceReference = generationStats(form.make, form.model, form.generation);
 
   /* unified inventory: manually-entered cars + mobile.bg imported offers */
   const items = useMemo((): GarageCardItem[] => [

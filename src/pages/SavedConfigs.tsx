@@ -4,8 +4,8 @@ import { useTranslation } from 'react-i18next';
 import DashboardLayout from '@/components/layout/DashboardLayout';
 import {
   useAnalyticsConfigurations,
-  useCarDetail,
   useDeleteAnalyticsConfiguration,
+  useGenerationStats,
   useUpdateAnalyticsConfiguration,
 } from '@/hooks/useDashboard';
 import { isSessionExpiredError } from '@/contexts/AuthContext';
@@ -56,17 +56,22 @@ const ConfigCardSkeleton = () => (
 /**
  * The reason to save a slice is to come back and see where it stands now. The card used to show
  * only its name and filters, so every check meant opening the full analysis.
+ *
+ * The figures are the whole generation's, from the overview — not the saved slice's. Fetching the
+ * filtered analysis per card would record one billable analytics query per saved card on every
+ * visit to this page; the exact slice is one click away on "Open analytics".
  */
-const ConfigMarketNow = ({ config }: { config: AnalyticsConfiguration }) => {
+const ConfigMarketNow = ({ config, hasFilters }: { config: AnalyticsConfiguration; hasFilters: boolean }) => {
   const { t } = useTranslation();
-  const { data, isLoading } = useCarDetail(config.make, config.model, config.generation, configToFilters(config));
+  const generationStats = useGenerationStats();
+  const item = generationStats(config.make, config.model, config.generation);
 
-  if (isLoading) return <Skeleton className="h-12 w-full" />;
-  if (!data) return null;
-  const { stats } = data;
+  if (!item) return null;
+  const { stats } = item;
 
   return (
-    <div className="grid grid-cols-2 gap-3 rounded-lg border border-border/60 bg-muted/20 p-3">
+    <div className="rounded-lg border border-border/60 bg-muted/20 p-3 space-y-1.5">
+    <div className="grid grid-cols-2 gap-3">
       <div>
         <p className="text-xs text-muted-foreground">{t('savedConfigs.marketNow')}</p>
         <p className="flex items-center gap-1.5 font-semibold text-foreground tabular-nums">
@@ -81,6 +86,8 @@ const ConfigMarketNow = ({ config }: { config: AnalyticsConfiguration }) => {
           <ConfidenceDot confidence={stats.dtsConfidence} />
         </p>
       </div>
+    </div>
+    {hasFilters && <p className="text-[11px] text-muted-foreground">{t('savedConfigs.generationWide')}</p>}
     </div>
   );
 };
@@ -210,7 +217,7 @@ const SavedConfigs = () => {
                         {t('savedConfigs.noFilters')}
                       </p>
                     )}
-                    <ConfigMarketNow config={config} />
+                    <ConfigMarketNow config={config} hasFilters={chips.length > 0} />
                     <p className="text-xs text-muted-foreground mt-auto">
                       {new Date(config.createdAt).toLocaleDateString(
                         i18n.language === 'bg' ? 'bg-BG' : 'en-GB',

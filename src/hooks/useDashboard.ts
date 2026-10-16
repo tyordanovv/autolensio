@@ -1,4 +1,6 @@
+import { useMemo } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import type { DashboardOverviewItem } from '@/types/dashboard';
 import { fetchDashboardOverview, fetchCarGenerations, fetchCarDetail, fetchUserProfile, completeOnboardingTour, CarDetailFilters, fetchAnalyticsConfigurations, createAnalyticsConfiguration, updateAnalyticsConfiguration, deleteAnalyticsConfiguration, CreateAnalyticsConfigurationRequest, fetchDealerCars, createDealerCar, updateDealerCar, SaveDealerCarRequest, startDealerImport, fetchImportStatus, fetchDealerImports, updateImportedOfferPurchasePrice, refreshImportedOffer, updateEmailPreferences, fetchGarageBenchmarks } from '@/services/dashboardApi';
 
 export const useDashboardOverview = () => {
@@ -7,6 +9,26 @@ export const useDashboardOverview = () => {
     queryFn: fetchDashboardOverview,
     staleTime: 5 * 60 * 1000,
   });
+};
+
+const generationKey = (make: string, model: string, generation: string) =>
+  `${make}|${model}|${generation}`.toLowerCase();
+
+/**
+ * Whole-generation market stats looked up from the overview, for places that only need a
+ * reference figure. Deliberately not `useCarDetail`: every detail request is recorded as an
+ * analytics query against the plan's monthly allowance, and a form or a list view must not
+ * spend that on the dealer's behalf.
+ */
+export const useGenerationStats = () => {
+  const { data } = useDashboardOverview();
+  return useMemo(() => {
+    const byKey = new Map<string, DashboardOverviewItem>(
+      (data ?? []).map(item => [generationKey(item.make, item.model, item.computedGeneration), item]),
+    );
+    return (make: string, model: string, generation: string) =>
+      make && model && generation ? byKey.get(generationKey(make, model, generation)) : undefined;
+  }, [data]);
 };
 
 export const useCarGenerations = () => {
