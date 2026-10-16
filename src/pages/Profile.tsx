@@ -58,6 +58,8 @@ const ChangePasswordCard = () => {
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
+  // Three empty password fields took half the profile page for something done once a year.
+  const [open, setOpen] = useState(false);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -85,6 +87,7 @@ const ChangePasswordCard = () => {
       setCurrentPassword('');
       setNewPassword('');
       setConfirmPassword('');
+      setOpen(false);
     } catch (err) {
       if (!isSessionExpiredError(err)) {
         toast.error(t('profile.passwordChangeFailed'));
@@ -96,12 +99,18 @@ const ChangePasswordCard = () => {
 
   return (
     <Card>
-      <CardHeader>
+      <CardHeader className={open ? undefined : 'pb-6'}>
         <CardTitle className="flex items-center gap-2 text-base">
           <Lock className="h-4 w-4 text-muted-foreground" />
           {t('profile.changePassword')}
+          {!open && (
+            <Button variant="outline" size="sm" className="ml-auto" onClick={() => setOpen(true)}>
+              {t('profile.changePasswordOpen')}
+            </Button>
+          )}
         </CardTitle>
       </CardHeader>
+      {open && (
       <CardContent>
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="space-y-1.5">
@@ -139,11 +148,17 @@ const ChangePasswordCard = () => {
               autoComplete="new-password"
             />
           </div>
-          <Button type="submit" disabled={isSubmitting} className="w-full sm:w-auto">
-            {isSubmitting ? t('profile.updatingPassword') : t('profile.updatePassword')}
-          </Button>
+          <div className="flex flex-col-reverse sm:flex-row gap-2">
+            <Button type="button" variant="outline" onClick={() => setOpen(false)} disabled={isSubmitting}>
+              {t('savedConfigs.cancel')}
+            </Button>
+            <Button type="submit" disabled={isSubmitting} className="w-full sm:w-auto">
+              {isSubmitting ? t('profile.updatingPassword') : t('profile.updatePassword')}
+            </Button>
+          </div>
         </form>
       </CardContent>
+      )}
     </Card>
   );
 };
@@ -264,11 +279,22 @@ const Profile = () => {
                   <Field
                     label={t('profile.modelLimit')}
                     value={formatLimit(profile.modelLimitPerMonth, t('profile.unlimited'))}
+                    hint={t('profile.modelLimitHint')}
                   />
                   <Field
                     label={t('profile.queryLimit')}
                     value={formatLimit(profile.queryLimitPerMonth, t('profile.unlimited'))}
+                    hint={t('profile.queryLimitHint')}
                   />
+                  {/* "FREE" next to "unlimited" read like a contradiction; during the beta that is the deal. */}
+                  {profile.modelLimitPerMonth < 0 && profile.queryLimitPerMonth < 0 && (
+                    <p className="text-xs text-muted-foreground rounded-md bg-muted/50 p-2.5">
+                      {t('profile.planBetaNote')}
+                    </p>
+                  )}
+                  <a href="mailto:support@autolensio.com" className="inline-block text-xs text-primary hover:underline">
+                    {t('profile.plansContact')}
+                  </a>
                 </CardContent>
               </Card>
             </div>
@@ -282,11 +308,12 @@ const Profile = () => {
   );
 };
 
-function Field({ label, value }: { label: string; value: string }) {
+function Field({ label, value, hint }: { label: string; value: string; hint?: string }) {
   return (
     <div className="space-y-1">
       <p className="text-xs text-muted-foreground uppercase tracking-wide">{label}</p>
       <p className="text-sm font-medium">{value}</p>
+      {hint && <p className="text-xs text-muted-foreground">{hint}</p>}
     </div>
   );
 }

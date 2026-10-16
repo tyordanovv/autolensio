@@ -1,7 +1,8 @@
 import { useState, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
+import type { TFunction } from 'i18next';
 import DashboardLayout from '@/components/layout/DashboardLayout';
-import { useDealerCars, useCreateDealerCar, useUpdateDealerCar, useCarGenerations, useDealerImports, useRefreshImportedOffer, useGarageBenchmarks } from '@/hooks/useDashboard';
+import { useDealerCars, useCreateDealerCar, useUpdateDealerCar, useCarGenerations, useDealerImports, useRefreshImportedOffer, useGarageBenchmarks, useGenerationStats } from '@/hooks/useDashboard';
 import { isSessionExpiredError } from '@/contexts/AuthContext';
 import { DealerCarResponse, DealerImportedOfferResponse, GarageBenchmarkResponse, SaveDealerCarRequest } from '@/services/dashboardApi';
 import { CarGenerationDto } from '@/types/dashboard';
@@ -28,7 +29,20 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { Checkbox } from '@/components/ui/checkbox';
-import { Car, Plus, Pencil, CalendarDays, Gauge, Fuel, Euro, ExternalLink, Search, RefreshCw } from 'lucide-react';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
+import { Car, Plus, Pencil, CalendarDays, Gauge, Fuel, ExternalLink, Search, RefreshCw, MoreHorizontal, CheckCircle2, AlertTriangle, X } from 'lucide-react';
+import SearchableSelect from '@/components/dashboard/SearchableSelect';
+import { formatEur, formatMake, formatNumber, fuelKey } from '@/lib/format';
 import { toast } from 'sonner';
 import { AutoStartTour } from '@/contexts/OnboardingContext';
 import mobileBgIconSrc from '@/assets/mobile-bg-icon.png';
@@ -163,6 +177,23 @@ const toInstant = (dateStr: string): string | undefined => {
   return new Date(dateStr).toISOString();
 };
 
+const daysSince = (iso: string | null | undefined): number | null => {
+  if (!iso) return null;
+  const days = Math.floor((Date.now() - new Date(iso).getTime()) / (24 * 60 * 60 * 1000));
+  return days >= 0 ? days : null;
+};
+
+/** Catalog keys are lowercase; a car saved as "BMW" should still land on the "bmw" entry. */
+const matchKey = (keys: string[], value: string) =>
+  keys.find(k => k === value) ?? keys.find(k => k.toLowerCase() === value.trim().toLowerCase()) ?? value;
+
+// How far the asking price may sit from the model's typical price before the form asks the
+// dealer to look again. Wide on purpose: it is there to catch an extra zero or a BGN amount,
+// not to second-guess pricing.
+const PRICE_SANITY_RATIO = 3;
+
+type GarageFilter = 'all' | 'sold' | 'attention';
+
 interface CarFormState {
   make: string;
   model: string;
@@ -255,12 +286,37 @@ const FormField = ({ label, required, children }: FormFieldProps) => (
   </div>
 );
 
-const StatCard = ({ label, value }: { label: string; value: string }) => (
-  <div className="card-glass p-4">
-    <p className="text-xs text-muted-foreground truncate">{label}</p>
-    <p className="text-lg font-bold text-foreground leading-tight">{value}</p>
-  </div>
-);
+interface StatCardProps {
+  label: string;
+  value: string;
+  /** Tiles that stand for a group of cars filter the grid to that group when clicked. */
+  onClick?: () => void;
+  active?: boolean;
+  hint?: string;
+}
+
+const StatCard = ({ label, value, onClick, active, hint }: StatCardProps) => {
+  const body = (
+    <>
+      <p className="text-xs text-muted-foreground truncate">{label}</p>
+      <p className="text-lg font-bold text-foreground leading-tight">{value}</p>
+    </>
+  );
+  if (!onClick) return <div className="card-glass p-4">{body}</div>;
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-pressed={active}
+      title={hint}
+      className={`card-glass p-4 text-left transition-colors hover:border-primary/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+        active ? 'border-primary ring-1 ring-primary/40' : ''
+      }`}
+    >
+      {body}
+    </button>
+  );
+};
 
 const CarCardSkeleton = () => (
   <div className="card-glass p-4 space-y-3">
@@ -298,6 +354,13 @@ const Garage = () => {
   const [form, setForm] = useState<CarFormState>(emptyForm());
   const [purchasePriceTarget, setPurchasePriceTarget] = useState<DealerImportedOfferResponse | null>(null);
   const [search, setSearch] = useState('');
+  const [filter, setFilter] = useState<GarageFilter>('all');
+  const [soldTarget, setSoldTarget] = useState<DealerCarResponse | null>(null);
+  // Set once the dealer has seen the "this price looks off" warning for the current value;
+  // the second Save goes through.
+  const [priceWarning, setPriceWarning] = useState<string | null>(null);
+  const generationStats = useGenerationStats();
+  const priceReference = generationStats(form.make, form.model, form.generation);
 
   /* unified inventory: manually-entered cars + mobile.bg imported offers */
   const items = useMemo((): GarageCardItem[] => [
@@ -310,12 +373,21 @@ const Garage = () => {
     [benchmarks],
   );
 
-  /* search filters the visible grid only — stats above stay based on the full inventory */
+  /* search and the KPI filter narrow the visible grid only — stats above stay based on the full inventory */
   const filteredItems = useMemo(() => {
     const query = search.trim().toLowerCase();
-    if (!query) return items;
-    return items.filter(i => `${i.make} ${i.model}`.toLowerCase().includes(query));
-  }, [items, search]);
+    return items.filter(i => {
+      if (query && !`${i.make} ${i.model}`.toLowerCase().includes(query)) return false;
+      if (filter === 'sold') return i.status === 'SOLD' || i.status === 'DELISTED';
+      if (filter === 'attention') {
+        const b = benchmarksByKey.get(i.benchmarkKey);
+        return !!b && (b.verdict === 'OVERPRICED' || b.verdict === 'UNDERPRICED' || b.aging);
+      }
+      return true;
+    });
+  }, [items, search, filter, benchmarksByKey]);
+
+  const toggleFilter = (next: GarageFilter) => setFilter(f => (f === next ? 'all' : next));
 
   /* cascading dropdown data */
   const makes = useMemo(() => (generations ? Object.keys(generations).sort() : []), [generations]);
@@ -346,7 +418,8 @@ const Garage = () => {
   const stats = useMemo(() => {
     const total = items.length;
     const sold = items.filter(i => i.status === 'SOLD' || i.status === 'DELISTED').length;
-    const withDays = items.filter(i => i.daysOnMarket != null);
+    // daysOnMarket is publish → sold, so it only means something for cars that did sell.
+    const withDays = items.filter(i => i.daysOnMarket != null && (i.status === 'SOLD' || i.status === 'DELISTED'));
     const avgDays = withDays.length
       ? Math.round(withDays.reduce((s, i) => s + (i.daysOnMarket ?? 0), 0) / withDays.length)
       : 0;
@@ -359,8 +432,16 @@ const Garage = () => {
   }, [items, benchmarks]);
 
   /* form handlers */
-  const openAdd = () => { setEditTarget(null); setForm(emptyForm()); setDialogOpen(true); };
-  const openEdit = (car: DealerCarResponse) => { setEditTarget(car); setForm(carToForm(car)); setDialogOpen(true); };
+  const openAdd = () => { setEditTarget(null); setForm(emptyForm()); setPriceWarning(null); setDialogOpen(true); };
+  const openEdit = (car: DealerCarResponse) => {
+    const f = carToForm(car);
+    const makeKey = matchKey(Object.keys(generations ?? {}), f.make);
+    const modelKey = matchKey(Object.keys(generations?.[makeKey] ?? {}), f.model);
+    setEditTarget(car);
+    setForm({ ...f, make: makeKey, model: modelKey });
+    setPriceWarning(null);
+    setDialogOpen(true);
+  };
 
   const handleRefreshOffer = async (offer: DealerImportedOfferResponse) => {
     try {
@@ -372,14 +453,19 @@ const Garage = () => {
     }
   };
 
-  const set = (field: keyof CarFormState) => (value: string | boolean) =>
+  const set = (field: keyof CarFormState) => (value: string | boolean) => {
+    if (field === 'price') setPriceWarning(null);
     setForm(prev => ({ ...prev, [field]: value }));
+  };
 
   const handleMakeChange = (value: string) =>
     setForm(prev => ({ ...prev, make: value, model: '', generation: '', year: '' }));
 
-  const handleModelChange = (value: string) =>
-    setForm(prev => ({ ...prev, model: value, generation: '', year: '' }));
+  // Same as the search picker: a model with one generation has nothing to choose.
+  const handleModelChange = (value: string) => {
+    const gens = generations?.[form.make]?.[value] ?? [];
+    setForm(prev => ({ ...prev, model: value, generation: gens.length === 1 ? gens[0].generation : '', year: '' }));
+  };
 
   const handleGenerationChange = (value: string) =>
     setForm(prev => ({ ...prev, generation: value, year: '' }));
@@ -397,14 +483,34 @@ const Garage = () => {
     const psNum = parseInt(form.ps, 10);
     const priceNum = parseInt(form.price, 10);
 
-    if (!form.make)                         return toast.error(`${t('garage.make')} е задължително`);
-    if (!form.model)                        return toast.error(`${t('garage.model')} е задължително`);
-    if (isNaN(yearNum) || yearNum < 1900 || yearNum > 2100)  return toast.error(`${t('garage.year')}: 1900–2100`);
-    if (isNaN(kmNum)   || kmNum < 0)        return toast.error(`${t('garage.km')} е невалидно`);
-    if (isNaN(psNum)   || psNum < 0)        return toast.error(`${t('garage.ps')} е невалидно`);
-    if (isNaN(priceNum) || priceNum < 0)    return toast.error(`${t('garage.price')} е невалидна`);
+    const required = (key: string) => toast.error(t('garage.requiredField', { field: t(key) }));
+    const invalid = (key: string) => toast.error(t('garage.invalidField', { field: t(key) }));
+
+    if (!form.make)                         return required('garage.make');
+    if (!form.model)                        return required('garage.model');
+    if (isNaN(yearNum) || yearNum < 1900 || yearNum > 2100)  return toast.error(t('garage.yearRangeError', { field: t('garage.year') }));
+    if (isNaN(kmNum)   || kmNum < 0)        return invalid('garage.km');
+    if (isNaN(psNum)   || psNum < 0)        return invalid('garage.ps');
+    if (isNaN(priceNum) || priceNum < 0)    return invalid('garage.price');
     if (form.purchasePrice && (isNaN(parseInt(form.purchasePrice, 10)) || parseInt(form.purchasePrice, 10) < 0))
-      return toast.error(`${t('garage.purchasePrice')} е невалидна`);
+      return invalid('garage.purchasePrice');
+
+    // €130 000 for a 2014 3 Series is almost always an extra zero or a BGN figure. Ask once,
+    // inline, before it lands in the garage and skews every number on the card.
+    const typical = priceReference?.stats.priceMedian;
+    if (typical && priceWarning == null && form.status !== 'SOLD') {
+      const ratio = priceNum / typical;
+      if (ratio >= PRICE_SANITY_RATIO || ratio <= 1 / PRICE_SANITY_RATIO) {
+        const shown = ratio >= 1 ? ratio : 1 / ratio;
+        setPriceWarning(
+          t(ratio >= 1 ? 'garage.priceCheckHigh' : 'garage.priceCheckLow', {
+            ratio: shown.toFixed(shown >= 10 ? 0 : 1),
+            market: formatEur(typical),
+          }),
+        );
+        return;
+      }
+    }
 
     try {
       if (editTarget) {
@@ -418,6 +524,21 @@ const Garage = () => {
     } catch (err) {
       if (isSessionExpiredError(err)) return; // already reported, user is heading to /login
       toast.error((err as Error).message || t('garage.failedToSave'));
+    }
+  };
+
+  const handleMarkSold = async () => {
+    if (!soldTarget) return;
+    try {
+      await updateMutation.mutateAsync({
+        id: soldTarget.id,
+        data: formToRequest({ ...carToForm(soldTarget), status: 'SOLD', soldAt: TODAY }),
+      });
+      toast.success(t('garage.markedSoldSuccess'));
+    } catch (err) {
+      if (!isSessionExpiredError(err)) toast.error((err as Error).message || t('garage.failedToSave'));
+    } finally {
+      setSoldTarget(null);
     }
   };
 
@@ -467,21 +588,60 @@ const Garage = () => {
         <ImportStatusBanner hidden={importDialogOpen} onRetry={() => setImportDialogOpen(true)} />
 
         <div data-tour="garage-cars" className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-          <StatCard label={t('garage.title')}        value={combinedLoading ? '—' : String(stats.total)} />
-          <StatCard label={t('garage.statusSold')}   value={combinedLoading ? '—' : String(stats.sold)} />
-          <StatCard label={t('garage.daysOnMarket')} value={combinedLoading ? '—' : stats.avgDays > 0 ? `${stats.avgDays}д` : '—'} />
-          <StatCard label={t('garage.needsAttention')} value={isBenchmarksLoading ? '—' : String(stats.needsAttention)} />
+          <StatCard
+            label={t('garage.kpiTotal')}
+            value={combinedLoading ? '—' : String(stats.total)}
+            onClick={() => setFilter('all')}
+            active={filter === 'all'}
+            hint={t('garage.clearFilter')}
+          />
+          <StatCard
+            label={t('garage.kpiSold')}
+            value={combinedLoading ? '—' : String(stats.sold)}
+            onClick={() => toggleFilter('sold')}
+            active={filter === 'sold'}
+            hint={t('garage.kpiFilterHint')}
+          />
+          <StatCard
+            label={t('garage.kpiAvgDaysToSell')}
+            value={combinedLoading ? '—' : stats.avgDays > 0 ? `${stats.avgDays} ${t('dashboard.days')}` : '—'}
+          />
+          <StatCard
+            label={t('garage.needsAttention')}
+            value={isBenchmarksLoading ? '—' : String(stats.needsAttention)}
+            onClick={() => toggleFilter('attention')}
+            active={filter === 'attention'}
+            hint={t('garage.kpiFilterHint')}
+          />
         </div>
 
         {!combinedLoading && items.length > 0 && (
-          <div className="relative max-w-sm">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-            <Input
-              value={search}
-              onChange={e => setSearch(e.target.value)}
-              placeholder={t('garage.searchPlaceholder')}
-              className="pl-9"
-            />
+          <div className="flex flex-wrap items-center gap-3">
+            <div className="relative w-full max-w-sm">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+              <Input
+                value={search}
+                onChange={e => setSearch(e.target.value)}
+                placeholder={t('garage.searchPlaceholder')}
+                aria-label={t('garage.searchPlaceholder')}
+                className="pl-9"
+              />
+            </div>
+            {filter !== 'all' && (
+              <span className="inline-flex items-center gap-1 pl-3 pr-1 py-1 rounded-full text-xs bg-primary/10 text-primary border border-primary/20 font-medium">
+                {t('garage.showingFiltered', {
+                  label: filter === 'sold' ? t('garage.kpiSold') : t('garage.needsAttention'),
+                })}
+                <button
+                  type="button"
+                  onClick={() => setFilter('all')}
+                  aria-label={t('garage.clearFilter')}
+                  className="rounded-full p-0.5 hover:bg-primary/20"
+                >
+                  <X className="h-3 w-3" />
+                </button>
+              </span>
+            )}
           </div>
         )}
 
@@ -511,7 +671,9 @@ const Garage = () => {
           </div>
         ) : filteredItems.length === 0 ? (
           <div className="card-glass flex flex-col items-center justify-center py-16 text-center gap-2">
-            <p className="text-sm text-muted-foreground">{t('garage.noSearchResults', { query: search })}</p>
+            <p className="text-sm text-muted-foreground">
+              {search.trim() ? t('garage.noSearchResults', { query: search }) : t('garage.noFilterResults')}
+            </p>
           </div>
         ) : (
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -521,6 +683,7 @@ const Garage = () => {
                 item={item}
                 index={i}
                 onEdit={openEdit}
+                onMarkSold={setSoldTarget}
                 onEditPurchasePrice={setPurchasePriceTarget}
                 onRefresh={handleRefreshOffer}
                 isRefreshing={refreshMutation.isPending && refreshMutation.variables === (item.raw as DealerImportedOfferResponse).id}
@@ -558,8 +721,26 @@ const Garage = () => {
         handleStatusChange={handleStatusChange}
         handleSubmit={handleSubmit}
         isBusy={isBusy}
+        priceWarning={priceWarning}
+        catalogLoaded={!!generations}
         t={t}
       />
+
+      <AlertDialog open={!!soldTarget} onOpenChange={open => !open && setSoldTarget(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{t('garage.markSoldTitle')}</AlertDialogTitle>
+            <AlertDialogDescription>
+              {soldTarget && `${formatMake(soldTarget.make)} ${soldTarget.model} · ${formatEur(soldTarget.price)}. `}
+              {t('garage.markSoldDesc')}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>{t('garage.cancel')}</AlertDialogCancel>
+            <AlertDialogAction onClick={handleMarkSold}>{t('garage.markSoldConfirm')}</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </DashboardLayout>
   );
 };
@@ -569,17 +750,18 @@ interface CarCardProps {
   item: GarageCardItem;
   index: number;
   onEdit: (car: DealerCarResponse) => void;
+  onMarkSold: (car: DealerCarResponse) => void;
   onEditPurchasePrice: (offer: DealerImportedOfferResponse) => void;
   onRefresh: (offer: DealerImportedOfferResponse) => void;
   isRefreshing: boolean;
   benchmark: GarageBenchmarkResponse | undefined;
   benchmarksLoading: boolean;
   fmt: (iso: string | null | undefined) => string | null;
-  t: (key: string) => string;
+  t: TFunction;
 }
 
 const CarCard = ({
-  item, index, onEdit, onEditPurchasePrice, onRefresh, isRefreshing,
+  item, index, onEdit, onMarkSold, onEditPurchasePrice, onRefresh, isRefreshing,
   benchmark, benchmarksLoading, fmt, t,
 }: CarCardProps) => {
   const isImported = item.source === 'imported';
@@ -595,12 +777,25 @@ const CarCard = ({
       automatic: t('gearbox.automatic'),
       'semi-automatic': t('gearbox.semiAutomatic'),
     };
-    return map[val] ?? val;
+    return map[val.toLowerCase()] ?? val;
   };
+
+  // One "how long" line per card. Active cars used to show publish→sold days (left over from an
+  // earlier status) right above the verdict's publish→today age — "17 days" and "120 days" on
+  // the same card. Sold cars show how long they took; active ones how long they have been up,
+  // unless the verdict below already says it with its market rank.
+  const raw = item.raw as DealerCarResponse;
+  const listedDays = !isClosed && !isImported ? daysSince(raw.publishedAt) : null;
+  const verdictShowsAge = !!benchmark && benchmark.agingVerdict !== 'UNKNOWN' && benchmark.daysListed != null;
+  const ageLine = isClosed
+    ? item.daysOnMarket != null ? t('garage.soldAfter', { days: item.daysOnMarket }) : null
+    : !verdictShowsAge && listedDays != null ? t('garage.listedFor', { days: listedDays }) : null;
+
+  const canMarkSold = !isImported && !isClosed;
 
   return (
     <div
-      className="card-glass overflow-hidden flex flex-col animate-fade-in group"
+      className="card-glass overflow-hidden flex flex-col animate-fade-in"
       style={{ animationDelay: `${index * 60}ms` }}
     >
       {item.photoUrl && (
@@ -617,7 +812,7 @@ const CarCard = ({
         <div className="min-w-0">
           <div className="flex items-center gap-1.5 flex-wrap">
             <p className="text-base font-bold text-foreground leading-tight truncate">
-              {item.make.charAt(0).toUpperCase() + item.make.slice(1)} {item.model}
+              {formatMake(item.make)} {item.model}
             </p>
             {isImported && (
               <img
@@ -632,9 +827,61 @@ const CarCard = ({
             <p className="text-xs text-muted-foreground mt-0.5 truncate">{item.generation}</p>
           )}
         </div>
-        <span className={`flex-shrink-0 inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold border ${meta.color}`}>
-          {t(meta.tKey)}
-        </span>
+        <div className="flex items-center gap-1 flex-shrink-0">
+          <span className={`inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold border ${meta.color}`}>
+            {t(meta.tKey)}
+          </span>
+          {/* Actions are always visible now — they used to appear only on hover, which hid them
+              from anyone who didn't think to hover and from every touch screen. */}
+          {isImported ? (
+            <>
+              <Button
+                size="sm"
+                variant="ghost"
+                onClick={() => onRefresh(item.raw as DealerImportedOfferResponse)}
+                disabled={isRefreshing}
+                className="h-8 w-8 p-0"
+                aria-label={t('garage.refreshOffer')}
+                title={t('garage.refreshOffer')}
+              >
+                <RefreshCw className={`h-3.5 w-3.5 ${isRefreshing ? 'animate-spin' : ''}`} />
+              </Button>
+              {item.offerUrl && (
+                <Button asChild size="sm" variant="ghost" className="h-8 w-8 p-0">
+                  <a
+                    href={item.offerUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-label={t('garage.viewOnMobileBg')}
+                    title={t('garage.viewOnMobileBg')}
+                  >
+                    <ExternalLink className="h-3.5 w-3.5" />
+                  </a>
+                </Button>
+              )}
+            </>
+          ) : (
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button size="sm" variant="ghost" className="h-8 w-8 p-0" aria-label={t('garage.actions')} title={t('garage.actions')}>
+                  <MoreHorizontal className="h-4 w-4" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuItem onClick={() => onEdit(raw)}>
+                  <Pencil className="h-3.5 w-3.5 mr-2" />
+                  {t('garage.edit')}
+                </DropdownMenuItem>
+                {canMarkSold && (
+                  <DropdownMenuItem onClick={() => onMarkSold(raw)}>
+                    <CheckCircle2 className="h-3.5 w-3.5 mr-2" />
+                    {t('garage.markSold')}
+                  </DropdownMenuItem>
+                )}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          )}
+        </div>
       </div>
 
       <div className="flex items-center gap-2 flex-wrap">
@@ -644,7 +891,7 @@ const CarCard = ({
         {item.fuelType && (
           <span className="flex items-center gap-1 text-xs text-muted-foreground">
             <Fuel className="h-3 w-3" />
-            {t(`fuel.${item.fuelType}`)}
+            {t(`fuel.${fuelKey(item.fuelType)}`, { defaultValue: item.fuelType })}
           </span>
         )}
         {item.gearbox && (
@@ -656,101 +903,60 @@ const CarCard = ({
         {item.km != null && (
           <div className="flex items-center gap-1.5 text-sm">
             <Gauge className="h-3.5 w-3.5 text-muted-foreground flex-shrink-0" />
-            <span className="text-foreground font-medium">{item.km.toLocaleString()}</span>
+            <span className="text-foreground font-medium tabular-nums">{formatNumber(item.km)}</span>
             <span className="text-muted-foreground text-xs">km</span>
           </div>
         )}
         {item.ps != null && (
           <div className="flex items-center gap-1.5 text-sm">
-            <span className="text-foreground font-medium">{item.ps}</span>
-            <span className="text-muted-foreground text-xs">PS</span>
-            {item.awd && <span className="text-xs text-primary font-medium">AWD</span>}
+            <span className="text-foreground font-medium tabular-nums">{item.ps}</span>
+            <span className="text-muted-foreground text-xs">{t('analyticsDetail.psUnit')}</span>
+            {item.awd && <span className="text-xs text-primary font-medium">4x4</span>}
           </div>
         )}
       </div>
 
       <div className="border-t border-border" />
 
-      <div className="flex items-center justify-between">
-        <div>
-          <div className="flex items-center gap-1 text-foreground">
-            <Euro className="h-4 w-4 text-muted-foreground" />
-            <span className="text-xl font-bold">{item.price != null ? item.price.toLocaleString() : '—'}</span>
-          </div>
-          {item.purchasePrice != null && item.price != null ? (
-            <p className="text-xs text-muted-foreground mt-0.5 flex items-center gap-1">
-              <span>
-                {t('garage.purchasePriceShort')}: {item.purchasePrice.toLocaleString()} € ·{' '}
-                <span className={item.price - item.purchasePrice >= 0 ? 'text-green-600 dark:text-green-400' : 'text-destructive'}>
-                  {item.price - item.purchasePrice >= 0 ? '+' : ''}{(item.price - item.purchasePrice).toLocaleString()} €
-                </span>
+      <div>
+        <p className="text-xl font-bold text-foreground tabular-nums">{formatEur(item.price)}</p>
+        {item.purchasePrice != null && item.price != null ? (
+          <p className="text-xs text-muted-foreground mt-0.5 flex items-center gap-1">
+            <span>
+              {t('garage.purchasePriceShort')}: {formatEur(item.purchasePrice)} ·{' '}
+              <span className={item.price - item.purchasePrice >= 0 ? 'text-green-600 dark:text-green-400' : 'text-destructive'}>
+                {item.price - item.purchasePrice >= 0 ? '+' : '−'}{formatEur(Math.abs(item.price - item.purchasePrice))}
               </span>
-              {isImported && (
-                <button
-                  type="button"
-                  onClick={() => onEditPurchasePrice(item.raw as DealerImportedOfferResponse)}
-                  className="text-muted-foreground hover:text-foreground transition-colors"
-                  aria-label={t('garage.purchasePrice')}
-                >
-                  <Pencil className="h-3 w-3" />
-                </button>
-              )}
-            </p>
-          ) : isImported && (
-            <button
-              type="button"
-              onClick={() => onEditPurchasePrice(item.raw as DealerImportedOfferResponse)}
-              className="text-xs text-primary hover:underline mt-0.5 flex items-center gap-1"
-            >
-              <Plus className="h-3 w-3" />
-              {t('garage.addPurchasePrice')}
-            </button>
-          )}
-          {item.daysOnMarket != null && (
-            <p className="text-xs text-muted-foreground flex items-center gap-1 mt-0.5">
-              <CalendarDays className="h-3 w-3" />
-              {item.daysOnMarket} {t('garage.daysOnMarket').toLowerCase()}
-            </p>
-          )}
-          {isClosed && item.soldAt && (
-            <p className="text-xs text-muted-foreground mt-0.5">{fmt(item.soldAt)}</p>
-          )}
-        </div>
-        {isImported ? (
-          <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={() => onRefresh(item.raw as DealerImportedOfferResponse)}
-              disabled={isRefreshing}
-              className="h-8 w-8 p-0"
-              aria-label={t('garage.refreshOffer')}
-              title={t('garage.refreshOffer')}
-            >
-              <RefreshCw className={`h-3.5 w-3.5 ${isRefreshing ? 'animate-spin' : ''}`} />
-            </Button>
-            {item.offerUrl && (
-              <Button
-                asChild
-                size="sm"
-                variant="outline"
-                className="h-8 w-8 p-0"
+            </span>
+            {isImported && (
+              <button
+                type="button"
+                onClick={() => onEditPurchasePrice(item.raw as DealerImportedOfferResponse)}
+                className="text-muted-foreground hover:text-foreground transition-colors"
+                aria-label={t('garage.purchasePrice')}
               >
-                <a href={item.offerUrl} target="_blank" rel="noopener noreferrer" aria-label={t('garage.viewOnMobileBg')}>
-                  <ExternalLink className="h-3.5 w-3.5" />
-                </a>
-              </Button>
+                <Pencil className="h-3 w-3" />
+              </button>
             )}
-          </div>
-        ) : (
-          <Button
-            size="sm"
-            variant="outline"
-            onClick={() => onEdit(item.raw as DealerCarResponse)}
-            className="opacity-0 group-hover:opacity-100 transition-opacity h-8 w-8 p-0"
+          </p>
+        ) : isImported && (
+          <button
+            type="button"
+            onClick={() => onEditPurchasePrice(item.raw as DealerImportedOfferResponse)}
+            className="text-xs text-primary hover:underline mt-0.5 flex items-center gap-1"
           >
-            <Pencil className="h-3.5 w-3.5" />
-          </Button>
+            <Plus className="h-3 w-3" />
+            {t('garage.addPurchasePrice')}
+          </button>
+        )}
+        {ageLine && (
+          <p className="text-xs text-muted-foreground flex items-center gap-1 mt-0.5">
+            <CalendarDays className="h-3 w-3" />
+            {ageLine}
+          </p>
+        )}
+        {isClosed && item.soldAt && (
+          <p className="text-xs text-muted-foreground mt-0.5">{fmt(item.soldAt)}</p>
         )}
       </div>
 
@@ -782,14 +988,24 @@ interface CarFormDialogProps {
   handleStatusChange: (value: string) => void;
   handleSubmit: () => void;
   isBusy: boolean;
-  t: (key: string) => string;
+  priceWarning: string | null;
+  catalogLoaded: boolean;
+  t: TFunction;
 }
 
 const CarFormDialog = ({
   open, onClose, editTarget, form, makes, models, genDtos, yearOptions,
   set, handleMakeChange, handleModelChange, handleGenerationChange,
-  handleStatusChange, handleSubmit, isBusy, t,
-}: CarFormDialogProps) => (
+  handleStatusChange, handleSubmit, isBusy, priceWarning, catalogLoaded, t,
+}: CarFormDialogProps) => {
+  // Model and generation used to fall back to free text whenever their list was empty — which
+  // included "no make picked yet", so the form opened with text boxes reading "3 Series" and
+  // "E90". Free text is now only for a make our catalog genuinely doesn't have (older cars).
+  const makeInCatalog = !form.make || makes.includes(form.make);
+  const freeTextModel = catalogLoaded && !makeInCatalog;
+  const freeTextGeneration = freeTextModel || (!!form.model && genDtos.length === 0);
+
+  return (
   <Dialog open={open} onOpenChange={o => !o && onClose()}>
     <DialogContent className="max-w-2xl max-h-[92vh] overflow-y-auto">
       <DialogHeader>
@@ -803,51 +1019,63 @@ const CarFormDialog = ({
         {/* Vehicle */}
         <section className="space-y-3">
           <p className="text-xs font-semibold text-muted-foreground uppercase tracking-widest">{t('garage.sectionVehicle')}</p>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
 
             <FormField label={t('garage.make')} required>
-              {makes.length > 0 ? (
-                <Select value={form.make} onValueChange={handleMakeChange}>
-                  <SelectTrigger><SelectValue placeholder={t('carPicker.makePlaceholder')} /></SelectTrigger>
-                  <SelectContent>{makes.map(m => <SelectItem key={m} value={m}>{m.charAt(0).toUpperCase() + m.slice(1)}</SelectItem>)}</SelectContent>
-                </Select>
-              ) : (
-                <Input value={form.make} onChange={e => set('make')(e.target.value)} placeholder="BMW" />
-              )}
+              <SearchableSelect
+                value={form.make}
+                onChange={handleMakeChange}
+                options={[
+                  ...makes.map(m => ({ value: m, label: formatMake(m) })),
+                  // A legacy car whose make isn't in the catalog keeps showing what it was saved with.
+                  ...(!makeInCatalog ? [{ value: form.make, label: formatMake(form.make) }] : []),
+                ]}
+                placeholder={t('carPicker.makePlaceholder')}
+                searchPlaceholder={t('carPicker.makeSearch')}
+                emptyText={t('carPicker.noResults')}
+                loading={!catalogLoaded}
+              />
             </FormField>
 
             <FormField label={t('garage.model')} required>
-              {models.length > 0 ? (
-                <Select value={form.model} onValueChange={handleModelChange} disabled={!form.make}>
-                  <SelectTrigger><SelectValue placeholder={t('carPicker.modelPlaceholder')} /></SelectTrigger>
-                  <SelectContent>{models.map(m => <SelectItem key={m} value={m}>{m}</SelectItem>)}</SelectContent>
-                </Select>
+              {freeTextModel ? (
+                <Input value={form.model} onChange={e => set('model')(e.target.value)} placeholder={t('garage.placeholderFreeText')} />
               ) : (
-                <Input value={form.model} onChange={e => set('model')(e.target.value)} placeholder="3 Series" />
+                <SearchableSelect
+                  value={form.model}
+                  onChange={handleModelChange}
+                  options={models.map(m => ({ value: m, label: m }))}
+                  placeholder={form.make ? t('carPicker.modelPlaceholder') : t('carPicker.selectMakeFirst')}
+                  searchPlaceholder={t('carPicker.modelSearch')}
+                  emptyText={t('carPicker.noResults')}
+                  disabled={!form.make}
+                />
               )}
             </FormField>
 
             <FormField label={t('garage.generation')}>
-              {genDtos.length > 0 ? (
-                <Select value={form.generation} onValueChange={handleGenerationChange} disabled={!form.model}>
-                  <SelectTrigger><SelectValue placeholder={t('carPicker.generationPlaceholder')} /></SelectTrigger>
-                  <SelectContent>
-                    {genDtos.map(g => (
-                      <SelectItem key={g.generation} value={g.generation}>
-                        {g.generation} ({g.startYear}–{g.endYear ?? '…'})
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+              {freeTextGeneration ? (
+                <Input value={form.generation} onChange={e => set('generation')(e.target.value)} placeholder={t('garage.placeholderFreeText')} />
               ) : (
-                <Input value={form.generation} onChange={e => set('generation')(e.target.value)} placeholder="E90" />
+                <SearchableSelect
+                  value={form.generation}
+                  onChange={handleGenerationChange}
+                  options={genDtos.map(g => ({
+                    value: g.generation,
+                    label: `${g.generation} · ${g.startYear}–${g.endYear ?? t('common.present')}`,
+                  }))}
+                  placeholder={form.model ? t('carPicker.generationPlaceholder') : t('carPicker.selectModelFirst')}
+                  searchPlaceholder={t('carPicker.generationSearch')}
+                  emptyText={t('carPicker.noResults')}
+                  disabled={!form.model}
+                />
               )}
             </FormField>
 
             <FormField label={t('garage.year')} required>
               {yearOptions.length > 0 ? (
                 <Select value={form.year} onValueChange={val => set('year')(val)} disabled={!form.generation}>
-                  <SelectTrigger><SelectValue placeholder={t('carPicker.generationPlaceholder')} /></SelectTrigger>
+                  <SelectTrigger><SelectValue placeholder={t('garage.year')} /></SelectTrigger>
                   <SelectContent>{yearOptions.map(y => <SelectItem key={y} value={String(y)}>{y}</SelectItem>)}</SelectContent>
                 </Select>
               ) : (
@@ -857,27 +1085,27 @@ const CarFormDialog = ({
                   max={2100}
                   value={form.year}
                   onChange={e => set('year')(e.target.value)}
-                  placeholder="2020"
+                  placeholder={t('garage.placeholderYear')}
                   disabled={genDtos.length > 0 && !form.generation}
-                  className={genDtos.length > 0 && !form.generation ? 'opacity-40' : ''}
                 />
               )}
             </FormField>
 
           </div>
+          {freeTextModel && <p className="text-xs text-muted-foreground">{t('garage.notInCatalog')}</p>}
         </section>
 
         {/* Specs */}
         <section className="space-y-3">
           <p className="text-xs font-semibold text-muted-foreground uppercase tracking-widest">{t('garage.sectionSpecs')}</p>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
 
             <FormField label={t('garage.km')} required>
-              <Input type="number" min={0} value={form.km} onChange={e => set('km')(e.target.value)} placeholder="150000" />
+              <Input type="number" inputMode="numeric" min={0} value={form.km} onChange={e => set('km')(e.target.value)} placeholder={t('garage.placeholderKm')} />
             </FormField>
 
             <FormField label={t('garage.ps')} required>
-              <Input type="number" min={0} value={form.ps} onChange={e => set('ps')(e.target.value)} placeholder="150" />
+              <Input type="number" inputMode="numeric" min={0} value={form.ps} onChange={e => set('ps')(e.target.value)} placeholder={t('garage.placeholderPs')} />
             </FormField>
 
             <FormField label={t('garage.fuelType')}>
@@ -897,14 +1125,14 @@ const CarFormDialog = ({
             </FormField>
 
             <FormField label={t('garage.engineSize')}>
-              <Input type="number" min={0} value={form.engineSize} onChange={e => set('engineSize')(e.target.value)} placeholder="1998" />
+              <Input type="number" inputMode="numeric" min={0} value={form.engineSize} onChange={e => set('engineSize')(e.target.value)} placeholder={t('garage.placeholderEngine')} />
             </FormField>
 
             <FormField label={t('garage.color')}>
-              <Input value={form.color} onChange={e => set('color')(e.target.value)} placeholder="Black" />
+              <Input value={form.color} onChange={e => set('color')(e.target.value)} placeholder={t('garage.placeholderColor')} />
             </FormField>
 
-            <div className="col-span-2 flex items-center gap-2.5 pt-1">
+            <div className="sm:col-span-2 flex items-center gap-2.5 pt-1">
               <Checkbox id="awd" checked={form.awd} onCheckedChange={checked => set('awd')(!!checked)} />
               <Label htmlFor="awd" className="cursor-pointer text-sm">{t('garage.awd')}</Label>
             </div>
@@ -915,16 +1143,32 @@ const CarFormDialog = ({
         {/* Sale */}
         <section className="space-y-3">
           <p className="text-xs font-semibold text-muted-foreground uppercase tracking-widest">{t('garage.sectionSale')}</p>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
 
             <FormField label={`${t('garage.price')} (€)`} required>
-              <Input type="number" min={0} value={form.price} onChange={e => set('price')(e.target.value)} placeholder="25000" />
+              <Input
+                type="number"
+                inputMode="numeric"
+                min={0}
+                value={form.price}
+                onChange={e => set('price')(e.target.value)}
+                placeholder={t('garage.placeholderPrice')}
+                aria-invalid={!!priceWarning}
+                className={priceWarning ? 'border-amber-500 focus-visible:ring-amber-500' : undefined}
+              />
             </FormField>
 
             <FormField label={`${t('garage.purchasePrice')} (€)`}>
-              <Input type="number" min={0} value={form.purchasePrice} onChange={e => set('purchasePrice')(e.target.value)} placeholder="20000" />
+              <Input type="number" inputMode="numeric" min={0} value={form.purchasePrice} onChange={e => set('purchasePrice')(e.target.value)} placeholder={t('garage.placeholderPurchase')} />
               <p className="text-xs text-muted-foreground mt-1">{t('garage.purchasePriceHelp')}</p>
             </FormField>
+
+            {priceWarning && (
+              <div role="alert" className="sm:col-span-2 flex items-start gap-2 rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-sm text-amber-700 dark:text-amber-300">
+                <AlertTriangle className="h-4 w-4 mt-0.5 shrink-0" />
+                <span>{priceWarning}</span>
+              </div>
+            )}
 
             <FormField label={t('garage.status')}>
               {(() => {
@@ -940,7 +1184,7 @@ const CarFormDialog = ({
                   <Select value={form.status} onValueChange={handleStatusChange} disabled={isFinal}>
                     <SelectTrigger><SelectValue /></SelectTrigger>
                     <SelectContent>
-                      {selectable.map(s => (
+                      {(isFinal ? [savedStatus as DealerCarStatus] : selectable).map(s => (
                         <SelectItem key={s} value={s}>{t(STATUS_META[s].tKey)}</SelectItem>
                       ))}
                     </SelectContent>
@@ -950,19 +1194,20 @@ const CarFormDialog = ({
             </FormField>
 
             <FormField label={t('garage.publishedAt')}>
-              <Input type="date" value={form.publishedAt} onChange={e => set('publishedAt')(e.target.value)} />
+              <Input type="date" value={form.publishedAt} max={TODAY} onChange={e => set('publishedAt')(e.target.value)} />
             </FormField>
 
-            <FormField label={t('garage.soldAt')}>
-              <Input
-                type="date"
-                value={form.soldAt}
-                max={TODAY}
-                onChange={e => set('soldAt')(e.target.value)}
-                disabled={form.status !== 'SOLD'}
-                className={form.status !== 'SOLD' ? 'opacity-40' : ''}
-              />
-            </FormField>
+            {/* Only a sold car has a sale date; the field used to sit there greyed out for every other status. */}
+            {form.status === 'SOLD' && (
+              <FormField label={t('garage.soldAt')}>
+                <Input
+                  type="date"
+                  value={form.soldAt}
+                  max={TODAY}
+                  onChange={e => set('soldAt')(e.target.value)}
+                />
+              </FormField>
+            )}
 
           </div>
         </section>
@@ -979,6 +1224,7 @@ const CarFormDialog = ({
       </DialogFooter>
     </DialogContent>
   </Dialog>
-);
+  );
+};
 
 export default Garage;

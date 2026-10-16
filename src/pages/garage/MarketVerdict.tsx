@@ -13,6 +13,7 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from '@/components/ui/tooltip';
+import { formatEur } from '@/lib/format';
 
 /**
  * Colour is the whole point of the pill: a dealer scans a grid of cards and should be able to
@@ -38,8 +39,11 @@ const AGING_PILL_STYLE: Partial<Record<GarageAgingVerdict, string>> = {
   STUCK: 'bg-destructive/15 text-destructive border-destructive/30',
 };
 
-const money = (value: number | null | undefined) =>
-  value == null ? '—' : `${Math.round(value).toLocaleString('bg-BG')} €`;
+const money = (value: number | null | undefined) => formatEur(value);
+
+// Past this distance from the market midpoint the likeliest story is a data-entry slip
+// (an extra zero, a BGN amount), not a pricing decision — say so on the card.
+const TYPO_DELTA_PCT = 100;
 
 const signed = (value: number) => (value >= 0 ? `+${value}` : `${value}`);
 
@@ -75,6 +79,17 @@ const MarketVerdict = ({ benchmark, loading }: Props) => {
 
   const hasBand = marketLow != null && marketMid != null && marketHigh != null;
   const hasAgeRank = agingVerdict !== 'UNKNOWN' && daysListed != null && agePercentile != null;
+
+  // A price outside the band used to be a dot pinned to the bar's end, whether it was 1% or
+  // 1000% past it. Say how far out it is.
+  const outOfRange = hasBand && askingPrice != null
+    ? askingPrice > marketHigh
+      ? t('verdictDetail.aboveRange', { pct: Math.round(((askingPrice - marketHigh) / marketHigh) * 100) })
+      : askingPrice < marketLow
+        ? t('verdictDetail.belowRange', { pct: Math.round(((marketLow - askingPrice) / marketLow) * 100) })
+        : null
+    : null;
+  const likelyTypo = priceDeltaPct != null && Math.abs(priceDeltaPct) >= TYPO_DELTA_PCT;
 
   return (
     <div className="rounded-lg border border-border/60 bg-muted/20 p-3 space-y-2.5">
@@ -121,12 +136,24 @@ const MarketVerdict = ({ benchmark, loading }: Props) => {
               aria-hidden
             />
           </div>
-          <div className="flex justify-between text-[10px] text-muted-foreground tabular-nums">
+          <div className="flex justify-between text-[11px] text-muted-foreground tabular-nums">
             <span>{money(marketLow)}</span>
             <span className="font-medium text-foreground">{money(marketMid)}</span>
             <span>{money(marketHigh)}</span>
           </div>
+          {outOfRange && (
+            <p className="text-[11px] text-muted-foreground">
+              {t('verdictDetail.yourPrice', { price: money(askingPrice) })} · {outOfRange}
+            </p>
+          )}
         </div>
+      )}
+
+      {likelyTypo && (
+        <p className="flex items-start gap-1.5 text-xs text-destructive">
+          <AlertTriangle className="h-3 w-3 shrink-0 mt-0.5" />
+          {t('verdictDetail.priceTypo')}
+        </p>
       )}
 
       <div className="space-y-1 text-xs text-muted-foreground">
