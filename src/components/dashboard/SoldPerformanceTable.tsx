@@ -53,10 +53,7 @@ const SoldPerformanceTable = ({ items, sort, onSortChange }: SoldPerformanceTabl
               sort === 'priceAsc' ? up : sort === 'priceDesc' ? down : undefined,
               'right',
             )}
-            {header(t('marketOverview.colSold'), sort === 'activity', () => onSortChange('activity'), sort === 'activity' ? down : undefined, 'right')}
-            <TableHead className="text-right text-xs sm:text-sm font-medium text-muted-foreground">
-              {t('marketOverview.colActive')}
-            </TableHead>
+            {header(t('marketOverview.colTracked'), sort === 'activity', () => onSortChange('activity'), sort === 'activity' ? down : undefined, 'right')}
             {header(t('marketOverview.colDts'), sort === 'fastest', () => onSortChange('fastest'), sort === 'fastest' ? up : undefined)}
             <TableHead className="w-8" />
           </TableRow>
@@ -97,8 +94,9 @@ const SoldPerformanceTable = ({ items, sort, onSortChange }: SoldPerformanceTabl
                     <ConfidenceDot confidence={stats.priceConfidence} />
                   </div>
                 </TableCell>
-                <TableCell className="text-right text-sm tabular-nums text-foreground">{formatNumber(stats.soldCount)}</TableCell>
-                <TableCell className="text-right text-sm tabular-nums text-foreground">{formatNumber(stats.activeCount)}</TableCell>
+                {/* One sample-size figure rather than separate sold and active counts: the split is
+                    how the stats are derived, not something the dealer should read as a metric. */}
+                <TableCell className="text-right text-sm tabular-nums text-foreground">{formatNumber(stats.soldCount + stats.activeCount)}</TableCell>
                 <TableCell>
                   <div className="flex items-center gap-2">
                     <ConfidenceDot confidence={stats.dtsConfidence} />

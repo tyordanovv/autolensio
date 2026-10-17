@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom';
 import { DashboardOverviewItem } from '@/types/dashboard';
-import { AlertTriangle, Clock, HelpCircle } from 'lucide-react';
+import { AlertTriangle, Clock, Database, HelpCircle } from 'lucide-react';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { useTranslation } from 'react-i18next';
 import BrandLogo from './BrandLogo';
@@ -100,18 +100,12 @@ const MarketOverviewCards = ({ items, priceScaleMax }: MarketOverviewCardsProps)
                 <p className="text-xs text-muted-foreground">{t('stats.notEnoughPriceData')}</p>
               )}
 
-              <div className="grid grid-cols-2 gap-3 text-sm">
-                <div>
-                  <p className="text-xs text-muted-foreground">{t('activity.active')}</p>
-                  <p className="font-semibold text-foreground tabular-nums">{formatNumber(stats.activeCount)}</p>
-                </div>
-                <div>
-                  <p className="text-xs text-muted-foreground flex items-center gap-1">
-                    {t('activity.sellThroughRate')}
-                    <Hint text={t('activity.sellThroughInfo')} />
-                  </p>
-                  <p className="font-semibold text-foreground tabular-nums">{soldPercentage.toFixed(1)}%</p>
-                </div>
+              <div className="flex items-baseline justify-between gap-3 text-sm">
+                <p className="text-xs text-muted-foreground flex items-center gap-1">
+                  {t('activity.sellThroughRate')}
+                  <Hint text={t('activity.sellThroughInfo')} />
+                </p>
+                <p className="font-semibold text-foreground tabular-nums">{soldPercentage.toFixed(1)}%</p>
               </div>
               {/* The bar belongs to the sell-through figure; it used to sit under "active listings". */}
               <div
@@ -124,6 +118,11 @@ const MarketOverviewCards = ({ items, priceScaleMax }: MarketOverviewCardsProps)
               </div>
 
               <div className="mt-auto pt-3 border-t border-border space-y-1.5 text-xs text-muted-foreground">
+                {/* Sample size, not a market metric — the sold/active split stays off the card. */}
+                <p className="flex items-center gap-1.5">
+                  <Database className="w-3.5 h-3.5 shrink-0" />
+                  {t('marketOverview.basedOn', { offers: formatNumber(totalActivity) })}
+                </p>
                 {stats.dtsMedian != null && (
                   <p className="flex items-center gap-1.5">
                     <Clock className="w-3.5 h-3.5 shrink-0" />
