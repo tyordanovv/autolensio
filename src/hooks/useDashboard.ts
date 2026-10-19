@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import type { DashboardOverviewItem } from '@/types/dashboard';
-import { fetchDashboardOverview, fetchCarGenerations, fetchCarDetail, fetchUserProfile, completeOnboardingTour, CarDetailFilters, fetchAnalyticsConfigurations, createAnalyticsConfiguration, updateAnalyticsConfiguration, deleteAnalyticsConfiguration, CreateAnalyticsConfigurationRequest, fetchDealerCars, createDealerCar, updateDealerCar, SaveDealerCarRequest, startDealerImport, fetchImportStatus, fetchDealerImports, updateImportedOfferPurchasePrice, refreshImportedOffer, updateEmailPreferences, fetchGarageBenchmarks } from '@/services/dashboardApi';
+import { fetchDashboardOverview, fetchCarGenerations, fetchCarDetail, fetchUserProfile, completeOnboardingTour, CarDetailFilters, fetchAnalyticsConfigurations, createAnalyticsConfiguration, updateAnalyticsConfiguration, deleteAnalyticsConfiguration, CreateAnalyticsConfigurationRequest, fetchDealerCars, createDealerCar, updateDealerCar, SaveDealerCarRequest, startDealerImport, fetchImportStatus, fetchDealerImports, updateImportedOfferPurchasePrice, refreshImportedOffer, updateEmailPreferences, EmailPreferencesUpdate, fetchGarageBenchmarks } from '@/services/dashboardApi';
 
 export const useDashboardOverview = () => {
   return useQuery({
@@ -61,7 +61,7 @@ export const useCompleteOnboardingTour = () => {
 export const useUpdateEmailPreferences = () => {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (marketingConsent: boolean) => updateEmailPreferences(marketingConsent),
+    mutationFn: (update: EmailPreferencesUpdate) => updateEmailPreferences(update),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['userProfile'] });
     },

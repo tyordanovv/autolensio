@@ -23,7 +23,17 @@ npx vitest run src/path/to/file.test.ts  # run a single test file
 
 `AuthContext` (`src/contexts/AuthContext.tsx`) is the single source of truth for auth state. JWT is stored in `localStorage` under key `car_analytics_token`. All authenticated API calls must go through `authFetch` (exported from `AuthContext`) — it clones the response and auto-triggers logout + toast when the server returns `JWT_EXPIRED`. Never use raw `fetch` for authenticated requests.
 
-`ProtectedRoute` wraps all non-login routes and redirects to `/login` with `{ from: location }` in state; after login the user is sent back to the original URL.
+`ProtectedRoute` wraps all non-login routes and redirects to `/login` with `{ from: location }` in state; after login the user is sent back to the original URL — pathname **plus query and hash** (`Login.tsx`), because email deep links carry their meaning in the query (`/analytics/…?minPs=…`, `/garage?car=…`).
+
+### Email links
+
+Every link in our emails lands here, so a few URLs are contracts with the backend's email templates (see the analytics repo's `EMAILS.md`):
+
+- `captureEmailClick()` (`src/lib/emailTracking.ts`) runs in `main.tsx` before the router mounts: it posts the `et=<token>` click beacon once, then strips `et` and `utm_*` from the address bar, so the URL ProtectedRoute remembers (and anything the dealer shares) is clean.
+- `/garage?import=1` opens the import dialog; `/garage?car=imported:{id}` or `manual:{id}` scrolls to and rings that car (toast if it is gone). Both params are consumed once and removed.
+- `/verify-email` follows the verify response's `next_path` (`/garage` or `/garage?import=1`) and treats 409 `EMAIL_ALREADY_VERIFIED` as success ("already verified"), not as a failure.
+- `/email-preferences?token=…` shows two independent switches (Гараж notifications = `serviceNotifications`, market news = `marketingConsent`); with `&action=unsubscribe&list=marketing|service` it switches that list off on arrival and offers an undo.
+- `/dashboard` redirects to `/` — old market-movers campaigns linked there.
 
 ### API layer
 

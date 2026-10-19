@@ -16,7 +16,8 @@ interface AuthContextType {
   isLoading: boolean;
   login: (credentials: AuthenticateUserRequest) => Promise<void>;
   register: (credentials: RegisterUserRequest) => Promise<void>;
-  verifyEmail: (token: string) => Promise<void>;
+  /** Resolves to where the backend wants the user next (null = the default page). */
+  verifyEmail: (token: string) => Promise<string | null>;
   logout: () => void;
 }
 
@@ -171,6 +172,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     });
     const authResponse = await handleAuthResponse(response);
     startSession(authResponse);
+    return authResponse.next_path ?? null;
   }, [startSession]);
 
   return (

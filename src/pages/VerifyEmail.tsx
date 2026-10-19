@@ -1,33 +1,46 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { useAuth } from '@/contexts/AuthContext';
+import { useAuth, AuthApiError } from '@/contexts/AuthContext';
 import { Button } from '@/components/ui/button';
 import { Loader2, CheckCircle2, AlertCircle } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+
+type Status = 'verifying' | 'success' | 'already' | 'error';
 
 const VerifyEmail = () => {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const token = searchParams.get('token');
-  const { verifyEmail } = useAuth();
-  const [status, setStatus] = useState<'verifying' | 'success' | 'error'>(token ? 'verifying' : 'error');
+  const { verifyEmail, isAuthenticated } = useAuth();
+  const [status, setStatus] = useState<Status>(token ? 'verifying' : 'error');
+  // Where onboarding continues — the garage that is loading the dealer's cars, or the import
+  // dialog. The backend decides, since only it knows whether an import was started.
+  const [nextPath, setNextPath] = useState('/');
 
   useEffect(() => {
     if (!token) return;
     let cancelled = false;
     verifyEmail(token)
-      .then(() => { if (!cancelled) setStatus('success'); })
-      .catch(() => { if (!cancelled) setStatus('error'); });
+      .then((path) => {
+        if (cancelled) return;
+        setNextPath(path ?? '/');
+        setStatus('success');
+      })
+      .catch((err) => {
+        if (cancelled) return;
+        // A second click on the same link (or opening it on another device) is not a failure.
+        setStatus(err instanceof AuthApiError && err.code === 'EMAIL_ALREADY_VERIFIED' ? 'already' : 'error');
+      });
     return () => { cancelled = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [token]);
 
   useEffect(() => {
     if (status !== 'success') return;
-    const id = setTimeout(() => navigate('/', { replace: true }), 1500);
+    const id = setTimeout(() => navigate(nextPath, { replace: true }), 1500);
     return () => clearTimeout(id);
-  }, [status, navigate]);
+  }, [status, nextPath, navigate]);
 
   return (
     <div className="min-h-screen flex items-center justify-center bg-background p-4">
@@ -51,7 +64,24 @@ const VerifyEmail = () => {
             <>
               <CheckCircle2 className="w-10 h-10 mx-auto text-green-500" />
               <p className="text-foreground font-medium">{t('verifyEmail.success')}</p>
-              <p className="text-sm text-muted-foreground">{t('verifyEmail.redirecting')}</p>
+              <p className="text-sm text-muted-foreground">
+                {nextPath.startsWith('/garage') ? t('verifyEmail.redirectingGarage') : t('verifyEmail.redirecting')}
+              </p>
+            </>
+          )}
+
+          {status === 'already' && (
+            <>
+              <CheckCircle2 className="w-10 h-10 mx-auto text-green-500" />
+              <p className="text-foreground font-medium">{t('verifyEmail.alreadyVerified')}</p>
+              <p className="text-sm text-muted-foreground">
+                {isAuthenticated ? t('verifyEmail.alreadyVerifiedSignedIn') : t('verifyEmail.alreadyVerifiedDesc')}
+              </p>
+              <Button asChild className="w-full h-11 mt-2">
+                <Link to={isAuthenticated ? '/' : '/login'}>
+                  {isAuthenticated ? t('verifyEmail.continue') : t('verifyEmail.signIn')}
+                </Link>
+              </Button>
             </>
           )}
 

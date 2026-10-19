@@ -1,4 +1,5 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import DashboardLayout from '@/components/layout/DashboardLayout';
@@ -362,11 +363,40 @@ const Garage = () => {
   const generationStats = useGenerationStats();
   const priceReference = generationStats(form.make, form.model, form.generation);
 
+  /* Email deep links: ?import=1 opens the import dialog (storefront nudges, the import-failed
+   * email), ?car=imported:123 / manual:45 scrolls to and highlights one car (the import-done
+   * email's highlight). Both are consumed once and dropped from the URL, so a refresh or a
+   * shared link does not replay them. */
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [highlightKey, setHighlightKey] = useState<string | null>(null);
+  const [pendingCarKey, setPendingCarKey] = useState<string | null>(null);
+
+  useEffect(() => {
+    const wantsImport = searchParams.get('import') === '1';
+    const car = searchParams.get('car');
+    if (!wantsImport && !car) return;
+    if (wantsImport) setImportDialogOpen(true);
+    if (car) {
+      const [source, id] = car.split(':');
+      if (id && (source === 'imported' || source === 'manual')) {
+        setPendingCarKey(`${source.toUpperCase()}-${id}`);
+        setFilter('all');
+        setSearch('');
+      }
+    }
+    const next = new URLSearchParams(searchParams);
+    next.delete('import');
+    next.delete('car');
+    setSearchParams(next, { replace: true });
+  }, [searchParams, setSearchParams]);
+
   /* unified inventory: manually-entered cars + mobile.bg imported offers */
   const items = useMemo((): GarageCardItem[] => [
     ...(cars ?? []).map(manualCarToItem),
     ...(importedOffers ?? []).map(importedOfferToItem),
   ], [cars, importedOffers]);
+
+  const combinedLoadingForLink = isLoading || isImportsLoading;
 
   const benchmarksByKey = useMemo(
     () => new Map((benchmarks ?? []).map(b => [benchmarkKeyOf(b), b])),
@@ -388,6 +418,25 @@ const Garage = () => {
   }, [items, search, filter, benchmarksByKey]);
 
   const toggleFilter = (next: GarageFilter) => setFilter(f => (f === next ? 'all' : next));
+
+  // Runs once the inventory has loaded: a car that has since sold or been removed gets a short
+  // note instead of a silent no-op.
+  useEffect(() => {
+    if (!pendingCarKey || combinedLoadingForLink) return;
+    const key = pendingCarKey;
+    setPendingCarKey(null);
+    if (!items.some(i => i.benchmarkKey === key)) {
+      toast.info(t('garage.linkedCarGone'));
+      return;
+    }
+    setHighlightKey(key);
+    requestAnimationFrame(() => {
+      document.querySelector(`[data-garage-key="${key}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    });
+    const timer = setTimeout(() => setHighlightKey(null), 4000);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pendingCarKey, combinedLoadingForLink, items]);
 
   /* cascading dropdown data */
   const makes = useMemo(() => (generations ? Object.keys(generations).sort() : []), [generations]);
@@ -689,6 +738,7 @@ const Garage = () => {
                 isRefreshing={refreshMutation.isPending && refreshMutation.variables === (item.raw as DealerImportedOfferResponse).id}
                 benchmark={benchmarksByKey.get(item.benchmarkKey)}
                 benchmarksLoading={isBenchmarksLoading}
+                highlighted={highlightKey === item.benchmarkKey}
                 fmt={fmt}
                 t={t}
               />
@@ -758,11 +808,13 @@ interface CarCardProps {
   benchmarksLoading: boolean;
   fmt: (iso: string | null | undefined) => string | null;
   t: TFunction;
+  /** Briefly ringed when an email link pointed at this car. */
+  highlighted?: boolean;
 }
 
 const CarCard = ({
   item, index, onEdit, onMarkSold, onEditPurchasePrice, onRefresh, isRefreshing,
-  benchmark, benchmarksLoading, fmt, t,
+  benchmark, benchmarksLoading, fmt, t, highlighted,
 }: CarCardProps) => {
   const isImported = item.source === 'imported';
   const isClosed = item.status === 'SOLD' || item.status === 'DELISTED';
@@ -795,7 +847,8 @@ const CarCard = ({
 
   return (
     <div
-      className="card-glass overflow-hidden flex flex-col animate-fade-in"
+      data-garage-key={item.benchmarkKey}
+      className={`card-glass overflow-hidden flex flex-col animate-fade-in transition-shadow duration-500 ${highlighted ? 'ring-2 ring-primary ring-offset-2 ring-offset-background' : ''}`}
       style={{ animationDelay: `${index * 60}ms` }}
     >
       {item.photoUrl && (

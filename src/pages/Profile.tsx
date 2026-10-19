@@ -166,19 +166,22 @@ const ChangePasswordCard = () => {
 const EmailPreferencesCard = ({ profile }: { profile: UserProfile }) => {
   const { t } = useTranslation();
   const [marketingConsent, setMarketingConsent] = useState(profile.marketingConsent);
+  const [serviceNotifications, setServiceNotifications] = useState(profile.serviceNotifications ?? true);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const updateEmailPreferences = useUpdateEmailPreferences();
 
-  const dirty = marketingConsent !== profile.marketingConsent;
+  const dirty = marketingConsent !== profile.marketingConsent
+    || serviceNotifications !== (profile.serviceNotifications ?? true);
 
   const handleSave = async () => {
     setIsSubmitting(true);
     try {
-      await updateEmailPreferences.mutateAsync(marketingConsent);
+      await updateEmailPreferences.mutateAsync({ marketingConsent, serviceNotifications });
       toast.success(t('profile.emailPreferencesSaved'));
     } catch {
       toast.error(t('profile.emailPreferencesFailed'));
       setMarketingConsent(profile.marketingConsent);
+      setServiceNotifications(profile.serviceNotifications ?? true);
     } finally {
       setIsSubmitting(false);
     }
@@ -195,6 +198,17 @@ const EmailPreferencesCard = ({ profile }: { profile: UserProfile }) => {
       <CardContent className="space-y-4">
         <div className="flex items-center justify-between gap-4">
           <div className="space-y-0.5">
+            <p className="text-sm font-medium">{t('profile.serviceNotificationsLabel')}</p>
+            <p className="text-sm text-muted-foreground">{t('profile.serviceNotificationsDescription')}</p>
+          </div>
+          <Switch
+            checked={serviceNotifications}
+            onCheckedChange={setServiceNotifications}
+            aria-label={t('profile.serviceNotificationsLabel')}
+          />
+        </div>
+        <div className="flex items-center justify-between gap-4">
+          <div className="space-y-0.5">
             <p className="text-sm font-medium">{t('profile.marketingConsentLabel')}</p>
             <p className="text-sm text-muted-foreground">{t('profile.marketingConsentDescription')}</p>
           </div>
@@ -204,6 +218,7 @@ const EmailPreferencesCard = ({ profile }: { profile: UserProfile }) => {
             aria-label={t('profile.marketingConsentLabel')}
           />
         </div>
+        <p className="text-xs text-muted-foreground">{t('profile.transactionalNote')}</p>
         <Button onClick={handleSave} disabled={!dirty || isSubmitting} size="sm">
           {isSubmitting ? t('profile.savingPreferences') : t('profile.savePreferences')}
         </Button>

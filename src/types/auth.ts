@@ -5,6 +5,8 @@ export interface AuthResponse {
   user_id: string;
   email: string;
   created_at: string;
+  /** Set only by email verification: where onboarding continues (e.g. "/garage?import=1"). */
+  next_path?: string;
 }
 
 export interface AuthenticateUserRequest {

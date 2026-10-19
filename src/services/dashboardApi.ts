@@ -40,6 +40,8 @@ export interface UserProfile {
   completedOnboardingTours: string[];
   marketingConsent: boolean;
   marketingConsentUpdatedAt: string | null;
+  /** Product notifications about the user's own garage and onboarding — separate from marketing. */
+  serviceNotifications: boolean;
   termsAcceptedAt: string | null;
   termsVersion: string | null;
 }
@@ -68,13 +70,24 @@ export interface EmailPreferences {
   email: string;
   marketingConsent: boolean;
   marketingConsentUpdatedAt: string | null;
+  serviceNotifications: boolean;
+  serviceNotificationsUpdatedAt: string | null;
 }
 
-export const updateEmailPreferences = async (marketingConsent: boolean): Promise<EmailPreferences> => {
+/** Either switch may be omitted to leave it unchanged. */
+export interface EmailPreferencesUpdate {
+  marketingConsent?: boolean;
+  serviceNotifications?: boolean;
+}
+
+/** The lists an email footer can unsubscribe from in one click. */
+export type EmailList = 'marketing' | 'service';
+
+export const updateEmailPreferences = async (update: EmailPreferencesUpdate): Promise<EmailPreferences> => {
   const response = await authFetch(`${API_ROOT}/users/me/email-preferences`, {
     method: 'PATCH',
     headers: getAuthHeaders(),
-    body: JSON.stringify({ marketingConsent }),
+    body: JSON.stringify(update),
   });
   if (!response.ok) throw new Error(await extractApiError(response));
   return response.json();
@@ -92,13 +105,23 @@ export const fetchPublicEmailPreferences = async (token: string): Promise<EmailP
 
 export const updatePublicEmailPreferences = async (
   token: string,
-  marketingConsent: boolean,
+  update: EmailPreferencesUpdate,
 ): Promise<EmailPreferences> => {
   const response = await fetch(`${PUBLIC_EMAIL_PREFERENCES_BASE}?token=${encodeURIComponent(token)}`, {
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json', 'ngrok-skip-browser-warning': 'true' },
-    body: JSON.stringify({ marketingConsent }),
+    body: JSON.stringify(update),
   });
+  if (!response.ok) throw new Error(await extractApiError(response));
+  return response.json();
+};
+
+/** What the "Unsubscribe" footer link does: switch one list off, no form. */
+export const unsubscribeFromList = async (token: string, list: EmailList): Promise<EmailPreferences> => {
+  const response = await fetch(
+    `${PUBLIC_EMAIL_PREFERENCES_BASE}/unsubscribe?token=${encodeURIComponent(token)}&list=${list}`,
+    { method: 'POST', headers: { 'ngrok-skip-browser-warning': 'true' } },
+  );
   if (!response.ok) throw new Error(await extractApiError(response));
   return response.json();
 };

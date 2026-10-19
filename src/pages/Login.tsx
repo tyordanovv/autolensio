@@ -42,7 +42,12 @@ const Login = ({ initialRegister = false }: { initialRegister?: boolean }) => {
   const navigate = useNavigate();
   const location = useLocation();
 
-  const from = (location.state as { from?: { pathname: string } })?.from?.pathname || '/';
+  // The full destination, query and hash included: email deep links (an analytics slice's
+  // ?minPs=… filters, /garage?car=…) must survive the detour through the login form.
+  const fromLocation = (location.state as { from?: { pathname: string; search?: string; hash?: string } })?.from;
+  const from = fromLocation
+    ? `${fromLocation.pathname}${fromLocation.search ?? ''}${fromLocation.hash ?? ''}`
+    : '/';
 
   if (isAuthenticated) {
     navigate(from, { replace: true });
