@@ -8,6 +8,7 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -27,6 +28,20 @@ public class EmailTrackingController {
             "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==");
 
     private final TrackEmailOpenUseCase trackEmailOpenUseCase;
+
+    /**
+     * Click beacon. The dashboard calls this once when it is opened from an email link carrying
+     * {@code et=<token>}, then strips the parameter. Always 204, same reasoning as the pixel.
+     */
+    @PostMapping("/{token}/click")
+    public ResponseEntity<Void> trackClick(@PathVariable String token) {
+        try {
+            trackEmailOpenUseCase.trackClick(token);
+        } catch (Exception e) {
+            log.warn("Email click tracking failed for token {}", token, e);
+        }
+        return ResponseEntity.noContent().build();
+    }
 
     @GetMapping(value = "/{token}", produces = MediaType.IMAGE_PNG_VALUE)
     public ResponseEntity<byte[]> trackOpen(@PathVariable String token) {

@@ -92,6 +92,7 @@ public class BestSellerCampaignService implements BestSellerCampaignUseCase {
                 .htmlBody(campaign.getBodyHtml())
                 .recipientUserIds(command.recipientUserIds())
                 .sendToAllActive(command.sendToAllActive())
+                .dealersOnly(true)
                 .sentByUserId(command.sentByUserId())
                 .build());
 

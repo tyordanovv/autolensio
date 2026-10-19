@@ -55,7 +55,7 @@ class ChangePasswordServiceTest {
         when(passwordEncoder.matches(eq("old"), anyString())).thenReturn(true);
         when(passwordEncoder.encode("new")).thenReturn(NEW_HASH);
         when(userQueryPort.save(any())).thenAnswer(inv -> inv.getArgument(0));
-        when(emailTemplates.passwordChanged("john@example.com", "John"))
+        when(emailTemplates.passwordChanged(eq("john@example.com"), eq("John"), any()))
                 .thenReturn(new EmailMessage("john@example.com", "subj", "<p>John</p>"));
 
         service.changePassword(new ChangePasswordCommand("u-1", "old", "new"));

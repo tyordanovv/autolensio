@@ -14,4 +14,7 @@ public interface AdminEmailCommandPort {
     void markRecipientFailed(String recipientId, Instant attemptedAt, String errorMessage);
 
     void markOpenedIfFirst(String trackingToken, Instant openedAt);
+
+    /** First click on a tracked link; also counts as an open, since a click proves one. */
+    void markClickedIfFirst(String trackingToken, Instant clickedAt);
 }

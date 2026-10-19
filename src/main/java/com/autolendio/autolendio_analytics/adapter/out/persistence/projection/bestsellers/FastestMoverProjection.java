@@ -7,8 +7,8 @@ public interface FastestMoverProjection {
     String getModel();
     String getComputedGeneration();
     Long getSoldCount();
-    Integer getAvgDaysToSell();
+    Integer getMedianDaysToSell();
     BigDecimal getPriceMedian();
-    Integer getNearMedianAvgDays();
-    Integer getAboveMedianAvgDays();
+    Integer getNearMedianDays();
+    Integer getAboveMedianDays();
 }

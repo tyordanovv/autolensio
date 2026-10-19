@@ -30,6 +30,10 @@ public record UserProfileView(
         Set<String> completedOnboardingTours,
         boolean marketingConsent,
         Instant marketingConsentUpdatedAt,
+        /** Opt-out for product notifications (onboarding, garage); independent of marketing. */
+        boolean serviceNotifications,
+        /** Last authenticated request, at most an hour stale; null until first seen after V40. */
+        Instant lastSeenAt,
         Instant termsAcceptedAt,
         String termsVersion,
         /**

@@ -23,6 +23,7 @@ import com.autolendio.autolendio_analytics.application.service.auth.ResetPasswor
 import com.autolendio.autolendio_analytics.application.service.auth.VerifyEmailService;
 import com.autolendio.autolendio_analytics.domain.exception.auth.AuthenticationException;
 import com.autolendio.autolendio_analytics.domain.exception.auth.EmailAlreadyExistsException;
+import com.autolendio.autolendio_analytics.domain.exception.auth.EmailAlreadyVerifiedException;
 import com.autolendio.autolendio_analytics.domain.exception.auth.EmailNotVerifiedException;
 import com.autolendio.autolendio_analytics.domain.exception.auth.InvalidCurrentPasswordException;
 import com.autolendio.autolendio_analytics.domain.exception.auth.InvalidOrExpiredTokenException;
@@ -89,7 +90,12 @@ public class AuthController {
             AuthResult result = verifyEmailUseCase.verifyEmail(new VerifyEmailCommand(token));
             log.info("Email verified: userId={}, ip={}", result.userId(), ip);
             return ResponseEntity.ok(AuthResponse.from(
-                    result.token(), result.expiresIn(), result.userId(), result.email(), result.accountType()));
+                    result.token(), result.expiresIn(), result.userId(), result.email(), result.accountType())
+                    .withNextPath(result.nextPath()));
+        } catch (EmailAlreadyVerifiedException e) {
+            log.info("Email verification link reused for an already verified account: ip={}", ip);
+            return ResponseEntity.status(HttpStatus.CONFLICT)
+                    .body(ErrorResponse.of("EMAIL_ALREADY_VERIFIED", e.getMessage()));
         } catch (InvalidOrExpiredTokenException e) {
             log.warn("Email verification failed - invalid/expired token: ip={}", ip);
             return ResponseEntity.status(HttpStatus.BAD_REQUEST)

@@ -1,5 +1,6 @@
 package com.autolendio.autolendio_analytics.application.service.admin;
 
+import com.autolendio.autolendio_analytics.domain.port.out.system.LifecycleEmailLogPort;
 import com.autolendio.autolendio_analytics.application.dto.adminemail.AdminEmailHistoryView;
 import com.autolendio.autolendio_analytics.application.dto.adminemail.SendAdminEmailCommand;
 import com.autolendio.autolendio_analytics.application.dto.adminemail.SendAdminEmailResult;
@@ -35,6 +36,7 @@ class AdminEmailServiceTest {
     @Mock private AdminEmailCommandPort commandPort;
     @Mock private AdminEmailQueryPort queryPort;
     @Mock private AdminEmailDispatcher dispatcher;
+    @Mock private LifecycleEmailLogPort lifecycleEmailLogPort;
 
     @InjectMocks private AdminEmailService service;
 

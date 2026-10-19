@@ -3,6 +3,7 @@ package com.autolendio.autolendio_analytics.infrastructure.security;
 import com.autolendio.autolendio_analytics.adapter.in.web.dto.response.ErrorResponse;
 import com.autolendio.autolendio_analytics.adapter.in.web.security.CustomUserDetails;
 import com.autolendio.autolendio_analytics.adapter.in.web.security.CustomUserDetailsService;
+import com.autolendio.autolendio_analytics.domain.port.in.auth.RecordUserActivityUseCase;
 import com.autolendio.autolendio_analytics.infrastructure.exception.JwtAuthenticationException;
 import io.jsonwebtoken.Claims;
 import jakarta.servlet.FilterChain;
@@ -30,6 +31,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
     private final JwtTokenProvider jwtTokenProvider;
     private final CustomUserDetailsService userDetailsService;
+    private final RecordUserActivityUseCase recordUserActivityUseCase;
 
     @Override
     protected void doFilterInternal(
@@ -67,6 +69,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             );
 
             SecurityContextHolder.getContext().setAuthentication(authentication);
+            recordUserActivityUseCase.recordActivity(userDetails.getUserId());
 
             log.debug("JWT authenticated: email={}, plan={}, ip={}, method={}, path={}",
                     userDetails.getEmail(), userDetails.getPlanType(), ip, method, path);

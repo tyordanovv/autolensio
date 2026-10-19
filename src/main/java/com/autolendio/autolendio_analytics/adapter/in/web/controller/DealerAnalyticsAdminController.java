@@ -1,5 +1,12 @@
 package com.autolendio.autolendio_analytics.adapter.in.web.controller;
 
+import com.autolendio.autolendio_analytics.adapter.in.web.dto.request.car.StartDealerImportRequest;
+import com.autolendio.autolendio_analytics.adapter.in.web.dto.response.car.DealerImportStatusResponse;
+import com.autolendio.autolendio_analytics.domain.port.in.car.DealerOfferImportUseCase;
+import jakarta.validation.Valid;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import com.autolendio.autolendio_analytics.adapter.in.web.dto.response.admin.DealerAnalyticsDetailResponse;
 import com.autolendio.autolendio_analytics.adapter.in.web.dto.response.admin.DealerAnalyticsSummaryResponse;
 import com.autolendio.autolendio_analytics.application.dto.dealer.DealerMarketCensusView;
@@ -24,6 +31,27 @@ public class DealerAnalyticsAdminController {
 
     private final DealerAnalyticsAdminUseCase dealerAnalyticsAdminService;
     private final DealerMarketCensusUseCase dealerMarketCensusService;
+    private final DealerOfferImportUseCase dealerOfferImportUseCase;
+
+    /**
+     * Runs a storefront import on a dealer's behalf: the follow-through for "send me your link and
+     * I'll connect it" (the personal onboarding nudge). Same import as the dealer's own button, so
+     * the dealer gets the same "your cars are in the garage" email when it finishes.
+     */
+    @PostMapping("/{userId}/storefront-import")
+    public ResponseEntity<DealerImportStatusResponse> startImportForDealer(
+            @PathVariable String userId,
+            @Valid @RequestBody StartDealerImportRequest request
+    ) {
+        log.info("Admin starting storefront import for dealer {}: {}", userId, request.storefrontUrl());
+        return ResponseEntity.status(HttpStatus.ACCEPTED).body(
+                DealerImportStatusResponse.from(dealerOfferImportUseCase.startImport(userId, request.storefrontUrl())));
+    }
+
+    @GetMapping("/{userId}/storefront-import")
+    public ResponseEntity<DealerImportStatusResponse> importStatusForDealer(@PathVariable String userId) {
+        return ResponseEntity.ok(DealerImportStatusResponse.from(dealerOfferImportUseCase.getImportStatus(userId)));
+    }
 
     /**
      * The dealer market as the scraper sees it, not as our user table sees it: every mobile.bg

@@ -14,6 +14,7 @@ import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import java.time.Instant;
 
 @Service
 @RequiredArgsConstructor
@@ -44,7 +45,7 @@ public class ChangePasswordService implements ChangePasswordUseCase {
     private void notifyPasswordChanged(User user) {
         try {
             EmailMessage message = emailTemplates.passwordChanged(
-                    user.getEmail().value(), user.getFirstName()
+                    user.getEmail().value(), user.getFirstName(), Instant.now()
             );
             emailNotificationPort.send(message);
         } catch (Exception e) {

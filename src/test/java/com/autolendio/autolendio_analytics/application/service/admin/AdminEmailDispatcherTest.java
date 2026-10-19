@@ -7,12 +7,14 @@ import com.autolendio.autolendio_analytics.domain.port.out.admin.AdminEmailComma
 import com.autolendio.autolendio_analytics.domain.port.out.admin.AdminEmailQueryPort;
 import com.autolendio.autolendio_analytics.domain.port.out.auth.UserQueryPort;
 import com.autolendio.autolendio_analytics.domain.port.out.system.EmailNotificationPort;
-import com.autolendio.autolendio_analytics.infrastructure.app.AppProperties;
+import com.autolendio.autolendio_analytics.application.email.EmailContext;
+import com.autolendio.autolendio_analytics.domain.model.system.EmailCategory;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.time.Instant;
@@ -33,7 +35,8 @@ class AdminEmailDispatcherTest {
     @Mock private AdminEmailCommandPort commandPort;
     @Mock private AdminEmailQueryPort queryPort;
     @Mock private UserQueryPort userQueryPort;
-    @Mock private AppProperties appProperties;
+    @Spy private EmailContext emailContext = new EmailContext(
+            "", "http://localhost:3000", "https://autolensio.com", "http://localhost:8081", "", "", "");
 
     @InjectMocks private AdminEmailDispatcher dispatcher;
 
@@ -63,8 +66,6 @@ class AdminEmailDispatcherTest {
 
     @Test
     void shouldMarkRecipientsSentAndEmbedTrackingPixel() {
-        when(appProperties.apiBaseUrl()).thenReturn("http://localhost:8081");
-        when(appProperties.frontendUrl()).thenReturn("http://localhost:3000");
         when(queryPort.findPendingRecipients("e-1")).thenReturn(List.of(
                 recipient("r-1", "a@example.com", "tok1")));
         when(userQueryPort.findByIds(any())).thenReturn(List.of(
@@ -79,6 +80,9 @@ class AdminEmailDispatcherTest {
         assertEquals("Hello", sent.subject());
         assertTrue(sent.htmlBody().contains("http://localhost:8081/api/public/email-tracking/tok1"));
         assertTrue(sent.htmlBody().contains("http://localhost:3000/email-preferences?token=unsub1"));
+        assertEquals(EmailCategory.MARKETING, sent.category());
+        assertEquals("http://localhost:8081/api/public/email-preferences/unsubscribe?token=unsub1&list=marketing",
+                sent.listUnsubscribeUrl());
 
         verify(commandPort).markRecipientSent(eq("r-1"), any(Instant.class));
         verify(commandPort, never()).markRecipientFailed(anyString(), any(), anyString());
@@ -86,7 +90,6 @@ class AdminEmailDispatcherTest {
 
     @Test
     void shouldMarkFailedAndContinueWithRemainingRecipients() {
-        when(appProperties.apiBaseUrl()).thenReturn("http://localhost:8081");
         when(queryPort.findPendingRecipients("e-1")).thenReturn(List.of(
                 recipient("r-1", "a@example.com", "tok1"),
                 recipient("r-2", "b@example.com", "tok2"),
@@ -108,22 +111,20 @@ class AdminEmailDispatcherTest {
     }
 
     @Test
-    void shouldInsertPixelBeforeClosingBodyTagCaseInsensitive() {
-        String html = "<html><BODY><p>Hi</p></BODY></html>";
+    void brandedCampaignKeepsItsOwnFooterAndGetsTheRecipientsTokenAndClickTag() {
+        when(queryPort.findPendingRecipients("e-1")).thenReturn(List.of(recipient("r-1", "a@example.com", "tok1")));
+        when(userQueryPort.findByIds(any())).thenReturn(List.of(userWithUnsubscribeToken("u-r-1", "unsub1")));
+        String branded = "<html><body><a href=\"http://localhost:3000/garage?utm_source=email\">G</a>"
+                + "<a href=\"http://localhost:3000/email-preferences?token={{unsubscribeToken}}\">P</a></body></html>";
 
-        String result = AdminEmailDispatcher.appendTrackingPixel(html, "http://x/t/tok");
+        dispatcher.dispatch("e-1", "Hello", branded);
 
-        assertTrue(result.contains("<img src=\"http://x/t/tok\""));
-        assertTrue(result.indexOf("<img") < result.toLowerCase().indexOf("</body>"));
-    }
-
-    @Test
-    void shouldAppendPixelWhenNoBodyTag() {
-        String result = AdminEmailDispatcher.appendTrackingPixel("<p>Hi</p>", "http://x/t/tok");
-
-        assertTrue(result.startsWith("<p>Hi</p>"));
-        assertTrue(result.endsWith("style=\"border:0;height:1px;width:1px;\">"));
-        assertTrue(result.contains("http://x/t/tok"));
+        ArgumentCaptor<EmailMessage> captor = ArgumentCaptor.forClass(EmailMessage.class);
+        verify(emailNotificationPort).sendSync(captor.capture());
+        String html = captor.getValue().htmlBody();
+        assertTrue(html.contains("email-preferences?token=unsub1\""));
+        assertTrue(html.contains("/garage?utm_source=email&amp;et=tok1\""));
+        assertFalse(html.contains("Управление на имейл известията"), "no second, legacy footer");
     }
 
     @Test

@@ -76,6 +76,33 @@ app:
     # Defaults to the icon login-anchor already serves from its public/ dir (dashboard.autolensio.com/logo.jpg);
     # empty -> emails render a styled "Autolensio" text header instead.
     logo-url: ${MAIL_LOGO_URL:https://dashboard.autolensio.com/logo.jpg}
+    # Display name for garage and import notifications (same from-address), so dealers can filter them.
+    garage-from-name: ${MAIL_GARAGE_FROM_NAME:Autolensio Гараж}
+    # Every email invites a reply, so this must be an inbox someone reads.
+    reply-to: ${MAIL_REPLY_TO:support@autolensio.com}
+    # The personal onboarding note ("send me your link, I'll connect it") goes out as a person.
+    # personal-from-address empty -> sent from from-address under personal-from-name; set it to a
+    # real personal mailbox once the SMTP account is allowed to send as that address.
+    personal-from-address: ${MAIL_PERSONAL_FROM_ADDRESS:}
+    personal-from-name: ${MAIL_PERSONAL_FROM_NAME:Autolensio}
+    # Sign-off on the monthly campaign and the personal notes.
+    signature-name: ${MAIL_SIGNATURE_NAME:Екипът на Autolensio}
+    # Company identity printed in every email footer. Until all three are set the footer shows
+    # just "Autolensio" (the details are still TODO in login-anchor's terms.ts).
+    legal:
+      company-name: ${MAIL_LEGAL_COMPANY_NAME:}
+      eik: ${MAIL_LEGAL_EIK:}
+      address: ${MAIL_LEGAL_ADDRESS:}
+
+  lifecycle:
+    # Scheduled lifecycle emails (verification reminders, storefront nudges). Set false on any
+    # machine whose database has real users that must not be emailed - e.g. a local copy of prod.
+    enabled: ${LIFECYCLE_EMAILS_ENABLED:true}
+    # Product-notification (SERVICE) emails per user per rolling 7 days. Transactional mail is never capped.
+    max-service-emails-per-week: 2
+    # The second storefront nudge promises a person will answer and connect the storefront for
+    # the dealer. Leave off until someone reads those replies within a day.
+    founder-nudge-enabled: ${LIFECYCLE_FOUNDER_NUDGE_ENABLED:false}
 
   notifications:
     # Internal team addresses alerted on every new user registration (comma-separated env override)
@@ -164,7 +191,9 @@ analytics:
     window-days: 30
     # Confidence floor — a generation needs at least this many sold offers in the window
     # before its days-to-sell can be called out by name in a marketing email.
-    min-sold-count: 8
+    # 20, not 8: a median over 8 sales is mostly noise, and about a third of "sold" rows are
+    # delete-and-repost churn, so a thin sample can crown a model that never really sold fast.
+    min-sold-count: 20
     # Price band around a generation's sold-price median used to split "sold near that price"
     # vs "sold above it" for the fastest-mover pricing tip.
     near-median-band-pct: 0.05
@@ -173,6 +202,8 @@ analytics:
     # Confidence floor — a generation needs at least this many stale active listings before
     # it can be called out by name.
     min-stale-count: 2
+    # Live listings a generation needs before its stale SHARE is quoted ("47 of 312 listings").
+    min-active-count: 30
 
 # Admin stuff:
 security:

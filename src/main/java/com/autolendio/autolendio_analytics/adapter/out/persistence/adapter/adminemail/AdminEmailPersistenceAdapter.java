@@ -65,6 +65,20 @@ public class AdminEmailPersistenceAdapter implements AdminEmailCommandPort, Admi
     }
 
     @Override
+    @Transactional
+    public void markClickedIfFirst(String trackingToken, Instant clickedAt) {
+        recipientRepository.findByTrackingToken(trackingToken).ifPresent(entity -> {
+            if (entity.getClickedAt() == null) {
+                entity.setClickedAt(clickedAt);
+                if (entity.getOpenedAt() == null) {
+                    entity.setOpenedAt(clickedAt);
+                }
+                recipientRepository.save(entity);
+            }
+        });
+    }
+
+    @Override
     public List<AdminEmail> findAllOrderByCreatedAtDesc() {
         return emailRepository.findAllByOrderByCreatedAtDesc().stream()
                 .map(AdminEmailEntityMapper::toDomain)

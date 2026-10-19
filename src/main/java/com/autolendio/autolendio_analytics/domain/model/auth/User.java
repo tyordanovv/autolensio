@@ -56,12 +56,27 @@ public class User {
      */
     private final String pendingStorefrontUrl;
     private final boolean emailVerified;
+    /** When the email was verified; null for unverified accounts and for anything verified before V40. */
+    private final Instant emailVerifiedAt;
     private final boolean isActive;
     private final Instant createdAt;
     private final Instant updatedAt;
     private final Instant lastLoginAt;
+    /**
+     * Last authenticated request, throttled to one write an hour. Unlike {@link #lastLoginAt} it
+     * moves while a dealer stays signed in, so it is the field "is this dealer still using the
+     * app" questions (and email re-engagement) should read.
+     */
+    private final Instant lastSeenAt;
     private final boolean marketingConsent;
     private final Instant marketingConsentUpdatedAt;
+    /**
+     * Opt-out switch for product notifications about the user's own account (onboarding nudges,
+     * garage updates) — separate from {@link #marketingConsent}, which covers campaigns. True
+     * by default: these are part of the service a dealer signed up for.
+     */
+    private final boolean serviceNotifications;
+    private final Instant serviceNotificationsUpdatedAt;
     private final Instant termsAcceptedAt;
     private final String termsVersion;
     private final String unsubscribeToken;
@@ -95,6 +110,8 @@ public class User {
                 .updatedAt(now)
                 .marketingConsent(marketingConsent)
                 .marketingConsentUpdatedAt(now)
+                .serviceNotifications(true)
+                .serviceNotificationsUpdatedAt(now)
                 .termsAcceptedAt(now)
                 .termsVersion(termsVersion)
                 .unsubscribeToken(UUID.randomUUID().toString().replace("-", ""))
@@ -114,10 +131,12 @@ public class User {
     }
 
     public User withEmailVerified() {
+        Instant now = Instant.now();
         return toBuilder()
                 .emailVerified(true)
+                .emailVerifiedAt(now)
                 .isActive(true)
-                .updatedAt(Instant.now())
+                .updatedAt(now)
                 .build();
     }
 
@@ -163,6 +182,15 @@ public class User {
         return toBuilder()
                 .marketingConsent(consent)
                 .marketingConsentUpdatedAt(now)
+                .updatedAt(now)
+                .build();
+    }
+
+    public User withServiceNotifications(boolean enabled) {
+        Instant now = Instant.now();
+        return toBuilder()
+                .serviceNotifications(enabled)
+                .serviceNotificationsUpdatedAt(now)
                 .updatedAt(now)
                 .build();
     }

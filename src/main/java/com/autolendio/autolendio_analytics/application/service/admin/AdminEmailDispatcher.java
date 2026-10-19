@@ -1,13 +1,16 @@
 package com.autolendio.autolendio_analytics.application.service.admin;
 
+import com.autolendio.autolendio_analytics.application.email.EmailBrand;
+import com.autolendio.autolendio_analytics.application.email.EmailContext;
+import com.autolendio.autolendio_analytics.application.email.EmailDelivery;
 import com.autolendio.autolendio_analytics.domain.model.admin.AdminEmailRecipient;
 import com.autolendio.autolendio_analytics.domain.model.auth.User;
+import com.autolendio.autolendio_analytics.domain.model.system.EmailCategory;
 import com.autolendio.autolendio_analytics.domain.model.system.EmailMessage;
 import com.autolendio.autolendio_analytics.domain.port.out.admin.AdminEmailCommandPort;
 import com.autolendio.autolendio_analytics.domain.port.out.admin.AdminEmailQueryPort;
 import com.autolendio.autolendio_analytics.domain.port.out.auth.UserQueryPort;
 import com.autolendio.autolendio_analytics.domain.port.out.system.EmailNotificationPort;
-import com.autolendio.autolendio_analytics.infrastructure.app.AppProperties;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.scheduling.annotation.Async;
@@ -34,7 +37,7 @@ public class AdminEmailDispatcher {
     private final AdminEmailCommandPort commandPort;
     private final AdminEmailQueryPort queryPort;
     private final UserQueryPort userQueryPort;
-    private final AppProperties appProperties;
+    private final EmailContext emailContext;
 
     // No @Transactional here: never hold a transaction across SMTP calls.
     // Each markRecipient* call commits on its own, so history reflects live progress.
@@ -51,15 +54,19 @@ public class AdminEmailDispatcher {
 
         for (AdminEmailRecipient recipient : pending) {
             User user = userById.get(recipient.getUserId());
-            String body = appendTrackingPixel(
-                    EmailPersonalization.html(htmlBody, user), trackingPixelUrl(recipient.getTrackingToken()));
+            String body = EmailPersonalization.html(htmlBody, user);
             String unsubscribeToken = user != null ? user.getUnsubscribeToken() : null;
-            if (unsubscribeToken != null) {
+            // Templates built on EmailBrand (the monthly campaign) carry their own footer with the
+            // token placeholder; free-form admin HTML gets the plain footer appended instead.
+            if (unsubscribeToken != null && !body.contains(EmailBrand.UNSUBSCRIBE_TOKEN)) {
                 body = appendUnsubscribeFooter(body, unsubscribeUrl(unsubscribeToken));
             }
+            EmailMessage message = EmailDelivery.forRecipient(
+                    new EmailMessage(recipient.getRecipientEmail(), EmailPersonalization.text(subject, user), body)
+                            .withCategory(EmailCategory.MARKETING),
+                    emailContext, unsubscribeToken, recipient.getTrackingToken());
             try {
-                emailNotificationPort.sendSync(new EmailMessage(
-                        recipient.getRecipientEmail(), EmailPersonalization.text(subject, user), body));
+                emailNotificationPort.sendSync(message);
                 commandPort.markRecipientSent(recipient.getId(), Instant.now());
             } catch (Exception e) {
                 log.warn("Admin email {} failed for recipient {} ({})",
@@ -71,22 +78,8 @@ public class AdminEmailDispatcher {
         log.info("Finished dispatching admin email {}", emailId);
     }
 
-    private String trackingPixelUrl(String trackingToken) {
-        return appProperties.apiBaseUrl() + "/api/public/email-tracking/" + trackingToken;
-    }
-
     private String unsubscribeUrl(String unsubscribeToken) {
-        return appProperties.frontendUrl() + "/email-preferences?token=" + unsubscribeToken;
-    }
-
-    static String appendTrackingPixel(String htmlBody, String pixelUrl) {
-        String pixelTag = "<img src=\"" + pixelUrl
-                + "\" width=\"1\" height=\"1\" alt=\"\" style=\"border:0;height:1px;width:1px;\">";
-        int bodyClose = htmlBody.toLowerCase().lastIndexOf("</body>");
-        if (bodyClose >= 0) {
-            return htmlBody.substring(0, bodyClose) + pixelTag + htmlBody.substring(bodyClose);
-        }
-        return htmlBody + pixelTag;
+        return emailContext.frontendUrl() + "/email-preferences?token=" + unsubscribeToken + "&list=marketing";
     }
 
     static String appendUnsubscribeFooter(String htmlBody, String unsubscribeUrl) {

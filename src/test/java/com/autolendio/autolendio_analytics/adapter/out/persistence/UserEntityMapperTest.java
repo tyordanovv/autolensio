@@ -38,6 +38,10 @@ class UserEntityMapperTest {
         entity.setCreatedAt(Instant.now());
         entity.setUpdatedAt(Instant.now());
         entity.setLastLoginAt(Instant.now());
+        entity.setLastSeenAt(Instant.now());
+        entity.setEmailVerifiedAt(Instant.now());
+        entity.setServiceNotifications(false);
+        entity.setServiceNotificationsUpdatedAt(Instant.now());
         entity.setMarketingConsent(true);
         entity.setMarketingConsentUpdatedAt(Instant.now());
         entity.setTermsAcceptedAt(Instant.now());
@@ -102,6 +106,10 @@ class UserEntityMapperTest {
         assertEquals(original.getTermsAcceptedAt(), remapped.getTermsAcceptedAt());
         assertEquals(original.getTermsVersion(), remapped.getTermsVersion());
         assertEquals(original.getUnsubscribeToken(), remapped.getUnsubscribeToken());
+        assertEquals(original.getLastSeenAt(), remapped.getLastSeenAt());
+        assertEquals(original.getEmailVerifiedAt(), remapped.getEmailVerifiedAt());
+        assertEquals(original.isServiceNotifications(), remapped.isServiceNotifications());
+        assertEquals(original.getServiceNotificationsUpdatedAt(), remapped.getServiceNotificationsUpdatedAt());
     }
 
     @Test

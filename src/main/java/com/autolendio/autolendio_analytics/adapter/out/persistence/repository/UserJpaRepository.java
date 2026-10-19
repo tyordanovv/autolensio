@@ -21,4 +21,11 @@ public interface UserJpaRepository extends JpaRepository<UserEntity, String> {
     @Query(value = "UPDATE users SET storefront_url = :url, updated_at = NOW() WHERE id = :id",
             nativeQuery = true)
     int updateStorefrontUrl(@Param("id") String userId, @Param("url") String storefrontUrl);
+
+    // updated_at deliberately untouched: it records profile changes, not visits.
+    @Modifying
+    @Query(value = "UPDATE users SET last_seen_at = :now WHERE id = :id AND (last_seen_at IS NULL OR last_seen_at < :staleBefore)",
+            nativeQuery = true)
+    int touchLastSeen(@Param("id") String userId, @Param("now") java.time.Instant now,
+                      @Param("staleBefore") java.time.Instant staleBefore);
 }

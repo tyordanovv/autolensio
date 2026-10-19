@@ -3,30 +3,38 @@ package com.autolendio.autolendio_analytics.application.email;
 import com.autolendio.autolendio_analytics.application.dto.comparables.MarketPriceBand;
 import com.autolendio.autolendio_analytics.application.dto.consumer.ConsumerReportData;
 import com.autolendio.autolendio_analytics.application.dto.consumer.ConsumerValuationCommand;
-import com.autolendio.autolendio_analytics.domain.model.system.EmailMessage;
+import com.autolendio.autolendio_analytics.application.email.EmailBrand.Footer;
+import com.autolendio.autolendio_analytics.application.email.EmailContext.Utm;
 import com.autolendio.autolendio_analytics.domain.model.analytics.ConfigStatsView;
-import org.springframework.beans.factory.annotation.Value;
+import com.autolendio.autolendio_analytics.domain.model.system.EmailCategory;
+import com.autolendio.autolendio_analytics.domain.model.system.EmailMessage;
 import org.springframework.stereotype.Component;
 
-import java.math.BigDecimal;
-import java.text.DecimalFormat;
-import java.text.DecimalFormatSymbols;
+import java.time.Instant;
 import java.util.Locale;
 import java.util.Map;
 
+import static com.autolendio.autolendio_analytics.application.email.EmailBrand.button;
+import static com.autolendio.autolendio_analytics.application.email.EmailBrand.callout;
 import static com.autolendio.autolendio_analytics.application.email.EmailBrand.esc;
+import static com.autolendio.autolendio_analytics.application.email.EmailBrand.h1;
+import static com.autolendio.autolendio_analytics.application.email.EmailBrand.muted;
+import static com.autolendio.autolendio_analytics.application.email.EmailBrand.p;
+import static com.autolendio.autolendio_analytics.application.email.EmailBrand.secondaryLink;
+import static com.autolendio.autolendio_analytics.application.email.EmailBrand.subline;
 
 /**
  * Builds the consumer market-report emails. Sellers and buyers get the same numbers
- * with intent-specific framing (a p75 price is "upper bound with patience" to a seller
- * and "above market" to a buyer). Unlike {@link EmailTemplates} the inputs here are raw
- * form values typed by anonymous visitors, so every dynamic string goes through
- * {@link EmailBrand#esc(String)} before it is placed into the HTML.
- * <p>
- * The service decides everything statistical ({@link ConsumerReportData}: which ladder
- * rung, which price band, from what source); this class only renders. Per email at most
- * one scope note (how far the search had to widen) and one caution note (band not backed
- * by a solid sold sample) appear, so low-data reports do not drown in disclaimers.
+ * with intent-specific framing (a p75 price is "with more patience" to a seller and
+ * "overpaying" to a buyer). The inputs are raw form values typed by anonymous visitors,
+ * so every dynamic string goes through {@link EmailBrand#esc(String)}.
+ *
+ * <p>The service decides everything statistical ({@link ConsumerReportData}: which ladder
+ * rung, which price band, from what source); this class only renders. All the caveats a
+ * report can need — where the band came from, how far the search widened, how many cars it
+ * rests on — live in one "Как изчислихме" block of at most two sentences, and uncertainty is
+ * shown at the number itself (a rounded "~" price tagged "ориентировъчно") instead of in
+ * stacked warning boxes. Consumers are addressed with "ти", unlike dealers.
  */
 @Component
 public class ConsumerReportEmailTemplates {
@@ -38,250 +46,160 @@ public class ConsumerReportEmailTemplates {
             "electric", "Електрическа",
             "hybrid", "Хибрид");
 
-    /** Intent-specific wording slotted into the shared report layout. */
-    private record ReportCopy(
-            String title,
-            String lowLabel,
-            String midLabel,
-            String highLabel,
-            String priceExplainer,        // band built from recorded sales
-            String listingPriceExplainer, // band anchored on discounted asking prices
-            String dtsTitle,
-            String dtsBody,          // format args: median days, optional range suffix
-            boolean showAskingGap    // buyers get the asking-vs-sold negotiation hint
-    ) {}
+    private static final String FOOTER_REASON = "Получаваш този имейл, защото поиска оценка на autolensio.com. "
+            + "Няма да ти пишем повече, освен ако не поискаш. Въпрос? Отговори на този имейл.";
 
-    private static final ReportCopy SELL_COPY = new ReportCopy(
-            "Пазарна оценка на твоя автомобил",
-            "Бърза продажба",
-            "Пазарна цена",
-            "Горна граница",
-            """
-            Цените са на база <strong>реално продадени</strong> автомобили през последните 90 дни, не обявени цени.
-            Долната граница е ориентир за бърза продажба, горната — при повече търпение.
-            """,
-            """
-            За тази конфигурация има малко реални продажби през последните 90 дни, затова оценката
-            стъпва на цените на <strong>текущите обяви</strong>, намалени с типичната отстъпка при преговори.
-            Долната граница е ориентир за бърза продажба, горната — при повече търпение.
-            """,
-            "Колко бързо се продава?",
-            "Подобни автомобили намират купувач за около <strong>%d дни</strong>%s.",
-            false);
+    enum Intent { SELL, BUY }
 
-    private static final ReportCopy BUY_COPY = new ReportCopy(
-            "Пазарен доклад за автомобила, който гледаш",
-            "Добра сделка",
-            "Реална пазарна цена",
-            "Над пазара",
-            """
-            Цените са на база <strong>реално продадени</strong> автомобили през последните 90 дни, не обявени цени.
-            Цена под долната граница обикновено е изгодна сделка, а над горната — плащаш повече от пазара.
-            """,
-            """
-            За тази конфигурация има малко реални продажби през последните 90 дни, затова оценката
-            стъпва на цените на <strong>текущите обяви</strong>, намалени с типичната отстъпка при преговори.
-            Цена под долната граница обикновено е изгодна сделка, а над горната — плащаш повече от пазара.
-            """,
-            "Колко бързо се продават?",
-            "Подобни автомобили се продават за около <strong>%d дни</strong>%s. "
-                    + "Обява, която стои на пазара значително по-дълго, ти дава предимство в преговорите.",
-            true);
+    private final EmailContext ctx;
 
-    private final String logoUrl;
-    private final String siteUrl;
-
-    public ConsumerReportEmailTemplates(
-            @Value("${app.mail.logo-url:}") String logoUrl,
-            @Value("${app.consumer-report.site-url:https://autolensio.com}") String siteUrl) {
-        this.logoUrl = logoUrl;
-        this.siteUrl = siteUrl;
+    public ConsumerReportEmailTemplates(EmailContext ctx) {
+        this.ctx = ctx;
     }
 
     public EmailMessage sellValuationReport(ConsumerValuationCommand car, ConsumerReportData data) {
-        String subject = "Пазарна оценка на твоя %s %s".formatted(car.make(), car.model());
-        return new EmailMessage(car.email(), subject, buildHtml(car, data, SELL_COPY));
+        return build(car, data, Intent.SELL, Instant.now());
     }
 
     public EmailMessage buyValuationReport(ConsumerValuationCommand car, ConsumerReportData data) {
-        String subject = "Реалната цена на %s %s".formatted(car.make(), car.model());
-        return new EmailMessage(car.email(), subject, buildHtml(car, data, BUY_COPY));
+        return build(car, data, Intent.BUY, Instant.now());
     }
 
-    private String buildHtml(ConsumerValuationCommand car, ConsumerReportData data, ReportCopy copy) {
-        ConfigStatsView slice = data.sliceStats();
-        ConfigStatsView model = data.modelStats();
-        Integer dtsMedian = slice.dtsMedian() != null ? slice.dtsMedian() : model.dtsMedian();
-        Integer dtsP25 = slice.dtsMedian() != null ? slice.dtsP25() : model.dtsP25();
-        Integer dtsP75 = slice.dtsMedian() != null ? slice.dtsP75() : model.dtsP75();
+    EmailMessage build(ConsumerValuationCommand car, ConsumerReportData data, Intent intent, Instant asOf) {
+        String carName = car.make() + " " + car.model();
+        Utm utm = Utm.of("consumer", intent == Intent.SELL ? "consumer_report_sell" : "consumer_report_buy");
+        MarketPriceBand band = data.band();
+        Days days = Days.of(data.sliceStats(), data.modelStats());
 
-        return EmailBrand.documentOpen("Пазарна оценка")
-                + EmailBrand.header(logoUrl)
-                + """
-                <tr>
-                  <td style="padding:40px;">
-                    <h2 style="margin:0 0 8px;color:%s;font-size:20px;font-weight:600;">%s</h2>
-                """.formatted(EmailBrand.INK, copy.title())
-                + carSummary(car)
-                + priceSection(data.band(), copy)
-                + scopeNote(data, car)
-                + daysToSellSection(dtsMedian, dtsP25, dtsP75, copy)
-                + marketContextSection(car, model, copy)
-                + cautionNote(data.band())
-                + ctaSection()
-                + """
-                  </td>
-                </tr>
-                """
-                + EmailBrand.footer("Получаваш този имейл, защото поиска безплатен пазарен доклад на Autolensio.")
-                + EmailBrand.documentClose();
-    }
+        String heading = h1(esc(carName) + " " + muted("(" + esc(car.generation()) + ")")) + subline(carDetails(car));
+        String subject;
+        String preheader;
+        String body;
 
-    private static String carSummary(ConsumerValuationCommand car) {
-        StringBuilder details = new StringBuilder(car.year() + " г.");
-        if (car.km() != null) {
-            details.append(" &middot; ").append(formatNumber(car.km())).append(" км");
-        }
-        if (car.fuel() != null && !car.fuel().isBlank()) {
-            details.append(" &middot; ").append(esc(fuelLabel(car.fuel())));
-        }
-        if (car.ps() != null) {
-            details.append(" &middot; ").append(car.ps()).append(" к.с.");
-        }
-        if (Boolean.TRUE.equals(car.allWheelDrive())) {
-            details.append(" &middot; 4x4");
-        }
-        return """
-                <p style="margin:0 0 4px;color:%s;font-size:17px;font-weight:700;">%s %s <span style="color:%s;font-weight:400;">(%s)</span></p>
-                <p style="margin:0 0 28px;color:%s;font-size:14px;">%s</p>
-                """.formatted(
-                EmailBrand.BLUE, esc(car.make()), esc(car.model()), EmailBrand.MUTED_TEXT, esc(car.generation()),
-                EmailBrand.BODY_TEXT, details);
-    }
-
-    private static String priceSection(MarketPriceBand band, ReportCopy copy) {
         if (band == null) {
-            return EmailBrand.caution("""
-                    <strong>Няма достатъчно данни за този модел, за да дадем надеждна оценка.</strong><br/>
-                    Следим пазара непрекъснато — опитай отново след няколко седмици.
-                    """);
+            subject = carName + ": още нямаме достатъчно данни";
+            preheader = "Предпочитаме да не гадаем. Опитай пак след месец — следим пазара всеки ден.";
+            body = heading
+                    + p("Скоро са продадени твърде малко " + esc(carName) + " (" + esc(car.generation())
+                    + "), за да ти дадем цена, на която да разчиташ. Предпочитаме да не гадаем. "
+                    + "Опитай пак след месец — следим пазара всеки ден.", 18)
+                    + button(ctx.site(intent == Intent.SELL ? "/prodavam" : "/kupuvam", utm.content("nodata")),
+                    "Провери друга кола");
+        } else {
+            String shownMid = band.lowCertainty() ? EmailFormat.eurApprox(band.mid()) : EmailFormat.eur(band.mid());
+            String subjectMid = band.lowCertainty() ? shownMid.substring(1) : shownMid;
+            String content = band.lowCertainty() ? "lowdata" : "solid";
+            if (intent == Intent.SELL) {
+                subject = "Твоят " + carName + ": около " + subjectMid;
+                preheader = days.median != null
+                        ? "Коли като твоята се продават за ~" + EmailFormat.days(days.median) + ". Вътре е пълната оценка."
+                        : "Бърза продажба, пазарна цена и горна граница — по реални данни.";
+                body = heading
+                        + EmailBrand.priceBlock("Пазарна цена", shownMid, band.lowCertainty(),
+                        days.line("Продава се обикновено за"),
+                        "Бърза продажба", EmailFormat.eur(band.low()),
+                        "С повече търпение", EmailFormat.eur(band.high()))
+                        + p("Искаш да продадеш бързо — цели се към " + EmailFormat.eur(band.low())
+                        + ". Можеш да почакаш — към " + EmailFormat.eur(band.high()) + ".", 18)
+                        + methodBlock(data, car, asOf)
+                        + button(ctx.site("/kupuvam", utm.content(content)), "Провери кола преди покупка")
+                        + secondaryLink(ctx.site("/za-avtokashti", utm.content("dealer")),
+                        "Имаш автокъща? Виж всичките си коли спрямо пазара →");
+            } else {
+                Integer gap = data.modelStats().askingGapPct();
+                boolean showGap = gap != null && gap > 0;
+                subject = carName + ": реалната цена е ~" + subjectMid;
+                preheader = showGap
+                        ? "Обявите са средно " + gap + "% над реалните продажби. Ето справедливата цена."
+                        : days.median != null
+                        ? "Такива коли стоят на пазара ~" + EmailFormat.days(days.median) + ". Това е твоят коз в преговорите."
+                        : "Изгодна сделка, справедлива цена и надплащане — по реални данни.";
+                String gapLine = showGap
+                        ? p("Продавачите обявяват средно с " + gap + "% над цената, на която реално продават — "
+                        + "пазарлъкът е нормален.", 18)
+                        : "";
+                String haggle = days.median != null
+                        ? callout(EmailBrand.Tone.NEUTRAL, "<strong>Колко дълго стоят такива коли?</strong> Обикновено ~"
+                        + EmailFormat.days(days.median) + ". Ако тази е обявена от много повече, продавачът вероятно "
+                        + "ще свали цената — питай смело.")
+                        : "";
+                body = heading
+                        + EmailBrand.priceBlock("Справедлива цена", shownMid, band.lowCertainty(), null,
+                        "Изгодна сделка под", EmailFormat.eur(band.low()),
+                        "Надплащаш над", EmailFormat.eur(band.high()))
+                        + gapLine
+                        + haggle
+                        + methodBlock(data, car, asOf)
+                        + button(ctx.site("/kupuvam", utm.content(content)), "Провери друга кола");
+            }
         }
-        String explainer = band.source() == MarketPriceBand.Source.LISTING_ANCHORED
-                ? copy.listingPriceExplainer()
-                : copy.priceExplainer();
-        return """
-                <table width="100%%" cellpadding="0" cellspacing="0" style="margin-bottom:28px;">
-                  <tr>
-                    <td width="33%%" align="center" style="padding:16px 8px;background-color:%s;border-radius:10px 0 0 10px;border:1px solid %s;border-right:0;">
-                      <p style="margin:0 0 4px;color:%s;font-size:12px;text-transform:uppercase;letter-spacing:0.5px;">%s</p>
-                      <p style="margin:0;color:%s;font-size:18px;font-weight:700;">%s</p>
-                    </td>
-                    <td width="34%%" align="center" style="padding:20px 8px;background-color:%s;border:2px solid %s;border-radius:10px;">
-                      <p style="margin:0 0 4px;color:%s;font-size:12px;text-transform:uppercase;letter-spacing:0.5px;font-weight:700;">%s</p>
-                      <p style="margin:0;color:%s;font-size:24px;font-weight:700;">%s</p>
-                    </td>
-                    <td width="33%%" align="center" style="padding:16px 8px;background-color:%s;border-radius:0 10px 10px 0;border:1px solid %s;border-left:0;">
-                      <p style="margin:0 0 4px;color:%s;font-size:12px;text-transform:uppercase;letter-spacing:0.5px;">%s</p>
-                      <p style="margin:0;color:%s;font-size:18px;font-weight:700;">%s</p>
-                    </td>
-                  </tr>
-                </table>
-                <p style="margin:0 0 28px;color:%s;font-size:13px;line-height:1.6;">
-                  %s
-                </p>
-                """.formatted(
-                EmailBrand.SURFACE, EmailBrand.BORDER, EmailBrand.MUTED_TEXT, copy.lowLabel(), EmailBrand.INK, formatPrice(band.low()),
-                EmailBrand.BLUE_TINT_BG, EmailBrand.BLUE, EmailBrand.BLUE, copy.midLabel(), EmailBrand.BLUE, formatPrice(band.mid()),
-                EmailBrand.SURFACE, EmailBrand.BORDER, EmailBrand.MUTED_TEXT, copy.highLabel(), EmailBrand.INK, formatPrice(band.high()),
-                EmailBrand.MUTED_TEXT, explainer);
+
+        String html = EmailBrand.page(ctx, "Оценка на " + carName, preheader, body, Footer.consumer(FOOTER_REASON));
+        return new EmailMessage(car.email(), subject, html).withCategory(EmailCategory.CONSUMER);
     }
 
     /**
-     * At most one note about how far the search had to widen. Skipped entirely when
-     * there is no band — the no-data box already says everything.
+     * "Как изчислихме": where the band came from, how far the comparables widened (omitted when
+     * they didn't), and what it rests on. An amber dot marks a low-certainty band.
      */
-    private static String scopeNote(ConsumerReportData data, ConsumerValuationCommand car) {
-        if (data.band() == null) {
-            return "";
-        }
-        return switch (data.scope()) {
-            case SPEC -> "";
-            case PS_RELAXED -> EmailBrand.note("""
-                    За точно тази мощност (~%d к.с.) няма достатъчно скорошни данни, затова оценката
-                    включва всички мощностни варианти на %s %s.
-                    """.formatted(car.ps(), esc(car.make()), esc(car.model())));
-            case YEAR_WIDENED -> EmailBrand.note("""
-                    За точно тази конфигурация има малко скорошни данни, затова оценката включва
-                    близки години от същото поколение (%d–%d г.).
-                    """.formatted(data.sliceFilter().getMinYear(), data.sliceFilter().getMaxYear()));
-            case GENERATION -> EmailBrand.note("""
-                    За точно тази конфигурация има малко скорошни данни, затова оценката е на база всички
-                    %s %s (%s).
-                    """.formatted(esc(car.make()), esc(car.model()), esc(car.generation())));
+    private static String methodBlock(ConsumerReportData data, ConsumerValuationCommand car, Instant asOf) {
+        MarketPriceBand band = data.band();
+        String source = switch (band.source()) {
+            case SOLD -> "По реално продадени коли като твоята за последните 3 месеца, не по обявите.";
+            case SOLD_THIN -> "По реално продадени коли като твоята, но са малко на брой — приеми цената като ориентир.";
+            case LISTING_ANCHORED -> "Скоро са продадени малко такива коли, затова тръгнахме от обявите в момента "
+                    + "минус обичайния пазарлък.";
         };
-    }
-
-    private static String daysToSellSection(Integer median, Integer p25, Integer p75, ReportCopy copy) {
-        if (median == null) {
-            return "";
-        }
-        String range = p25 != null && p75 != null
-                ? " (обичайно между %d и %d дни)".formatted(p25, p75)
+        String scope = switch (data.scope()) {
+            case SPEC -> "";
+            case PS_RELAXED -> " Включихме всички мощности на " + esc(car.model()) + " от това поколение.";
+            case YEAR_WIDENED -> " Включихме и коли от " + data.sliceFilter().getMinYear() + "–"
+                    + EmailFormat.year(data.sliceFilter().getMaxYear()) + ".";
+            case GENERATION -> " Сравнихме с всички " + esc(car.make()) + " " + esc(car.model()) + " ("
+                    + esc(car.generation()) + ").";
+        };
+        ConfigStatsView slice = data.sliceStats();
+        String dot = band.lowCertainty()
+                ? "<span class=\"t-amber\" style=\"color:" + EmailBrand.AMBER_TEXT + ";font-size:16px;\">●</span>&nbsp;"
                 : "";
-        return EmailBrand.statHighlight("""
-                <strong>%s</strong><br/>
-                %s
-                """.formatted(copy.dtsTitle(), copy.dtsBody().formatted(median, range)));
+        return callout(EmailBrand.Tone.NEUTRAL,
+                "<strong class=\"t-ink\" style=\"color:" + EmailBrand.INK + ";\">" + dot + "Как изчислихме</strong><br>"
+                        + "<span style=\"font-size:14px;line-height:21px;\">" + source + scope
+                        + " На база " + slice.soldCount() + " продажби и " + slice.activeCount()
+                        + " обяви. Към " + EmailFormat.date(asOf) + "</span>");
     }
 
-    private static String marketContextSection(ConsumerValuationCommand car, ConfigStatsView model, ReportCopy copy) {
-        if (model.soldCount() == 0 && model.activeCount() == 0) {
-            return "";
+    private static String carDetails(ConsumerValuationCommand car) {
+        StringBuilder details = new StringBuilder(EmailFormat.year(car.year()));
+        if (car.km() != null) {
+            details.append(" · ").append(EmailFormat.km(car.km()));
         }
-        String asking = model.askingMedian() != null
-                ? "<br/>Средна обявена цена на активните обяви: <strong>" + formatPrice(model.askingMedian()) + "</strong>."
-                : "";
-        String gap = "";
-        if (copy.showAskingGap() && model.askingGapPct() != null && model.askingGapPct() > 0) {
-            gap = "<br/>Продавачите обявяват средно <strong>%d%% над</strong> реалните продажни цени — обявената цена почти винаги подлежи на преговори."
-                    .formatted(model.askingGapPct());
+        if (car.fuel() != null && !car.fuel().isBlank()) {
+            details.append(" · ").append(esc(FUEL_LABELS.getOrDefault(car.fuel().toLowerCase(Locale.ROOT), car.fuel())));
         }
-        return """
-                <p style="margin:0 0 28px;color:%s;font-size:14px;line-height:1.7;">
-                  <strong>Пазарът за %s %s (%s):</strong><br/>
-                  %d продадени обяви през последните 90 дни и %d активни обяви в момента.%s%s
-                </p>
-                """.formatted(
-                EmailBrand.BODY_TEXT,
-                esc(car.make()), esc(car.model()), esc(car.generation()),
-                model.soldCount(), model.activeCount(), asking, gap);
-    }
-
-    /** Amber caution whenever the band is not backed by a solid sold sample. */
-    private static String cautionNote(MarketPriceBand band) {
-        if (band == null || !band.lowCertainty()) {
-            return "";
+        if (car.ps() != null) {
+            details.append(" · ").append(EmailFormat.ps(car.ps()));
         }
-        return EmailBrand.caution(
-                "Оценката е ориентировъчна — базирана е на ограничени пазарни данни за тази конфигурация.");
+        if (Boolean.TRUE.equals(car.allWheelDrive())) {
+            details.append(" · 4x4");
+        }
+        return details.toString();
     }
 
-    private String ctaSection() {
-        return EmailBrand.button(siteUrl, "Виж повече на Autolensio");
-    }
+    /** Days-to-sell from the slice, falling back to the whole generation when the slice is RED. */
+    private record Days(Integer median, Integer p25, Integer p75) {
 
-    private static String fuelLabel(String fuel) {
-        return FUEL_LABELS.getOrDefault(fuel.toLowerCase(Locale.ROOT), fuel);
-    }
+        static Days of(ConfigStatsView slice, ConfigStatsView model) {
+            ConfigStatsView source = slice.dtsMedian() != null ? slice : model;
+            return new Days(source.dtsMedian(), source.dtsP25(), source.dtsP75());
+        }
 
-    private static String formatPrice(BigDecimal price) {
-        return formatNumber(price.longValue()) + " €";
-    }
-
-    private static String formatNumber(long value) {
-        // European style with a no-break space (U+00A0) as thousands separator: 12 500
-        DecimalFormatSymbols symbols = new DecimalFormatSymbols(Locale.ROOT);
-        symbols.setGroupingSeparator(' ');
-        return new DecimalFormat("#,##0", symbols).format(value);
+        String line(String lead) {
+            if (median == null) {
+                return null;
+            }
+            String range = p25 != null && p75 != null ? " (между " + p25 + " и " + p75 + ")" : "";
+            return lead + " ~" + EmailFormat.days(median) + range;
+        }
     }
 }

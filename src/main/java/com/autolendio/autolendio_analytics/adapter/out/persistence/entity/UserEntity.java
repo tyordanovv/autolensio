@@ -91,11 +91,23 @@ public class UserEntity {
     @Column(name = "last_login_at")
     private Instant lastLoginAt;
 
+    @Column(name = "last_seen_at")
+    private Instant lastSeenAt;
+
+    @Column(name = "email_verified_at")
+    private Instant emailVerifiedAt;
+
     @Column(name = "marketing_consent", nullable = false)
     private boolean marketingConsent;
 
     @Column(name = "marketing_consent_updated_at")
     private Instant marketingConsentUpdatedAt;
+
+    @Column(name = "service_notifications", nullable = false)
+    private boolean serviceNotifications = true;
+
+    @Column(name = "service_notifications_updated_at")
+    private Instant serviceNotificationsUpdatedAt;
 
     @Column(name = "terms_accepted_at")
     private Instant termsAcceptedAt;

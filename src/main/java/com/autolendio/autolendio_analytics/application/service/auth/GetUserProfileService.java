@@ -120,6 +120,8 @@ public class GetUserProfileService implements GetUserProfileUseCase {
                 completedOnboardingTours,
                 user.isMarketingConsent(),
                 user.getMarketingConsentUpdatedAt(),
+                user.isServiceNotifications(),
+                user.getLastSeenAt(),
                 user.getTermsAcceptedAt(),
                 user.getTermsVersion(),
                 modelsUsedThisMonth,

@@ -5,5 +5,7 @@ import java.time.Instant;
 public record EmailPreferencesView(
         String email,
         boolean marketingConsent,
-        Instant marketingConsentUpdatedAt
+        Instant marketingConsentUpdatedAt,
+        boolean serviceNotifications,
+        Instant serviceNotificationsUpdatedAt
 ) {}

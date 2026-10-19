@@ -59,7 +59,7 @@ class BestSellerCampaignServiceTest {
         when(queryPort.findByPeriod(PERIOD)).thenReturn(Optional.empty());
         when(rankingQueryPort.findFastestMover()).thenReturn(Optional.of(
                 FastestMoverStory.builder().make("VW").model("Golf").generation("Mk7")
-                        .avgDaysToSell(9).soldCount(12).build()));
+                        .medianDaysToSell(9).soldCount(12).build()));
         when(rankingQueryPort.findLongestStayer()).thenReturn(Optional.empty());
         when(emailTemplates.render(eq(PERIOD), any(), any()))
                 .thenReturn(new CampaignContent("Best sellers subject", "<html>body</html>"));

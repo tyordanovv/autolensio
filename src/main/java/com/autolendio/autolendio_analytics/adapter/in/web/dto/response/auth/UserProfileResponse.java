@@ -37,6 +37,9 @@ public record UserProfileResponse(
         boolean marketingConsent,
         @JsonFormat(pattern = "yyyy-MM-dd'T'HH:mm:ss'Z'", timezone = "UTC")
         Instant marketingConsentUpdatedAt,
+        boolean serviceNotifications,
+        @JsonFormat(pattern = "yyyy-MM-dd'T'HH:mm:ss'Z'", timezone = "UTC")
+        Instant lastSeenAt,
         @JsonFormat(pattern = "yyyy-MM-dd'T'HH:mm:ss'Z'", timezone = "UTC")
         Instant termsAcceptedAt,
         String termsVersion,
@@ -68,6 +71,8 @@ public record UserProfileResponse(
                 .completedOnboardingTours(view.completedOnboardingTours())
                 .marketingConsent(view.marketingConsent())
                 .marketingConsentUpdatedAt(view.marketingConsentUpdatedAt())
+                .serviceNotifications(view.serviceNotifications())
+                .lastSeenAt(view.lastSeenAt())
                 .termsAcceptedAt(view.termsAcceptedAt())
                 .termsVersion(view.termsVersion())
                 .modelsUsedThisMonth(view.modelsUsedThisMonth())

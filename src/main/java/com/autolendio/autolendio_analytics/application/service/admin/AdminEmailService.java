@@ -3,6 +3,7 @@ package com.autolendio.autolendio_analytics.application.service.admin;
 import com.autolendio.autolendio_analytics.application.dto.adminemail.AdminEmailHistoryView;
 import com.autolendio.autolendio_analytics.application.dto.adminemail.SendAdminEmailCommand;
 import com.autolendio.autolendio_analytics.application.dto.adminemail.SendAdminEmailResult;
+import com.autolendio.autolendio_analytics.application.email.EmailBrand;
 import com.autolendio.autolendio_analytics.domain.model.admin.AdminEmail;
 import com.autolendio.autolendio_analytics.domain.model.admin.AdminEmailRecipient;
 import com.autolendio.autolendio_analytics.domain.model.auth.User;
@@ -13,6 +14,7 @@ import com.autolendio.autolendio_analytics.domain.port.out.admin.AdminEmailQuery
 import com.autolendio.autolendio_analytics.domain.port.out.auth.UserQueryPort;
 import com.autolendio.autolendio_analytics.domain.model.system.EmailMessage;
 import com.autolendio.autolendio_analytics.domain.port.out.system.EmailNotificationPort;
+import com.autolendio.autolendio_analytics.domain.port.out.system.LifecycleEmailLogPort;
 import com.autolendio.autolendio_analytics.infrastructure.exception.NotFoundException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -35,6 +37,7 @@ public class AdminEmailService implements AdminEmailUseCase, TrackEmailOpenUseCa
     private final AdminEmailQueryPort queryPort;
     private final AdminEmailDispatcher dispatcher;
     private final EmailNotificationPort emailNotificationPort;
+    private final LifecycleEmailLogPort lifecycleEmailLogPort;
 
     @Override
     public SendAdminEmailResult send(SendAdminEmailCommand command) {
@@ -64,7 +67,9 @@ public class AdminEmailService implements AdminEmailUseCase, TrackEmailOpenUseCa
         emailNotificationPort.sendSync(new EmailMessage(
                 to,
                 "[TEST] " + EmailPersonalization.text(subject, admin),
-                EmailPersonalization.html(htmlBody, admin)));
+                // Real token, so the preferences links in a test copy work instead of 404ing.
+                EmailPersonalization.html(htmlBody, admin)
+                        .replace(EmailBrand.UNSUBSCRIBE_TOKEN, admin.getUnsubscribeToken())));
         log.info("Admin {} sent a test copy of '{}' to themselves", adminUserId, subject);
         return to;
     }
@@ -80,6 +85,8 @@ public class AdminEmailService implements AdminEmailUseCase, TrackEmailOpenUseCa
         if (command.sendToAllActive()) {
             candidates = userQueryPort.findAll().stream()
                     .filter(User::isActive)
+                    // Dealer-only campaigns (market news) mean nothing to a transport company.
+                    .filter(user -> !command.dealersOnly() || !user.isCarrier())
                     .toList();
         } else {
             Set<String> requestedIds = new HashSet<>(command.recipientUserIds());
@@ -162,6 +169,17 @@ public class AdminEmailService implements AdminEmailUseCase, TrackEmailOpenUseCa
     @Override
     public void trackOpen(String trackingToken) {
         // Silently ignores unknown tokens — never reveal token validity to anonymous callers.
-        commandPort.markOpenedIfFirst(trackingToken, Instant.now());
+        Instant now = Instant.now();
+        if (!lifecycleEmailLogPort.markOpened(trackingToken, now)) {
+            commandPort.markOpenedIfFirst(trackingToken, now);
+        }
+    }
+
+    @Override
+    public void trackClick(String trackingToken) {
+        Instant now = Instant.now();
+        if (!lifecycleEmailLogPort.markClicked(trackingToken, now)) {
+            commandPort.markClickedIfFirst(trackingToken, now);
+        }
     }
 }

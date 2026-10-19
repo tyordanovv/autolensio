@@ -2,6 +2,7 @@ package com.autolendio.autolendio_analytics.application.service.auth;
 
 import com.autolendio.autolendio_analytics.application.dto.auth.VerifyEmailCommand;
 import com.autolendio.autolendio_analytics.domain.exception.auth.AuthenticationException;
+import com.autolendio.autolendio_analytics.domain.exception.auth.EmailAlreadyVerifiedException;
 import com.autolendio.autolendio_analytics.domain.exception.auth.InvalidOrExpiredTokenException;
 import com.autolendio.autolendio_analytics.domain.model.auth.AuthResult;
 import com.autolendio.autolendio_analytics.domain.model.auth.EmailVerificationToken;
@@ -34,11 +35,20 @@ public class VerifyEmailService implements VerifyEmailUseCase {
     @Override
     public AuthResult verifyEmail(VerifyEmailCommand command) {
         EmailVerificationToken token = tokenQueryPort.findByToken(command.token())
-                .filter(EmailVerificationToken::isValid)
                 .orElseThrow(InvalidOrExpiredTokenException::new);
 
         User user = userQueryPort.findById(token.getUserId())
                 .orElseThrow(() -> new AuthenticationException("User not found"));
+
+        if (!token.isValid()) {
+            // A second click on the same link is the common case here, not an attack: tell the
+            // person they are already in rather than that verification failed. Deliberately no
+            // new session — the link alone must not be a reusable login.
+            if (token.isUsed() && user.isEmailVerified()) {
+                throw new EmailAlreadyVerifiedException();
+            }
+            throw new InvalidOrExpiredTokenException();
+        }
 
         String pendingStorefrontUrl = user.getPendingStorefrontUrl();
         User verifiedUser = userQueryPort.save(user.withEmailVerified()
@@ -58,8 +68,21 @@ public class VerifyEmailService implements VerifyEmailUseCase {
                 jwtTokenProvider.getExpirationTime(),
                 verifiedUser.getId().value(),
                 verifiedUser.getEmail().value(),
-                verifiedUser.getAccountType()
+                verifiedUser.getAccountType(),
+                nextPath(verifiedUser, pendingStorefrontUrl)
         );
+    }
+
+    /**
+     * Verification is the moment onboarding either continues or stalls, so it lands the dealer on
+     * the next step rather than the generic dashboard: the garage that is already loading their
+     * cars, or the import dialog when they gave no storefront. Carriers have no garage.
+     */
+    static String nextPath(User user, String pendingStorefrontUrl) {
+        if (user.isCarrier()) {
+            return null;
+        }
+        return pendingStorefrontUrl != null ? "/garage" : "/garage?import=1";
     }
 
     /**
@@ -68,7 +91,7 @@ public class VerifyEmailService implements VerifyEmailUseCase {
      * succeeds, and must not race this transaction's save of the same row.
      *
      * <p>Failure-isolated: a scraper outage or a dead link must never fail email verification.
-     * The pending link is cleared either way — the dealer can rerun the import from the garage,
+     * The pending link is cleared either way â the dealer can rerun the import from the garage,
      * which shows its progress and outcome.
      */
     private void startImportAfterCommit(String userId, String storefrontUrl) {

@@ -216,7 +216,7 @@ public interface CarOfferAnalyticsRepository extends JpaRepository<CarOfferEntit
             model,
             computed_generation,
             COUNT(*) FILTER (WHERE sold_valid) AS sold_count,
-            AVG(days_to_sell) FILTER (WHERE sold_valid) AS avg_days_to_sell,
+            PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY days_to_sell) FILTER (WHERE sold_valid) AS median_days_to_sell,
             PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY last_price) FILTER (WHERE sold_valid) AS price_median
           FROM base
           GROUP BY make, model, computed_generation
@@ -227,12 +227,12 @@ public interface CarOfferAnalyticsRepository extends JpaRepository<CarOfferEntit
             b.make,
             b.model,
             b.computed_generation,
-            CASE WHEN COUNT(*) FILTER (WHERE b.sold_valid AND b.last_price <= m.price_median * (1 + :nearMedianBandPct)) >= 2
-              THEN AVG(b.days_to_sell) FILTER (WHERE b.sold_valid AND b.last_price <= m.price_median * (1 + :nearMedianBandPct))
-            END AS near_median_avg_days,
-            CASE WHEN COUNT(*) FILTER (WHERE b.sold_valid AND b.last_price > m.price_median * (1 + :nearMedianBandPct)) >= 2
-              THEN AVG(b.days_to_sell) FILTER (WHERE b.sold_valid AND b.last_price > m.price_median * (1 + :nearMedianBandPct))
-            END AS above_median_avg_days
+            CASE WHEN COUNT(*) FILTER (WHERE b.sold_valid AND b.last_price <= m.price_median * (1 + :nearMedianBandPct)) >= 5
+              THEN PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY b.days_to_sell) FILTER (WHERE b.sold_valid AND b.last_price <= m.price_median * (1 + :nearMedianBandPct))
+            END AS near_median_days,
+            CASE WHEN COUNT(*) FILTER (WHERE b.sold_valid AND b.last_price > m.price_median * (1 + :nearMedianBandPct)) >= 5
+              THEN PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY b.days_to_sell) FILTER (WHERE b.sold_valid AND b.last_price > m.price_median * (1 + :nearMedianBandPct))
+            END AS above_median_days
           FROM base b
           JOIN medians m
             ON m.make = b.make AND m.model = b.model AND m.computed_generation = b.computed_generation
@@ -243,14 +243,14 @@ public interface CarOfferAnalyticsRepository extends JpaRepository<CarOfferEntit
           m.model,
           m.computed_generation AS computedGeneration,
           m.sold_count AS soldCount,
-          ROUND(m.avg_days_to_sell) AS avgDaysToSell,
+          ROUND(m.median_days_to_sell) AS medianDaysToSell,
           m.price_median AS priceMedian,
-          ROUND(bk.near_median_avg_days) AS nearMedianAvgDays,
-          ROUND(bk.above_median_avg_days) AS aboveMedianAvgDays
+          ROUND(bk.near_median_days) AS nearMedianDays,
+          ROUND(bk.above_median_days) AS aboveMedianDays
         FROM medians m
         JOIN buckets bk
           ON bk.make = m.make AND bk.model = m.model AND bk.computed_generation = m.computed_generation
-        ORDER BY m.avg_days_to_sell ASC
+        ORDER BY m.median_days_to_sell ASC
         LIMIT 1
         """, nativeQuery = true)
     List<FastestMoverProjection> findFastestMover(
@@ -262,7 +262,9 @@ public interface CarOfferAnalyticsRepository extends JpaRepository<CarOfferEntit
      * The monthly campaign's "long-stayer" story: active listings (never sold-side) grouped by
      * generation, counting how many have sat for at least {@code staleDaysThreshold} days
      * ({@code staleCount}, gated by {@code minStaleCount} so a single old listing doesn't get
-     * called out by name) and how their average price compares to the generation's overall active
+     * called out by name) out of how many are live ({@code activeCount}, gated by
+     * {@code minActiveCount}). Ranked by the stale <b>share</b>, not the stale count: by count the
+     * model with the most listings wins nearly every month, which says "popular", not "stuck" and how their average price compares to the generation's overall active
      * price median ({@code priceGapPct} — positive means the stale ones are priced above the rest
      * of current inventory). No sold-side window applies; "active" is current by definition, same
      * as the rest of this class's active-side queries.
@@ -293,27 +295,29 @@ public interface CarOfferAnalyticsRepository extends JpaRepository<CarOfferEntit
             model,
             computed_generation,
             COUNT(*) FILTER (WHERE days_listed >= :staleDaysThreshold) AS stale_count,
-            MAX(days_listed) FILTER (WHERE days_listed >= :staleDaysThreshold) AS max_days_listed,
+            COUNT(*) AS active_count,
             PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY last_price) AS active_price_median,
             AVG(last_price) FILTER (WHERE days_listed >= :staleDaysThreshold) AS stale_avg_price
           FROM active
           GROUP BY make, model, computed_generation
           HAVING COUNT(*) FILTER (WHERE days_listed >= :staleDaysThreshold) >= :minStaleCount
+             AND COUNT(*) >= :minActiveCount
         )
         SELECT
           make,
           model,
           computed_generation AS computedGeneration,
           stale_count AS staleCount,
-          max_days_listed AS maxDaysListed,
+          active_count AS activeCount,
           ROUND((stale_avg_price - active_price_median) / NULLIF(active_price_median, 0) * 100) AS priceGapPct
         FROM gen_stats
-        ORDER BY stale_count DESC, max_days_listed DESC
+        ORDER BY stale_count::NUMERIC / active_count DESC, stale_count DESC
         LIMIT 1
         """, nativeQuery = true)
     List<LongStayerProjection> findLongestStayer(
             @Param("staleDaysThreshold") int staleDaysThreshold,
-            @Param("minStaleCount") int minStaleCount);
+            @Param("minStaleCount") int minStaleCount,
+            @Param("minActiveCount") int minActiveCount);
 
     /**
      * Sold offers for the detail page. Same 90-day delist window and ≥2-day lifetime

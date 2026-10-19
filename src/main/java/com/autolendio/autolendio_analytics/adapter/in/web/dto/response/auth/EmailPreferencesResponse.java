@@ -11,13 +11,18 @@ public record EmailPreferencesResponse(
         String email,
         boolean marketingConsent,
         @JsonFormat(pattern = "yyyy-MM-dd'T'HH:mm:ss'Z'", timezone = "UTC")
-        Instant marketingConsentUpdatedAt
+        Instant marketingConsentUpdatedAt,
+        boolean serviceNotifications,
+        @JsonFormat(pattern = "yyyy-MM-dd'T'HH:mm:ss'Z'", timezone = "UTC")
+        Instant serviceNotificationsUpdatedAt
 ) {
     public static EmailPreferencesResponse from(EmailPreferencesView view) {
         return EmailPreferencesResponse.builder()
                 .email(view.email())
                 .marketingConsent(view.marketingConsent())
                 .marketingConsentUpdatedAt(view.marketingConsentUpdatedAt())
+                .serviceNotifications(view.serviceNotifications())
+                .serviceNotificationsUpdatedAt(view.serviceNotificationsUpdatedAt())
                 .build();
     }
 }

@@ -5,6 +5,6 @@ public interface LongStayerProjection {
     String getModel();
     String getComputedGeneration();
     Long getStaleCount();
-    Integer getMaxDaysListed();
+    Long getActiveCount();
     Integer getPriceGapPct();
 }

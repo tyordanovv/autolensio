@@ -78,10 +78,10 @@ public class UserProfileController {
             @AuthenticationPrincipal CustomUserDetails userDetails,
             @Valid @RequestBody UpdateEmailPreferencesRequest request
     ) {
-        log.info("Updating email preferences for user: {}, marketingConsent={}",
-                userDetails.getUserId(), request.marketingConsent());
+        log.info("Updating email preferences for user: {}, marketingConsent={}, serviceNotifications={}",
+                userDetails.getUserId(), request.marketingConsent(), request.serviceNotifications());
 
-        return ResponseEntity.ok(EmailPreferencesResponse.from(
-                emailPreferencesUseCase.updateByUserId(userDetails.getUserId(), request.marketingConsent())));
+        return ResponseEntity.ok(EmailPreferencesResponse.from(emailPreferencesUseCase.updateByUserId(
+                userDetails.getUserId(), request.marketingConsent(), request.serviceNotifications())));
     }
 }

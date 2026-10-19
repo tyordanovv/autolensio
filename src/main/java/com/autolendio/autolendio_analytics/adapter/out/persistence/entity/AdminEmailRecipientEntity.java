@@ -48,4 +48,7 @@ public class AdminEmailRecipientEntity {
 
     @Column(name = "opened_at")
     private Instant openedAt;
+
+    @Column(name = "clicked_at")
+    private Instant clickedAt;
 }

@@ -5,6 +5,7 @@ import com.autolendio.autolendio_analytics.application.dto.dealer.DealerImportSt
 import com.autolendio.autolendio_analytics.application.dto.dealer.DealerImportedOfferView;
 import com.autolendio.autolendio_analytics.domain.exception.car.ImportAlreadyRunningException;
 import com.autolendio.autolendio_analytics.domain.exception.system.ScraperUnavailableException;
+import com.autolendio.autolendio_analytics.domain.model.car.DealerImportFinished;
 import com.autolendio.autolendio_analytics.domain.model.car.StorefrontUrls;
 import com.autolendio.autolendio_analytics.domain.port.in.car.DealerOfferImportUseCase;
 import com.autolendio.autolendio_analytics.infrastructure.exception.NotFoundException;
@@ -21,6 +22,7 @@ import com.autolendio.autolendio_analytics.domain.port.out.car.StorefrontScrapeP
 import jakarta.annotation.PreDestroy;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 
 import java.time.Instant;
@@ -58,6 +60,7 @@ public class DealerOfferImportService implements DealerOfferImportUseCase {
     private final DealerImportedOfferCommandPort commandPort;
     private final DealerImportedOfferQueryPort queryPort;
     private final DealerStorefrontCommandPort storefrontCommandPort;
+    private final ApplicationEventPublisher eventPublisher;
     private final ExecutorService executor;
 
     private final ConcurrentHashMap<String, JobState> jobsByUser = new ConcurrentHashMap<>();
@@ -71,9 +74,11 @@ public class DealerOfferImportService implements DealerOfferImportUseCase {
             CarOfferCommandPort carOfferCommandPort,
             DealerImportedOfferCommandPort commandPort,
             DealerImportedOfferQueryPort queryPort,
-            DealerStorefrontCommandPort storefrontCommandPort
+            DealerStorefrontCommandPort storefrontCommandPort,
+            ApplicationEventPublisher eventPublisher
     ) {
         this(scrapePort, carOfferLookupPort, carOfferCommandPort, commandPort, queryPort, storefrontCommandPort,
+                eventPublisher,
                 Executors.newSingleThreadExecutor(runnable -> {
                     Thread thread = new Thread(runnable, "dealer-import-worker");
                     thread.setDaemon(true);
@@ -88,6 +93,7 @@ public class DealerOfferImportService implements DealerOfferImportUseCase {
             DealerImportedOfferCommandPort commandPort,
             DealerImportedOfferQueryPort queryPort,
             DealerStorefrontCommandPort storefrontCommandPort,
+            ApplicationEventPublisher eventPublisher,
             ExecutorService executor
     ) {
         this.scrapePort = scrapePort;
@@ -96,6 +102,7 @@ public class DealerOfferImportService implements DealerOfferImportUseCase {
         this.commandPort = commandPort;
         this.queryPort = queryPort;
         this.storefrontCommandPort = storefrontCommandPort;
+        this.eventPublisher = eventPublisher;
         this.executor = executor;
     }
 
@@ -229,6 +236,18 @@ public class DealerOfferImportService implements DealerOfferImportUseCase {
             state.error = userFacingError(e);
         } finally {
             state.finishedAt = Instant.now();
+            publishFinished(userId, storefrontUrl, state);
+        }
+    }
+
+    /** Failure-isolated: whoever listens (the lifecycle emails) must never break the import itself. */
+    private void publishFinished(String userId, String storefrontUrl, JobState state) {
+        try {
+            eventPublisher.publishEvent(new DealerImportFinished(userId, storefrontUrl,
+                    state.phase == DealerImportPhase.COMPLETED, state.totalListings, state.reserved,
+                    state.incompleteScan, state.error));
+        } catch (RuntimeException e) {
+            log.warn("Dealer '{}' import-finished listeners failed: {}", userId, e.getMessage(), e);
         }
     }
 

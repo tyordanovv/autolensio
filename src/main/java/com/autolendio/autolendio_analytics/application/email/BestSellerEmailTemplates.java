@@ -2,26 +2,34 @@ package com.autolendio.autolendio_analytics.application.email;
 
 import com.autolendio.autolendio_analytics.application.dto.bestseller.FastestMoverStory;
 import com.autolendio.autolendio_analytics.application.dto.bestseller.LongStayerStory;
+import com.autolendio.autolendio_analytics.application.email.EmailBrand.Footer;
+import com.autolendio.autolendio_analytics.application.email.EmailContext.Utm;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
-import java.math.BigDecimal;
-import java.text.DecimalFormat;
-import java.text.DecimalFormatSymbols;
 import java.time.YearMonth;
-import java.util.Locale;
 import java.util.Optional;
 
+import static com.autolendio.autolendio_analytics.application.email.EmailBrand.button;
+import static com.autolendio.autolendio_analytics.application.email.EmailBrand.callout;
 import static com.autolendio.autolendio_analytics.application.email.EmailBrand.esc;
+import static com.autolendio.autolendio_analytics.application.email.EmailBrand.eyebrow;
+import static com.autolendio.autolendio_analytics.application.email.EmailBrand.h1;
+import static com.autolendio.autolendio_analytics.application.email.EmailBrand.h2;
+import static com.autolendio.autolendio_analytics.application.email.EmailBrand.p;
+import static com.autolendio.autolendio_analytics.application.email.EmailBrand.secondaryLink;
+import static com.autolendio.autolendio_analytics.application.email.EmailBrand.strong;
 
 /**
- * Builds the monthly market-movers campaign HTML: a contrast-pairing story (the fastest-selling
- * generation this month vs. the generation with the most active listings stuck past the
- * stale-days threshold) rather than a ranked table. Same layout language as
- * {@link ConsumerReportEmailTemplates} (plain text-block HTML, {@link EmailBrand#esc(String)} on every
- * dynamic string). Unlike that class, there is no single recipient at render time — this produces
- * the {@link CampaignContent} that {@code BestSellerCampaignService} persists as a DRAFT, not an
- * {@code EmailMessage}.
+ * Builds the monthly market-movers campaign: the fastest-selling generation of the month next to
+ * the one with the largest share of stale listings, closing on the dealer's own garage. The
+ * output is persisted as a DRAFT {@link CampaignContent} and later sent through the admin email
+ * dispatcher, which resolves the {@code {{firstName}}} and {@value EmailBrand#UNSUBSCRIBE_TOKEN}
+ * placeholders per recipient.
+ *
+ * <p>Every number has to survive a dealer checking it: days are medians, the long-stayer is
+ * stated as "N of M listings", and nothing compares one model's typical figure with another
+ * model's extreme one (the old closing line did exactly that).
  */
 @Component
 public class BestSellerEmailTemplates {
@@ -34,158 +42,90 @@ public class BestSellerEmailTemplates {
     public record CampaignContent(String subject, String html) {
     }
 
-    private final String logoUrl;
-    private final String frontendUrl;
+    private final EmailContext ctx;
+    private final int staleDaysThreshold;
+    private final String signatureName;
 
     public BestSellerEmailTemplates(
-            @Value("${app.mail.logo-url:}") String logoUrl,
-            @Value("${app.frontend-url}") String frontendUrl) {
-        this.logoUrl = logoUrl;
-        this.frontendUrl = frontendUrl;
+            EmailContext ctx,
+            @Value("${analytics.market-movers.stale-days-threshold:90}") int staleDaysThreshold,
+            @Value("${app.mail.signature-name:Екипът на Autolensio}") String signatureName) {
+        this.ctx = ctx;
+        this.staleDaysThreshold = staleDaysThreshold;
+        this.signatureName = signatureName;
     }
 
     public CampaignContent render(String period, Optional<FastestMoverStory> fastest, Optional<LongStayerStory> stayer) {
-        String monthLabel = monthLabel(period);
-        String subject = subject(monthLabel, fastest, stayer);
-        return new CampaignContent(subject, buildHtml(monthLabel, fastest, stayer));
-    }
+        YearMonth month = YearMonth.parse(period);
+        String monthName = BG_MONTHS[month.getMonthValue() - 1];
+        Utm utm = Utm.of("mkt", "market_movers_" + period);
 
-    private String buildHtml(String monthLabel, Optional<FastestMoverStory> fastest, Optional<LongStayerStory> stayer) {
-        return EmailBrand.documentOpen("Пазарни движения")
-                + EmailBrand.header(logoUrl)
-                + """
-                <tr>
-                  <td style="padding:40px;">
-                    <h2 style="margin:0 0 24px;color:%s;font-size:20px;font-weight:600;">Пазарни движения през %s</h2>
-                """.formatted(EmailBrand.INK, esc(monthLabel))
-                + storiesSection(fastest, stayer)
-                + dashboardLink()
-                + """
-                  </td>
-                </tr>
-                """
-                + EmailBrand.footer(null)
-                + EmailBrand.documentClose();
-    }
+        StringBuilder body = new StringBuilder()
+                .append(eyebrow("Месечен преглед · " + monthName + " " + month.getYear()))
+                .append(h1("Пазарът през " + monthName))
+                .append(p("Здравейте, {{firstName|колега}}!", 20));
 
-    private static String storiesSection(Optional<FastestMoverStory> fastest, Optional<LongStayerStory> stayer) {
         if (fastest.isEmpty() && stayer.isEmpty()) {
-            return """
-                    <p style="margin:0;color:%s;font-size:14px;">Няма достатъчно данни за история този месец.</p>
-                    """.formatted(EmailBrand.MUTED_TEXT);
+            body.append(p("Този месец няма модел с достатъчно продажби, за да го посочим с име. Ще пишем пак следващия месец."));
         }
-        StringBuilder html = new StringBuilder();
-        fastest.ifPresent(story -> html.append(fastestMoverStory(story)));
-        stayer.ifPresent(story -> html.append(longStayerStory(story)));
-        if (fastest.isPresent() && stayer.isPresent()) {
-            html.append(bridgeLine(fastest.get(), stayer.get()));
+        fastest.ifPresent(story -> body.append(fastestMover(story, utm)));
+        stayer.ifPresent(story -> body.append(longStayer(story)));
+
+        body.append(callout(EmailBrand.Tone.NEUTRAL, "<strong>А вашите коли?</strong> Гаражът показва за всяка дали е "
+                        + "на пазарна цена и дали стои по-дълго от конкуренцията."))
+                .append(button(ctx.app("/garage", utm.content("garage")), "Вижте колите си"))
+                .append(p("Поздрави,<br>" + esc(signatureName), 24));
+
+        String html = EmailBrand.page(ctx, "Пазарът през " + monthName, preheader(fastest, stayer), body.toString(),
+                Footer.marketing("Получавате този преглед, защото сте се абонирали за пазарни новини от Autolensio. "
+                        + "Отговорете — четем всичко."));
+        return new CampaignContent("Какво се продаде най-бързо през " + monthName, html);
+    }
+
+    private String fastestMover(FastestMoverStory story, Utm utm) {
+        String price = story.priceMedian() != null
+                ? ", на цена около " + EmailFormat.eur(story.priceMedian())
+                : "";
+        StringBuilder html = new StringBuilder()
+                .append(h2("Най-бързо продавана"))
+                .append(p(strong(label(story.make(), story.model(), story.generation()))
+                        + " — обикновено <strong>" + EmailFormat.days(story.medianDaysToSell())
+                        + "</strong> от обявата до продажбата" + price + " (по " + story.soldCount() + " продажби).", 10));
+        if (story.nearMedianDays() != null && story.aboveMedianDays() != null
+                && story.aboveMedianDays() > story.nearMedianDays()) {
+            html.append(callout(EmailBrand.Tone.NEUTRAL, "Обявените около тази цена тръгват за ~"
+                    + EmailFormat.days(story.nearMedianDays()) + ", по-скъпите — за ~"
+                    + EmailFormat.days(story.aboveMedianDays()) + "."));
+        }
+        if (story.generation() != null && !story.generation().isBlank()) {
+            String path = "/analytics/" + EmailContext.pathSegment(story.make()) + "/"
+                    + EmailContext.pathSegment(story.model()) + "/" + EmailContext.pathSegment(story.generation());
+            html.append(secondaryLink(ctx.app(path, utm.content("fastest")), "Вижте модела →"));
         }
         return html.toString();
     }
 
-    private static String fastestMoverStory(FastestMoverStory story) {
-        String priceClause = story.priceMedian() != null
-                ? ", при цена около " + formatPrice(story.priceMedian())
+    private String longStayer(LongStayerStory story) {
+        String gap = story.priceGapPct() != null && story.priceGapPct() > 0
+                ? " Застоялите са средно с " + story.priceGapPct() + "% по-скъпи от останалите."
                 : "";
-        String narrative = """
-                <p style="margin:0 0 12px;color:%s;font-size:15px;line-height:1.6;">
-                  <strong>%s %s%s</strong> върви като топъл хляб този месец — средно <strong>%d дни</strong> от обявяване до продажба%s.
-                </p>
-                """.formatted(
-                EmailBrand.INK,
-                esc(story.make()), esc(story.model()), generationSuffix(story.generation()),
-                story.avgDaysToSell(), priceClause);
-
-        String tip = "";
-        if (story.nearMedianAvgDays() != null && story.aboveMedianAvgDays() != null
-                && story.aboveMedianAvgDays() > story.nearMedianAvgDays()) {
-            tip = tipBox("Ако имате " + esc(story.model()) + " в наличност, вижте на каква цена се продават последните — колите близо до "
-                    + story.nearMedianAvgDays() + " дни, срещу " + story.aboveMedianAvgDays()
-                    + " дни при по-скъпо обявените. Надценяването дори с малко го задържа по-дълго на пазара.");
-        }
-        return narrative + tip;
+        return h2("Най-много застояли")
+                + p(strong(label(story.make(), story.model(), story.generation())) + " — " + story.staleCount()
+                + " от " + story.activeCount() + " обяви (" + story.stalePct() + "%) стоят над "
+                + EmailFormat.days(staleDaysThreshold) + "." + gap, 20);
     }
 
-    private static String longStayerStory(LongStayerStory story) {
-        String priceGapClause = story.priceGapPct() != null && story.priceGapPct() > 0
-                ? ", с около " + story.priceGapPct() + "% по-висока цена от подобните им обяви"
-                : "";
-        String narrative = """
-                <p style="margin:0 0 12px;color:%s;font-size:15px;line-height:1.6;">
-                  Друга картина при <strong>%s %s%s</strong> — %d обяви стоят вече над <strong>%d дни</strong>%s.
-                </p>
-                """.formatted(
-                EmailBrand.INK,
-                esc(story.make()), esc(story.model()), generationSuffix(story.generation()),
-                story.staleCount(), story.maxDaysListed(), priceGapClause);
-
-        String tip = tipBox("Кола, която стои повече от 2–3 месеца без интерес, обикновено вика за нова цена.");
-        return narrative + tip;
+    private String preheader(Optional<FastestMoverStory> fastest, Optional<LongStayerStory> stayer) {
+        StringBuilder text = new StringBuilder();
+        fastest.ifPresent(story -> text.append(story.model()).append(" тръгва за ")
+                .append(EmailFormat.days(story.medianDaysToSell())).append(". "));
+        stayer.ifPresent(story -> text.append("При ").append(story.model()).append(" ").append(story.stalePct())
+                .append("% от обявите стоят над ").append(EmailFormat.days(staleDaysThreshold)).append("."));
+        return text.isEmpty() ? "Какво се продава бързо и какво стои на пазара." : text.toString().trim();
     }
 
-    private static String bridgeLine(FastestMoverStory fastest, LongStayerStory stayer) {
-        return """
-                <p style="margin:20px 0 0;color:%s;font-size:15px;font-weight:600;line-height:1.6;">
-                  Разликата между %d и %d дни най-често е само цената.
-                </p>
-                """.formatted(EmailBrand.BODY_TEXT, fastest.avgDaysToSell(), stayer.maxDaysListed());
-    }
-
-    private static String tipBox(String text) {
-        return EmailBrand.note("<strong>Съвет:</strong> " + text);
-    }
-
-    private static String generationSuffix(String generation) {
-        return generation == null || generation.isBlank() ? "" : " (" + esc(generation) + ")";
-    }
-
-    private String dashboardLink() {
-        return """
-                <p style="margin:8px 0 0;font-size:14px;">
-                  <a href="%s/dashboard" style="color:%s;text-decoration:none;font-weight:600;">Виж пълните данни в твоя dashboard &rarr;</a>
-                </p>
-                """.formatted(esc(frontendUrl), EmailBrand.BLUE);
-    }
-
-    private static String subject(String monthLabel, Optional<FastestMoverStory> fastest, Optional<LongStayerStory> stayer) {
-        if (fastest.isPresent() && stayer.isPresent()) {
-            return label(fastest.get()) + " се продава за " + fastest.get().avgDaysToSell() + " дни. "
-                    + label(stayer.get()) + " чака вече " + monthsLabel(stayer.get().maxDaysListed());
-        }
-        if (fastest.isPresent()) {
-            return label(fastest.get()) + " се продава само за " + fastest.get().avgDaysToSell() + " дни този месец";
-        }
-        if (stayer.isPresent()) {
-            return label(stayer.get()) + " чака купувач вече " + monthsLabel(stayer.get().maxDaysListed());
-        }
-        return "Пазарни движения през " + monthLabel;
-    }
-
-    private static String label(FastestMoverStory story) {
-        return story.make() + " " + story.model();
-    }
-
-    private static String label(LongStayerStory story) {
-        return story.make() + " " + story.model();
-    }
-
-    private static String monthsLabel(int days) {
-        int months = Math.max(1, Math.round(days / 30f));
-        return months + (months == 1 ? " месец" : " месеца");
-    }
-
-    private static String monthLabel(String period) {
-        YearMonth yearMonth = YearMonth.parse(period);
-        return BG_MONTHS[yearMonth.getMonthValue() - 1] + " " + yearMonth.getYear();
-    }
-
-    private static String formatPrice(BigDecimal price) {
-        return formatNumber(price.longValue()) + " €";
-    }
-
-    private static String formatNumber(long value) {
-        DecimalFormatSymbols symbols = new DecimalFormatSymbols(Locale.ROOT);
-        symbols.setGroupingSeparator(' ');
-        return new DecimalFormat("#,##0", symbols).format(value);
+    private static String label(String make, String model, String generation) {
+        String suffix = generation == null || generation.isBlank() ? "" : " (" + esc(generation) + ")";
+        return esc(make) + " " + esc(model) + suffix;
     }
 }

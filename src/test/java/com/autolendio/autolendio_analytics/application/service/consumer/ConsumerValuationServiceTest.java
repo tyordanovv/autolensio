@@ -7,6 +7,7 @@ import com.autolendio.autolendio_analytics.application.dto.model.ActiveCarRaw;
 import com.autolendio.autolendio_analytics.application.dto.model.CarOfferFilterQuery;
 import com.autolendio.autolendio_analytics.application.dto.model.SoldCarRaw;
 import com.autolendio.autolendio_analytics.application.email.ConsumerReportEmailTemplates;
+import com.autolendio.autolendio_analytics.application.email.EmailContext;
 import com.autolendio.autolendio_analytics.application.service.analytics.ConfigStatsFactory;
 import com.autolendio.autolendio_analytics.application.service.analytics.SoldCarAnalyticsCalculator;
 import com.autolendio.autolendio_analytics.domain.model.car.CarGeneration;
@@ -65,7 +66,7 @@ class ConsumerValuationServiceTest {
                         250_000,
                         300_000),
                 new MarketPriceBandResolver(8, 8.0),
-                new ConsumerReportEmailTemplates("", "https://autolensio.com"),
+                new ConsumerReportEmailTemplates(new EmailContext("", "https://dashboard.autolensio.com", "https://autolensio.com", "https://api.autolensio.com", "", "", "")),
                 emailPort);
     }
 
@@ -102,7 +103,8 @@ class ConsumerValuationServiceTest {
 
         ArgumentCaptor<EmailMessage> emailCaptor = ArgumentCaptor.forClass(EmailMessage.class);
         verify(emailPort).send(emailCaptor.capture());
-        assertEquals("Реалната цена на BMW 3 Series", emailCaptor.getValue().subject());
+        assertTrue(emailCaptor.getValue().subject().startsWith("BMW 3 Series"));
+        assertTrue(emailCaptor.getValue().htmlBody().contains("/kupuvam?utm_source=email"));
     }
 
     @Test
@@ -309,8 +311,8 @@ class ConsumerValuationServiceTest {
         service.requestSellValuation(withPs(150));
 
         String body = captureEmail().htmlBody();
-        assertFalse(body.contains("всички мощностни варианти"));   // no relaxation
-        assertTrue(body.contains("150 к.с."));                     // power echoed in summary
+        assertFalse(body.contains("Включихме всички мощности"));   // no relaxation
+        assertTrue(body.contains("150\u00A0к.с."));                 // power echoed in summary
     }
 
     @Test
@@ -328,7 +330,7 @@ class ConsumerValuationServiceTest {
 
         service.requestSellValuation(withPs(150));
 
-        assertTrue(captureEmail().htmlBody().contains("всички мощностни варианти"));
+        assertTrue(captureEmail().htmlBody().contains("Включихме всички мощности"));
     }
 
     @Test
@@ -346,10 +348,10 @@ class ConsumerValuationServiceTest {
 
         String body = captureEmail().htmlBody();
         // 20 000 × 0.92 (default 8% negotiation discount) — the fake 25k sales must not headline
-        assertTrue(body.contains("18 400 €"));
-        assertFalse(body.contains("25 000 €"));
-        assertTrue(body.contains("текущите обяви"));
-        assertTrue(body.contains("ориентировъчна"));
+        assertTrue(body.contains("18\u00A0400\u00A0€"));
+        assertFalse(body.contains("25\u00A0000\u00A0€"));
+        assertTrue(body.contains("тръгнахме от обявите в момента"));
+        assertTrue(body.contains("ориентировъчно"));
     }
 
     @Test

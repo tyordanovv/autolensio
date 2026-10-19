@@ -29,12 +29,16 @@ public class UserEntityMapper {
                 .storefrontUrl(entity.getStorefrontUrl())
                 .pendingStorefrontUrl(entity.getPendingStorefrontUrl())
                 .emailVerified(entity.isEmailVerified())
+                .emailVerifiedAt(entity.getEmailVerifiedAt())
                 .isActive(entity.isActive())
                 .createdAt(entity.getCreatedAt())
                 .updatedAt(entity.getUpdatedAt())
                 .lastLoginAt(entity.getLastLoginAt())
+                .lastSeenAt(entity.getLastSeenAt())
                 .marketingConsent(entity.isMarketingConsent())
                 .marketingConsentUpdatedAt(entity.getMarketingConsentUpdatedAt())
+                .serviceNotifications(entity.isServiceNotifications())
+                .serviceNotificationsUpdatedAt(entity.getServiceNotificationsUpdatedAt())
                 .termsAcceptedAt(entity.getTermsAcceptedAt())
                 .termsVersion(entity.getTermsVersion())
                 .unsubscribeToken(entity.getUnsubscribeToken())
@@ -66,12 +70,16 @@ public class UserEntityMapper {
         entity.setStorefrontUrl(domain.getStorefrontUrl());
         entity.setPendingStorefrontUrl(domain.getPendingStorefrontUrl());
         entity.setEmailVerified(domain.isEmailVerified());
+        entity.setEmailVerifiedAt(domain.getEmailVerifiedAt());
         entity.setActive(domain.isActive());
         entity.setCreatedAt(domain.getCreatedAt());
         entity.setUpdatedAt(domain.getUpdatedAt());
         entity.setLastLoginAt(domain.getLastLoginAt());
+        entity.setLastSeenAt(domain.getLastSeenAt());
         entity.setMarketingConsent(domain.isMarketingConsent());
         entity.setMarketingConsentUpdatedAt(domain.getMarketingConsentUpdatedAt());
+        entity.setServiceNotifications(domain.isServiceNotifications());
+        entity.setServiceNotificationsUpdatedAt(domain.getServiceNotificationsUpdatedAt());
         entity.setTermsAcceptedAt(domain.getTermsAcceptedAt());
         entity.setTermsVersion(domain.getTermsVersion());
         entity.setUnsubscribeToken(domain.getUnsubscribeToken());

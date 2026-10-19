@@ -17,6 +17,8 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import com.autolendio.autolendio_analytics.domain.exception.auth.EmailAlreadyVerifiedException;
+import com.autolendio.autolendio_analytics.domain.exception.auth.InvalidOrExpiredTokenException;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
@@ -26,6 +28,7 @@ import java.util.Optional;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
@@ -75,6 +78,48 @@ class VerifyEmailServiceTest {
         when(tokenQueryPort.findByToken("tok")).thenReturn(Optional.of(token));
         when(userQueryPort.findById("user-1")).thenReturn(Optional.of(user));
         when(userQueryPort.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
+    }
+
+    @Test
+    void landsADealerWithAStorefrontOnTheGarageThatIsLoading() {
+        givenVerificationOf(unverifiedUser("https://superauto.mobile.bg"));
+
+        assertEquals("/garage", service.verifyEmail(new VerifyEmailCommand("tok")).nextPath());
+    }
+
+    @Test
+    void landsADealerWithoutAStorefrontOnTheImportDialog() {
+        givenVerificationOf(unverifiedUser(null));
+
+        assertEquals("/garage?import=1", service.verifyEmail(new VerifyEmailCommand("tok")).nextPath());
+    }
+
+    @Test
+    void stampsTheVerificationTime() {
+        givenVerificationOf(unverifiedUser(null));
+
+        service.verifyEmail(new VerifyEmailCommand("tok"));
+
+        verify(userQueryPort).save(argThat(saved -> saved.isEmailVerified() && saved.getEmailVerifiedAt() != null));
+    }
+
+    @Test
+    void aReusedLinkForAVerifiedAccountSaysSoInsteadOfFailing() {
+        EmailVerificationToken used = EmailVerificationToken.create("user-1").markUsed();
+        when(tokenQueryPort.findByToken("tok")).thenReturn(Optional.of(used));
+        when(userQueryPort.findById("user-1")).thenReturn(Optional.of(unverifiedUser(null).withEmailVerified()));
+
+        assertThrows(EmailAlreadyVerifiedException.class, () -> service.verifyEmail(new VerifyEmailCommand("tok")));
+        verify(jwtTokenProvider, never()).generateToken(any());
+    }
+
+    @Test
+    void aReusedLinkForAnUnverifiedAccountIsStillInvalid() {
+        EmailVerificationToken used = EmailVerificationToken.create("user-1").markUsed();
+        when(tokenQueryPort.findByToken("tok")).thenReturn(Optional.of(used));
+        when(userQueryPort.findById("user-1")).thenReturn(Optional.of(unverifiedUser(null)));
+
+        assertThrows(InvalidOrExpiredTokenException.class, () -> service.verifyEmail(new VerifyEmailCommand("tok")));
     }
 
     @Test

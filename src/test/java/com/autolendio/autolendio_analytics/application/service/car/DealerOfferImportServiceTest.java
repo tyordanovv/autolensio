@@ -57,7 +57,7 @@ class DealerOfferImportServiceTest {
 
     private DealerOfferImportService serviceWithSynchronousExecutor() {
         return new DealerOfferImportService(scrapePort, lookupPort, carOfferCommandPort, commandPort, queryPort,
-                storefrontCommandPort, synchronousExecutor());
+                storefrontCommandPort, event -> { }, synchronousExecutor());
     }
 
     private static ExecutorService synchronousExecutor() {
@@ -352,7 +352,7 @@ class DealerOfferImportServiceTest {
 
         ExecutorService realExecutor = Executors.newSingleThreadExecutor();
         DealerOfferImportService service = new DealerOfferImportService(
-                scrapePort, lookupPort, carOfferCommandPort, commandPort, queryPort, storefrontCommandPort,
+                scrapePort, lookupPort, carOfferCommandPort, commandPort, queryPort, storefrontCommandPort, event -> { },
                 realExecutor);
 
         service.startImport("user-1", "u");
