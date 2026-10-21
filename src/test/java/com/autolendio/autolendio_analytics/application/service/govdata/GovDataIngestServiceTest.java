@@ -37,6 +37,8 @@ import static org.mockito.Mockito.*;
 @ExtendWith(MockitoExtension.class)
 class GovDataIngestServiceTest {
 
+    private final java.util.List<Object> published = new java.util.ArrayList<>();
+
     private static final String FIRST_REG_NAME = "10. Първоначално регистрирани ППС в страната по марка, модел и категория разделени на нови и употребявани";
 
     @Mock private RegistrationSourcePort source;
@@ -53,7 +55,7 @@ class GovDataIngestServiceTest {
     @BeforeEach
     void setUp() {
         service = new GovDataIngestService(source, commandPort, queryPort, aliases, eurostat, eurostatStore,
-                new DirectExecutor(), Clock.fixed(Instant.parse("2026-10-18T06:30:00Z"), ZoneOffset.UTC));
+                new DirectExecutor(), Clock.fixed(Instant.parse("2026-10-18T06:30:00Z"), ZoneOffset.UTC), published::add);
         lenient().when(source.listRegistrationDatasets()).thenReturn(datasets);
         lenient().when(source.fetchTable(anyString())).thenAnswer(inv -> tables.get(inv.<String>getArgument(0)));
         lenient().when(queryPort.findRecentSnapshots(anyInt())).thenReturn(List.of());
@@ -92,6 +94,8 @@ class GovDataIngestServiceTest {
         assertEquals(1, covered.getValue());
         assertEquals(743, flows.get(0).registrations());
         verify(aliases).suggestMissing();
+        // Market signals react to this, so new МВР data reaches the screen the same day.
+        assertEquals(List.of(new com.autolendio.autolendio_analytics.domain.model.govdata.GovDataIngested("TEST", 1)), published);
     }
 
     @Test

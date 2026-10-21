@@ -6,6 +6,7 @@ import com.autolendio.autolendio_analytics.application.dto.govdata.RegistrationF
 import com.autolendio.autolendio_analytics.application.dto.govdata.SnapshotPeriod;
 import com.autolendio.autolendio_analytics.application.dto.govdata.SnapshotRecord;
 import com.autolendio.autolendio_analytics.application.dto.govdata.SourceDataset;
+import com.autolendio.autolendio_analytics.domain.model.govdata.GovDataIngested;
 import com.autolendio.autolendio_analytics.domain.model.govdata.RegistrationMeasure;
 import com.autolendio.autolendio_analytics.domain.port.in.govdata.GovDataIngestUseCase;
 import com.autolendio.autolendio_analytics.domain.port.in.govdata.GovModelAliasAdminUseCase;
@@ -16,6 +17,7 @@ import com.autolendio.autolendio_analytics.domain.port.out.govdata.GovRegistrati
 import com.autolendio.autolendio_analytics.domain.port.out.govdata.RegistrationSourcePort;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 
 import java.time.Clock;
@@ -62,6 +64,7 @@ public class GovDataIngestService implements GovDataIngestUseCase {
     private final EurostatObservationPort eurostatStore;
     private final ExecutorService executor;
     private final Clock clock;
+    private final ApplicationEventPublisher events;
 
     private final AtomicBoolean running = new AtomicBoolean(false);
     private volatile RunState state = RunState.idle();
@@ -69,20 +72,21 @@ public class GovDataIngestService implements GovDataIngestUseCase {
     @Autowired
     public GovDataIngestService(RegistrationSourcePort source, GovRegistrationCommandPort commandPort,
                                 GovRegistrationQueryPort queryPort, GovModelAliasAdminUseCase aliases,
-                                EurostatSourcePort eurostat, EurostatObservationPort eurostatStore) {
+                                EurostatSourcePort eurostat, EurostatObservationPort eurostatStore,
+                                ApplicationEventPublisher events) {
         this(source, commandPort, queryPort, aliases, eurostat, eurostatStore,
                 Executors.newSingleThreadExecutor(runnable -> {
                     Thread thread = new Thread(runnable, "gov-data-ingest");
                     thread.setDaemon(true);
                     return thread;
                 }),
-                Clock.systemUTC());
+                Clock.systemUTC(), events);
     }
 
     GovDataIngestService(RegistrationSourcePort source, GovRegistrationCommandPort commandPort,
                          GovRegistrationQueryPort queryPort, GovModelAliasAdminUseCase aliases,
                          EurostatSourcePort eurostat, EurostatObservationPort eurostatStore,
-                         ExecutorService executor, Clock clock) {
+                         ExecutorService executor, Clock clock, ApplicationEventPublisher events) {
         this.source = source;
         this.commandPort = commandPort;
         this.queryPort = queryPort;
@@ -91,6 +95,7 @@ public class GovDataIngestService implements GovDataIngestUseCase {
         this.eurostatStore = eurostatStore;
         this.executor = executor;
         this.clock = clock;
+        this.events = events;
     }
 
     // ── use case ────────────────────────────────────────────────────────────
@@ -170,9 +175,11 @@ public class GovDataIngestService implements GovDataIngestUseCase {
 
         TableCache cache = new TableCache();
         String lastError = null;
+        int ingested = 0;
         for (Candidate target : targets) {
             try {
                 ingestOne(target, all, cache);
+                ingested++;
             } catch (RuntimeException e) {
                 lastError = target.dataset().name() + ": " + e.getMessage();
                 log.error("Gov data ingest of '{}' failed: {}", target.dataset().name(), e.getMessage(), e);
@@ -190,6 +197,14 @@ public class GovDataIngestService implements GovDataIngestUseCase {
             }
         }
         state = state.finished(lastError, Instant.now(clock));
+        if (ingested > 0) {
+            // Failure-isolated: a listener (market signals) must never mark the ingest itself as failed.
+            try {
+                events.publishEvent(new GovDataIngested(trigger, ingested));
+            } catch (RuntimeException e) {
+                log.error("Listeners of gov data ingest ({}) failed: {}", trigger, e.getMessage(), e);
+            }
+        }
     }
 
     private void ingestOne(Candidate target, List<Candidate> all, TableCache cache) {
