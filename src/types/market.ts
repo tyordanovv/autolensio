@@ -1,6 +1,6 @@
 /**
  * "Пазарни сигнали", served by /api/market/signals. Built from official МВР first registrations
- * (data.egov.bg) against mobile.bg liquidity, at model level only: the registry has no generation.
+ * (data.egov.bg) against the liquidity of the listings we track, at model level only: the registry has no generation.
  * First registrations are imports and new cars entering the register, never sales — no copy built
  * on `usedImports12m` may say "продадени".
  */
@@ -24,7 +24,7 @@ export interface ModelSignal {
   activeCount: number;
   sold90d: number;
   str90Pct: number | null;
-  /** Kaplan–Meier P(sold within 30 days) on mobile.bg. */
+  /** Kaplan–Meier P(sold within 30 days) over the tracked listings. */
   p30Pct: number | null;
   p30SePct: number | null;
   /** Days of supply at the current sales rate; null when nothing sold in 90 days. */

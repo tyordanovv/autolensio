@@ -1,7 +1,7 @@
 import type { TFunction } from 'i18next';
 import type { DashboardOverviewItem } from '@/types/dashboard';
 import type { GarageBenchmarkResponse } from '@/services/dashboardApi';
-import type { DepthTier, ModelSignal, SeasonalFactor } from '@/types/market';
+import type { DepthTier, MarketSignal, ModelSignal, SeasonalFactor } from '@/types/market';
 
 /** Signals are model level; makes and models arrive in mixed catalog casing, so match lower-case. */
 export const depthKey = (make: string, model: string) => `${make.trim().toLowerCase()}|${model.trim().toLowerCase()}`;
@@ -18,6 +18,29 @@ export const formatCover = (months: number, lang?: string) =>
 
 /** "~186" used imports a month, from the 12-month total. */
 export const importsPerMonth = (usedImports12m: number) => Math.round(usedImports12m / 12);
+
+/**
+ * "+46% за година": the model's own year-on-year change in used imports. Shown instead of the
+ * market-relative `importTrendPct`, which read as "46% над пазара" and was taken for a level, not a
+ * change. Null below the volume where the backend calls any change noise (`importTrend` null).
+ */
+export const importsChangeText = (
+  t: TFunction,
+  m: Pick<ModelSignal, 'importTrend' | 'usedImports12m' | 'usedImportsPrev12m'>,
+): string | null => {
+  if (m.importTrend == null || m.usedImportsPrev12m <= 0) return null;
+  const change = Math.round((m.usedImports12m / m.usedImportsPrev12m - 1) * 100);
+  if (Math.abs(change) < 5) return t('marketSignals.importsFlat');
+  return t('marketSignals.importsChange', { pct: `${change > 0 ? '+' : '−'}${Math.abs(change)}%` });
+};
+
+/** The screen's group title for a signal, so the model page names the group exactly as the screen does. */
+export const SIGNAL_TITLE_KEY: Record<MarketSignal, string> = {
+  STOCK: 'marketSignals.stockTitle',
+  AVOID: 'marketSignals.avoidTitle',
+  NICHE: 'marketSignals.nicheTitle',
+  WATCH: 'marketSignals.watchTitle',
+};
 
 export interface SeasonTip {
   kind: 'peak' | 'dip';

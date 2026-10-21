@@ -1,17 +1,17 @@
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { AlertTriangle, ArrowRight, CalendarClock, HelpCircle, PackageCheck, PackageX, Rabbit, TrendingUp } from 'lucide-react';
+import { AlertTriangle, ArrowRight, BadgeCheck, CalendarClock, CircleDashed, Gem, HelpCircle, PackageCheck, PackageX, TrendingUp } from 'lucide-react';
 import { Bar, BarChart, CartesianGrid, Cell, ReferenceLine, ResponsiveContainer, Tooltip as ChartTooltip, XAxis, YAxis } from 'recharts';
 import DashboardLayout from '@/components/layout/DashboardLayout';
 import BrandLogo from '@/components/dashboard/BrandLogo';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { useDashboardOverview, useMarketSignals } from '@/hooks/useDashboard';
-import { formatCover, importsPerMonth, modelAnalyticsPath, monthName, seasonTip } from '@/lib/marketSignals';
+import { formatCover, importsChangeText, importsPerMonth, modelAnalyticsPath, monthName, seasonTip } from '@/lib/marketSignals';
 import { formatMake, formatMonthLong, formatNumber } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import type { DashboardOverviewItem } from '@/types/dashboard';
-import type { MarketSignal, MarketSignals as MarketSignalsData, MixTile, ModelSignal } from '@/types/market';
+import type { DepthTier, MarketSignals as MarketSignalsData, MixTile, ModelSignal } from '@/types/market';
 
 const AXIS_TICK = { fill: 'hsl(215 20% 55%)', fontSize: 11 };
 const UP_COLOR = 'hsl(142 71% 45%)';
@@ -30,101 +30,165 @@ const Info = ({ text }: { text: string }) => (
 
 const pct = (v: number | null | undefined) => (v == null ? '—' : `${Math.round(v)}%`);
 
-interface Fact {
+/** Whether a number reads as good or bad news for a dealer stocking the model; colours only the explanation. */
+type Tone = 'good' | 'bad' | 'neutral';
+
+const TONE_TEXT: Record<Tone, string> = {
+  good: 'text-green-600 dark:text-green-400',
+  bad: 'text-yellow-700 dark:text-yellow-400',
+  neutral: 'text-muted-foreground',
+};
+
+const TONE_BAR: Record<Tone, string> = {
+  good: 'bg-green-500',
+  bad: 'bg-yellow-500',
+  neutral: 'bg-primary',
+};
+
+const TIER_TONE: Record<DepthTier, Tone> = { THIN: 'good', NORMAL: 'neutral', SATURATED: 'bad' };
+
+/** A label whose meaning is one hover away: dotted underline instead of a row of question marks. */
+const Term = ({ label, info }: { label: string; info: string }) => (
+  <Tooltip>
+    <TooltipTrigger asChild>
+      <dt
+        tabIndex={0}
+        className="inline-block text-xs text-muted-foreground underline decoration-dotted decoration-muted-foreground/50 underline-offset-[3px] cursor-help"
+      >
+        {label}
+      </dt>
+    </TooltipTrigger>
+    <TooltipContent className="max-w-64 text-xs leading-relaxed">{info}</TooltipContent>
+  </Tooltip>
+);
+
+interface MetricProps {
   label: string;
+  info: string;
   value: string;
   sub?: string | null;
+  tone?: Tone;
 }
 
-/** The numbers behind a signal, in the order that explains it best for that kind of signal. */
-const useFacts = (m: ModelSignal, marketP30: number | null): Fact[] => {
-  const { t, i18n } = useTranslation();
-  const trend =
-    m.importTrend === 'UP' ? t('marketSignals.trendUp', { pct: Math.round(m.importTrendPct ?? 0) })
-      : m.importTrend === 'DOWN' ? t('marketSignals.trendDown', { pct: Math.abs(Math.round(m.importTrendPct ?? 0)) })
-        : m.importTrend === 'STABLE' ? t('marketSignals.trendStable') : null;
-  const imports: Fact = {
-    label: t('marketSignals.imports'),
-    value: t('marketSignals.importsValue', { n: formatNumber(importsPerMonth(m.usedImports12m)) }),
-    sub: trend,
-  };
-  const cover: Fact = {
-    label: t('marketSignals.cover'),
-    value: m.supplyCoverMonths == null ? '—' : t('marketSignals.coverValue', { n: formatCover(m.supplyCoverMonths, i18n.language) }),
-    sub: m.depthTier ? t(`marketDepth.tier${m.depthTier}`) : null,
-  };
-  const p30: Fact = {
-    label: t('marketSignals.p30'),
-    value: pct(m.p30Pct),
-    sub: marketP30 == null ? null : t('marketSignals.p30Market', { pct: Math.round(marketP30) }),
-  };
-  const supply: Fact = {
-    label: t('marketSignals.supply'),
-    value: m.mdsDays == null ? t('marketSignals.supplyNoSales') : t('marketSignals.supplyValue', { days: formatNumber(m.mdsDays) }),
-    sub: t('marketSignals.listings', { n: formatNumber(m.activeCount) }),
-  };
-  const stale: Fact = { label: t('marketSignals.stale'), value: pct(m.stale90Pct) };
+const Metric = ({ label, info, value, sub, tone = 'neutral' }: MetricProps) => (
+  <div className="min-w-0">
+    <Term label={label} info={info} />
+    <dd className="mt-0.5 text-base font-semibold text-foreground tabular-nums">{value}</dd>
+    {sub && <dd className={cn('text-xs leading-snug', TONE_TEXT[tone])}>{sub}</dd>}
+  </div>
+);
 
-  switch (m.signal) {
-    case 'AVOID':
-      return [supply, stale, cover, imports];
-    case 'WATCH':
-      return [imports, supply, stale, p30];
-    case 'NICHE':
-      return [p30, imports, supply, cover];
-    default:
-      return [p30, cover, imports, supply];
-  }
-};
-
-const ACCENT: Record<MarketSignal, string> = {
-  STOCK: 'border-l-green-500',
-  NICHE: 'border-l-sky-500',
-  AVOID: 'border-l-yellow-500',
-  WATCH: 'border-l-orange-500',
-};
-
-const SignalCard = ({ m, marketP30, overview }: { m: ModelSignal; marketP30: number | null; overview?: DashboardOverviewItem[] }) => {
+/**
+ * The headline number of every card: the share sold within 30 days, drawn against the all-model
+ * average so "48%" means something without reading the tooltip.
+ */
+const SpeedBar = ({ value, market }: { value: number | null; market: number | null }) => {
   const { t } = useTranslation();
-  const facts = useFacts(m, marketP30);
+  const diff = value == null || market == null ? null : value - market;
+  const tone: Tone = diff == null || Math.abs(diff) < 3 ? 'neutral' : diff > 0 ? 'good' : 'bad';
+  const key = diff == null || Math.abs(diff) < 3 ? 'speedSame' : diff > 0 ? 'speedFaster' : 'speedSlower';
+  return (
+    <div>
+      <div className="flex items-baseline justify-between gap-3">
+        <Term label={t('marketSignals.speedLabel')} info={t('marketSignals.speedInfo')} />
+        <dd className="text-xl font-bold text-foreground tabular-nums">{pct(value)}</dd>
+      </div>
+      <div className="relative mt-2 h-2 rounded-full bg-secondary" aria-hidden>
+        {value != null && (
+          <div className={cn('h-full rounded-full', TONE_BAR[tone])} style={{ width: `${Math.min(100, Math.max(0, value))}%` }} />
+        )}
+        {market != null && (
+          <div className="absolute -top-1 -bottom-1 w-0.5 rounded bg-foreground/70" style={{ left: `${Math.min(100, Math.max(0, market))}%` }} />
+        )}
+      </div>
+      {market != null && value != null && (
+        <dd className={cn('mt-1.5 text-xs', TONE_TEXT[tone])}>{t(`marketSignals.${key}`, { pct: Math.round(market) })}</dd>
+      )}
+    </div>
+  );
+};
+
+interface SignalCardProps {
+  m: ModelSignal;
+  marketP30: number | null;
+  marketMdsDays: number | null;
+  overview?: DashboardOverviewItem[];
+}
+
+/**
+ * One model. Every card shows the same five numbers in the same places, whatever the group, so a
+ * dealer learns the layout once and compares cards at a glance; the colour of each explanation
+ * line, not the order, says which numbers put the model in its group.
+ */
+const SignalCard = ({ m, marketP30, marketMdsDays, overview }: SignalCardProps) => {
+  const { t, i18n } = useTranslation();
   const path = modelAnalyticsPath(m.make, m.model, overview);
   const confidence = m.confidence ?? 'MEDIUM';
 
+  const runwayTone: Tone =
+    m.mdsDays == null ? 'bad'
+      : marketMdsDays == null || Math.abs(m.mdsDays / marketMdsDays - 1) < 0.15 ? 'neutral'
+        : m.mdsDays < marketMdsDays ? 'good' : 'bad';
+
   return (
-    <article className={cn('rounded-xl border border-border/60 border-l-4 bg-background/40 p-4 flex flex-col gap-3', m.signal && ACCENT[m.signal])}>
-      <div className="flex items-start justify-between gap-2">
-        <div className="flex items-center gap-2 min-w-0">
-          <BrandLogo make={m.make} className="w-7 h-7" />
-          <h3 className="font-semibold text-foreground truncate">{formatMake(m.make)} {m.model}</h3>
+    <article className="h-full rounded-xl border border-border/60 bg-background/40 p-4 sm:p-5 flex flex-col gap-4">
+      <header className="flex items-start gap-3">
+        <BrandLogo make={m.make} className="w-9 h-9 shrink-0" />
+        <div className="min-w-0">
+          <h3 className="font-semibold text-foreground leading-tight break-words">{formatMake(m.make)} {m.model}</h3>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <span tabIndex={0} className="mt-1 inline-flex items-center gap-1 text-xs text-muted-foreground cursor-help">
+                {confidence === 'HIGH'
+                  ? <BadgeCheck className="w-3.5 h-3.5 text-primary" aria-hidden />
+                  : <CircleDashed className="w-3.5 h-3.5" aria-hidden />}
+                {t(`marketSignals.confidence${confidence}`)}
+              </span>
+            </TooltipTrigger>
+            <TooltipContent className="max-w-64 text-xs leading-relaxed">{t(`marketSignals.confidence${confidence}Info`)}</TooltipContent>
+          </Tooltip>
         </div>
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <span
-              className={cn(
-                'shrink-0 px-2 py-0.5 rounded-full text-[11px] font-medium border cursor-help',
-                confidence === 'HIGH' ? 'bg-primary/10 text-primary border-primary/30' : 'bg-secondary text-muted-foreground border-border',
-              )}
-            >
-              {t(`marketSignals.confidence${confidence}`)}
-            </span>
-          </TooltipTrigger>
-          <TooltipContent className="max-w-64 text-xs leading-relaxed">{t(`marketSignals.confidence${confidence}Info`)}</TooltipContent>
-        </Tooltip>
-      </div>
-      <dl className="grid grid-cols-2 gap-x-4 gap-y-2">
-        {facts.map(f => (
-          <div key={f.label} className="min-w-0">
-            <dt className="text-[11px] text-muted-foreground truncate">{f.label}</dt>
-            <dd className="text-sm font-semibold text-foreground tabular-nums">
-              {f.value}
-              {f.sub && <span className="block text-[11px] font-normal text-muted-foreground truncate">{f.sub}</span>}
-            </dd>
-          </div>
-        ))}
+      </header>
+
+      <dl className="space-y-4">
+        <SpeedBar value={m.p30Pct} market={marketP30} />
+        <div className="grid grid-cols-2 gap-x-4 gap-y-3 border-t border-border/60 pt-4">
+          <Metric
+            label={t('marketSignals.listingsLabel')}
+            info={t('marketSignals.listingsInfo')}
+            value={formatNumber(m.activeCount)}
+            sub={m.supplyCoverMonths == null ? null : t('marketSignals.coverSub', { n: formatCover(m.supplyCoverMonths, i18n.language) })}
+            tone={m.depthTier ? TIER_TONE[m.depthTier] : 'neutral'}
+          />
+          <Metric
+            label={t('marketSignals.runwayLabel')}
+            info={t('marketSignals.runwayInfo')}
+            value={m.mdsDays == null ? '—' : t('marketSignals.runwayValue', { days: formatNumber(m.mdsDays) })}
+            sub={m.mdsDays == null
+              ? t('marketSignals.runwayNoSales')
+              : marketMdsDays == null ? null : t('marketSignals.runwayMarket', { days: formatNumber(marketMdsDays) })}
+            tone={runwayTone}
+          />
+          <Metric
+            label={t('marketSignals.importsLabel')}
+            info={t('marketSignals.importsInfo')}
+            value={t('marketSignals.importsValue', { n: formatNumber(importsPerMonth(m.usedImports12m)) })}
+            sub={importsChangeText(t, m)}
+          />
+          <Metric
+            label={t('marketSignals.staleLabel')}
+            info={t('marketSignals.staleInfo')}
+            value={pct(m.stale90Pct)}
+          />
+        </div>
       </dl>
+
       {path && (
-        <Link to={path} className="inline-flex items-center gap-1 text-xs text-primary hover:underline self-start">
-          {t('marketSignals.openModel')} <ArrowRight className="w-3 h-3" aria-hidden />
+        <Link
+          to={path}
+          className="mt-auto inline-flex items-center gap-1 self-start text-sm font-medium text-primary hover:underline"
+        >
+          {t('marketSignals.openModel')} <ArrowRight className="w-3.5 h-3.5" aria-hidden />
         </Link>
       )}
     </article>
@@ -157,9 +221,15 @@ const SignalSection = ({ title, description, icon, models, data, overview, hideW
       {models.length === 0 ? (
         <p className="text-sm text-muted-foreground">{t('marketSignals.emptyList')}</p>
       ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4 gap-3">
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3 sm:gap-4">
           {models.map(m => (
-            <SignalCard key={`${m.make}|${m.model}`} m={m} marketP30={data.marketP30Pct} overview={overview} />
+            <SignalCard
+              key={`${m.make}|${m.model}`}
+              m={m}
+              marketP30={data.marketP30Pct}
+              marketMdsDays={data.medianMdsDays}
+              overview={overview}
+            />
           ))}
         </div>
       )}
@@ -238,7 +308,7 @@ const MixTileCard = ({ tile }: { tile: MixTile }) => {
 
 /**
  * "Пазарни сигнали": which models to stock and which to avoid, from the latest monthly run (МВР
- * imports against mobile.bg liquidity), plus the national trends behind them. Model level only. The
+ * imports against the liquidity of the listings we track), plus the national trends behind them. Model level only. The
  * disclaimer is part of the screen, not a footnote: these are automated statistical claims about
  * named car models and must never read as advice.
  */
@@ -331,7 +401,7 @@ const MarketSignals = () => {
                 <SignalSection
                   title={t('marketSignals.nicheTitle')}
                   description={t('marketSignals.nicheDesc')}
-                  icon={<Rabbit className="w-5 h-5 text-sky-500" aria-hidden />}
+                  icon={<Gem className="w-5 h-5 text-sky-500" aria-hidden />}
                   models={data.niche}
                   data={data}
                   overview={overview}

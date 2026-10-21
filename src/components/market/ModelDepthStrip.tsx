@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { ArrowRight, HelpCircle, Landmark } from 'lucide-react';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { useMarketDepth } from '@/hooks/useDashboard';
-import { TIER_STYLE, depthKey, formatCover, importsPerMonth } from '@/lib/marketSignals';
+import { SIGNAL_TITLE_KEY, TIER_STYLE, depthKey, formatCover, importsChangeText, importsPerMonth } from '@/lib/marketSignals';
 import { formatMake, formatMonthLong, formatNumber } from '@/lib/format';
 import { cn } from '@/lib/utils';
 
@@ -36,10 +36,7 @@ const ModelDepthStrip = ({ make, model }: ModelDepthStripProps) => {
   if (!data?.asOf || !row) return null;
 
   const showImports = row.usedImports12m > 0 && row.exclusion !== 'UNMAPPED';
-  const trend =
-    row.importTrend === 'UP' ? t('marketSignals.trendUp', { pct: Math.round(row.importTrendPct ?? 0) })
-      : row.importTrend === 'DOWN' ? t('marketSignals.trendDown', { pct: Math.abs(Math.round(row.importTrendPct ?? 0)) })
-        : row.importTrend === 'STABLE' ? t('marketSignals.trendStable') : null;
+  const change = importsChangeText(t, row);
 
   return (
     <TooltipProvider>
@@ -61,8 +58,8 @@ const ModelDepthStrip = ({ make, model }: ModelDepthStripProps) => {
             </div>
             {showImports ? (
               <p className="text-lg font-semibold text-foreground tabular-nums">
-                {t('marketSignals.importsValue', { n: formatNumber(importsPerMonth(row.usedImports12m)) })}
-                {trend && <span className="ml-2 text-sm font-normal text-muted-foreground">· {trend}</span>}
+                {t('marketSignals.importsPerMonth', { n: formatNumber(importsPerMonth(row.usedImports12m)) })}
+                {change && <span className="ml-2 text-sm font-normal text-muted-foreground">· {change}</span>}
               </p>
             ) : (
               <p className="text-sm text-muted-foreground">{t('marketDepth.excludedUNMAPPED')}</p>
@@ -71,15 +68,20 @@ const ModelDepthStrip = ({ make, model }: ModelDepthStripProps) => {
           <div className="sm:pl-6">
             <div className="flex items-center gap-1.5 mb-1">
               <span className="text-sm text-muted-foreground">{t('marketDepth.coverLabel')}</span>
-              <Info text={t('marketSignals.coverInfo')} />
+              <Info text={t('marketSignals.listingsInfo')} />
             </div>
             {row.supplyCoverMonths != null && row.depthTier ? (
-              <p className="text-lg font-semibold text-foreground tabular-nums flex flex-wrap items-center gap-2">
-                {t('marketSignals.coverValue', { n: formatCover(row.supplyCoverMonths, i18n.language) })}
-                <span className={cn('px-2 py-0.5 rounded-full border text-xs font-medium', TIER_STYLE[row.depthTier])}>
-                  {t(`marketDepth.tier${row.depthTier}`)}
-                </span>
-              </p>
+              <>
+                <p className="text-lg font-semibold text-foreground tabular-nums flex flex-wrap items-center gap-2">
+                  {t('marketDepth.coverValue', { n: formatCover(row.supplyCoverMonths, i18n.language) })}
+                  <span className={cn('px-2 py-0.5 rounded-full border text-xs font-medium', TIER_STYLE[row.depthTier])}>
+                    {t(`marketDepth.tier${row.depthTier}`)}
+                  </span>
+                </p>
+                <p className="text-xs text-muted-foreground mt-1">
+                  {t('marketDepth.listingsNow', { n: formatNumber(row.activeCount) })} {t(`marketDepth.tier${row.depthTier}Explain`)}
+                </p>
+              </>
             ) : (
               <p className="text-sm text-muted-foreground">
                 {t(`marketDepth.excluded${row.exclusion ?? 'LOW_IMPORTS'}`, { year: row.scopeFloorYear })}
@@ -87,6 +89,12 @@ const ModelDepthStrip = ({ make, model }: ModelDepthStripProps) => {
             )}
           </div>
         </div>
+        {row.signal && (
+          <p className="mt-4 text-sm text-foreground">
+            <span className="text-muted-foreground">{t('marketDepth.signalLabel')}:</span>{' '}
+            <Link to="/market-signals" className="font-medium text-primary hover:underline">{t(SIGNAL_TITLE_KEY[row.signal])}</Link>
+          </p>
+        )}
         {data.importsTo && (
           <p className="text-[11px] text-muted-foreground mt-3">
             {t('marketDepth.source', { month: formatMonthLong(data.importsTo, i18n.language) })}
