@@ -21,6 +21,7 @@ destination at the login screen. Everything in "Fixed" below is implemented and 
 | Storefront nudge #1 | Verified ≥1 day ago, empty garage, verified ≤14 days ago | Service | Autolensio | once |
 | Storefront nudge #2 (personal note) | 3 days after #1, garage still empty — **off by default** | Service | personal sender | once |
 | Monthly market movers | Draft generated on the 1st, sent by an admin; dealers only | Marketing | Autolensio | monthly |
+| Monthly "Пазарни сигнали" | Draft generated after the month's first market-signal run (or by an admin), sent by an admin; dealers only | Marketing | Autolensio | monthly |
 | Free-form admin campaigns | Admin | Marketing | Autolensio | — |
 | Consumer valuation report (sell / buy / no data) | Landing-page form | Consumer | Autolensio | per request (15-min cooldown) |
 | Team alerts: new registration, import done / failed | Registration, first import or a failure | Internal | Autolensio | — |

@@ -26,6 +26,30 @@ public final class EmailFormat {
     private EmailFormat() {
     }
 
+    private static final java.util.Map<String, String> MAKE_OVERRIDES = java.util.Map.of(
+            "bmw", "BMW", "vw", "VW", "mg", "MG", "ds", "DS", "gmc", "GMC", "byd", "BYD", "mini", "MINI");
+
+    /**
+     * Makes arrive lowercase from the catalog ("bmw", "mercedes-benz"); this writes them as the brands do.
+     * Mirrors login-anchor's {@code formatMake}, so an email and the dashboard name a car the same way.
+     */
+    public static String make(String make) {
+        String key = make.trim().toLowerCase(Locale.ROOT);
+        if (MAKE_OVERRIDES.containsKey(key)) {
+            return MAKE_OVERRIDES.get(key);
+        }
+        if (!make.equals(key)) {
+            return make;
+        }
+        StringBuilder out = new StringBuilder(key.length());
+        boolean start = true;
+        for (char c : key.toCharArray()) {
+            out.append(start ? Character.toUpperCase(c) : c);
+            start = c == ' ' || c == '-';
+        }
+        return out.toString();
+    }
+
     public static String number(long value) {
         DecimalFormatSymbols symbols = new DecimalFormatSymbols(Locale.ROOT);
         symbols.setGroupingSeparator(NBSP);

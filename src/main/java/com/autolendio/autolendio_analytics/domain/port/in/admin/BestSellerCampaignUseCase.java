@@ -4,6 +4,7 @@ import com.autolendio.autolendio_analytics.application.dto.adminemail.SendAdminE
 import com.autolendio.autolendio_analytics.application.dto.bestseller.SendCampaignCommand;
 import com.autolendio.autolendio_analytics.domain.model.admin.BestSellerCampaign;
 
+import java.time.LocalDate;
 import java.util.List;
 
 public interface BestSellerCampaignUseCase {
@@ -14,6 +15,13 @@ public interface BestSellerCampaignUseCase {
      * so the nightly/monthly job never clobbers in-progress admin edits or re-sends.
      */
     BestSellerCampaign generateForCurrentMonth();
+
+    /**
+     * Drafts the "Пазарни сигнали" email for the month of a market-signal run, from the latest run. A no-op
+     * when that month already has one (DRAFT or SENT): a second run in the month only refreshes the screen,
+     * and the admin can regenerate the draft by hand.
+     */
+    BestSellerCampaign generateMarketSignalsDraft(LocalDate runAsOf);
 
     /** Re-runs the ranking query and re-renders the HTML for an existing DRAFT campaign. */
     BestSellerCampaign regenerate(String campaignId);

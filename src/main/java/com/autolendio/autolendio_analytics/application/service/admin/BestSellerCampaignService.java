@@ -7,7 +7,10 @@ import com.autolendio.autolendio_analytics.application.dto.bestseller.LongStayer
 import com.autolendio.autolendio_analytics.application.dto.bestseller.SendCampaignCommand;
 import com.autolendio.autolendio_analytics.application.email.BestSellerEmailTemplates;
 import com.autolendio.autolendio_analytics.application.email.BestSellerEmailTemplates.CampaignContent;
+import com.autolendio.autolendio_analytics.application.email.MarketSignalsEmailTemplates;
 import com.autolendio.autolendio_analytics.domain.model.admin.BestSellerCampaign;
+import com.autolendio.autolendio_analytics.domain.model.admin.CampaignKind;
+import com.autolendio.autolendio_analytics.domain.port.in.govdata.MarketSignalsUseCase;
 import com.autolendio.autolendio_analytics.domain.port.in.admin.AdminEmailUseCase;
 import com.autolendio.autolendio_analytics.domain.port.in.admin.BestSellerCampaignUseCase;
 import com.autolendio.autolendio_analytics.domain.port.out.admin.BestSellerCampaignCommandPort;
@@ -18,6 +21,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
+import java.time.LocalDate;
 import java.time.YearMonth;
 import java.util.List;
 import java.util.Optional;
@@ -32,18 +36,20 @@ public class BestSellerCampaignService implements BestSellerCampaignUseCase {
     private final BestSellerCampaignCommandPort commandPort;
     private final BestSellerCampaignQueryPort queryPort;
     private final AdminEmailUseCase adminEmailUseCase;
+    private final MarketSignalsUseCase marketSignals;
+    private final MarketSignalsEmailTemplates marketSignalsTemplates;
 
     @Override
     public BestSellerCampaign generateForCurrentMonth() {
         String period = previousMonthPeriod();
-        return queryPort.findByPeriod(period)
+        return queryPort.findByKindAndPeriod(CampaignKind.MARKET_MOVERS, period)
                 .map(existing -> {
                     log.info("Best-seller campaign for {} already exists ({}), skipping auto-generate",
                             period, existing.getStatus());
                     return existing;
                 })
                 .orElseGet(() -> {
-                    CampaignContent content = renderContent(period);
+                    CampaignContent content = renderContent(CampaignKind.MARKET_MOVERS, period);
                     BestSellerCampaign campaign = BestSellerCampaign.create(
                             period, content.subject(), content.html());
                     commandPort.save(campaign);
@@ -56,7 +62,7 @@ public class BestSellerCampaignService implements BestSellerCampaignUseCase {
     public BestSellerCampaign regenerate(String campaignId) {
         BestSellerCampaign existing = getById(campaignId);
         existing.assertDraft();
-        CampaignContent content = renderContent(existing.getPeriod());
+        CampaignContent content = renderContent(existing.getKind(), existing.getPeriod());
         BestSellerCampaign updated = existing.withContent(content.subject(), content.html());
         commandPort.save(updated);
         log.info("Regenerated best-seller campaign {} ({})", campaignId, existing.getPeriod());
@@ -110,7 +116,24 @@ public class BestSellerCampaignService implements BestSellerCampaignUseCase {
         log.info("Deleted best-seller campaign draft {} ({})", campaignId, campaign.getPeriod());
     }
 
-    private CampaignContent renderContent(String period) {
+    @Override
+    public BestSellerCampaign generateMarketSignalsDraft(LocalDate runAsOf) {
+        String period = YearMonth.from(runAsOf).toString();
+        return queryPort.findByKindAndPeriod(CampaignKind.MARKET_SIGNALS, period)
+                .orElseGet(() -> {
+                    CampaignContent content = renderContent(CampaignKind.MARKET_SIGNALS, period);
+                    BestSellerCampaign campaign = BestSellerCampaign.create(
+                            CampaignKind.MARKET_SIGNALS, period, content.subject(), content.html());
+                    commandPort.save(campaign);
+                    log.info("Generated market-signals campaign draft for {}", period);
+                    return campaign;
+                });
+    }
+
+    private CampaignContent renderContent(CampaignKind kind, String period) {
+        if (kind == CampaignKind.MARKET_SIGNALS) {
+            return marketSignalsTemplates.render(period, marketSignals.signals());
+        }
         Optional<FastestMoverStory> fastest = rankingQueryPort.findFastestMover();
         Optional<LongStayerStory> stayer = rankingQueryPort.findLongestStayer();
         return emailTemplates.render(period, fastest, stayer);

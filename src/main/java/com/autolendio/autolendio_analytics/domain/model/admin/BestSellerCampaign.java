@@ -8,14 +8,15 @@ import java.time.Instant;
 import java.util.UUID;
 
 /**
- * One row per calendar month's "best sellers" marketing email. DRAFT content can be
- * regenerated or hand-edited any number of times; sending freezes it as SENT so the
- * record matches what recipients actually received.
+ * One row per calendar month per {@link CampaignKind}: the "market movers" email, or
+ * "Пазарни сигнали". DRAFT content can be regenerated or hand-edited any number of times;
+ * sending freezes it as SENT so the record matches what recipients actually received.
  */
 @Getter
 @Builder(toBuilder = true)
 public class BestSellerCampaign {
     private final String id;
+    private final CampaignKind kind;
     private final String period;
     private final String subject;
     private final String bodyHtml;
@@ -26,9 +27,14 @@ public class BestSellerCampaign {
     private final String sentAdminEmailId;
 
     public static BestSellerCampaign create(String period, String subject, String bodyHtml) {
+        return create(CampaignKind.MARKET_MOVERS, period, subject, bodyHtml);
+    }
+
+    public static BestSellerCampaign create(CampaignKind kind, String period, String subject, String bodyHtml) {
         Instant now = Instant.now();
         return BestSellerCampaign.builder()
                 .id(UUID.randomUUID().toString())
+                .kind(kind)
                 .period(period)
                 .subject(subject)
                 .bodyHtml(bodyHtml)

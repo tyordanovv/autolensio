@@ -8,7 +8,10 @@ import com.autolendio.autolendio_analytics.application.email.BestSellerEmailTemp
 import com.autolendio.autolendio_analytics.application.email.BestSellerEmailTemplates.CampaignContent;
 import com.autolendio.autolendio_analytics.domain.exception.admin.CampaignNotDraftException;
 import com.autolendio.autolendio_analytics.domain.model.admin.BestSellerCampaign;
+import com.autolendio.autolendio_analytics.domain.model.admin.CampaignKind;
 import com.autolendio.autolendio_analytics.domain.model.admin.CampaignStatus;
+import com.autolendio.autolendio_analytics.application.email.MarketSignalsEmailTemplates;
+import com.autolendio.autolendio_analytics.domain.port.in.govdata.MarketSignalsUseCase;
 import com.autolendio.autolendio_analytics.domain.port.in.admin.AdminEmailUseCase;
 import com.autolendio.autolendio_analytics.domain.port.out.admin.BestSellerCampaignCommandPort;
 import com.autolendio.autolendio_analytics.domain.port.out.admin.BestSellerCampaignQueryPort;
@@ -39,6 +42,8 @@ class BestSellerCampaignServiceTest {
     @Mock private BestSellerCampaignCommandPort commandPort;
     @Mock private BestSellerCampaignQueryPort queryPort;
     @Mock private AdminEmailUseCase adminEmailUseCase;
+    @Mock private MarketSignalsUseCase marketSignals;
+    @Mock private MarketSignalsEmailTemplates marketSignalsTemplates;
 
     @InjectMocks private BestSellerCampaignService service;
 
@@ -56,7 +61,7 @@ class BestSellerCampaignServiceTest {
 
     @Test
     void generateForCurrentMonthCreatesDraftWhenNoneExistsForPeriod() {
-        when(queryPort.findByPeriod(PERIOD)).thenReturn(Optional.empty());
+        when(queryPort.findByKindAndPeriod(CampaignKind.MARKET_MOVERS, PERIOD)).thenReturn(Optional.empty());
         when(rankingQueryPort.findFastestMover()).thenReturn(Optional.of(
                 FastestMoverStory.builder().make("VW").model("Golf").generation("Mk7")
                         .medianDaysToSell(9).soldCount(12).build()));
@@ -79,12 +84,36 @@ class BestSellerCampaignServiceTest {
     @Test
     void generateForCurrentMonthSkipsWhenCampaignAlreadyExistsForPeriod() {
         BestSellerCampaign existing = draft("existing-id");
-        when(queryPort.findByPeriod(PERIOD)).thenReturn(Optional.of(existing));
+        when(queryPort.findByKindAndPeriod(CampaignKind.MARKET_MOVERS, PERIOD)).thenReturn(Optional.of(existing));
 
         BestSellerCampaign result = service.generateForCurrentMonth();
 
         assertEquals("existing-id", result.getId());
         verifyNoInteractions(rankingQueryPort, emailTemplates, commandPort);
+    }
+
+    @Test
+    void marketSignalsDraftIsCreatedOncePerMonthOfTheRun() {
+        when(queryPort.findByKindAndPeriod(CampaignKind.MARKET_SIGNALS, "2026-10")).thenReturn(Optional.empty());
+        when(marketSignalsTemplates.render(eq("2026-10"), any()))
+                .thenReturn(new CampaignContent("Пазарни сигнали", "<p>signals</p>"));
+
+        BestSellerCampaign campaign = service.generateMarketSignalsDraft(java.time.LocalDate.of(2026, 10, 21));
+
+        assertEquals(CampaignKind.MARKET_SIGNALS, campaign.getKind());
+        assertEquals("2026-10", campaign.getPeriod());
+        assertEquals(CampaignStatus.DRAFT, campaign.getStatus());
+        verify(commandPort).save(campaign);
+        verifyNoInteractions(rankingQueryPort, emailTemplates);
+    }
+
+    @Test
+    void marketSignalsDraftLeavesAnExistingOneAlone() {
+        BestSellerCampaign existing = BestSellerCampaign.create(CampaignKind.MARKET_SIGNALS, "2026-10", "s", "<p>x</p>");
+        when(queryPort.findByKindAndPeriod(CampaignKind.MARKET_SIGNALS, "2026-10")).thenReturn(Optional.of(existing));
+
+        assertEquals(existing.getId(), service.generateMarketSignalsDraft(java.time.LocalDate.of(2026, 10, 2)).getId());
+        verifyNoInteractions(commandPort, marketSignalsTemplates);
     }
 
     @Test

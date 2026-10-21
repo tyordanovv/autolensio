@@ -25,6 +25,8 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.List;
 
 @RestController
@@ -61,6 +63,17 @@ public class BestSellerCampaignController {
     @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<BestSellerCampaignResponse> generate() {
         BestSellerCampaign campaign = campaignUseCase.generateForCurrentMonth();
+        return ResponseEntity.ok(BestSellerCampaignResponse.from(campaign));
+    }
+
+    /**
+     * Drafts this month's "Пазарни сигнали" email from the latest market-signal run, or returns the one that exists.
+     * The daily market-signal job does the same after a new run; this is for when an admin wants it now.
+     */
+    @PostMapping("/generate-market-signals")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<BestSellerCampaignResponse> generateMarketSignals() {
+        BestSellerCampaign campaign = campaignUseCase.generateMarketSignalsDraft(LocalDate.now(ZoneId.of("Europe/Sofia")));
         return ResponseEntity.ok(BestSellerCampaignResponse.from(campaign));
     }
 

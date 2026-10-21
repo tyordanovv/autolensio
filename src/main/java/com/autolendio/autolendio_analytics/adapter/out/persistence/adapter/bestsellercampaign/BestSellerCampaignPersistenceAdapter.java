@@ -2,6 +2,7 @@ package com.autolendio.autolendio_analytics.adapter.out.persistence.adapter.best
 
 import com.autolendio.autolendio_analytics.adapter.out.persistence.repository.EmailCampaignJpaRepository;
 import com.autolendio.autolendio_analytics.domain.model.admin.BestSellerCampaign;
+import com.autolendio.autolendio_analytics.domain.model.admin.CampaignKind;
 import com.autolendio.autolendio_analytics.domain.port.out.admin.BestSellerCampaignCommandPort;
 import com.autolendio.autolendio_analytics.domain.port.out.admin.BestSellerCampaignQueryPort;
 import lombok.RequiredArgsConstructor;
@@ -35,8 +36,8 @@ public class BestSellerCampaignPersistenceAdapter implements BestSellerCampaignC
     }
 
     @Override
-    public Optional<BestSellerCampaign> findByPeriod(String period) {
-        return campaignRepository.findByPeriod(period).map(BestSellerCampaignEntityMapper::toDomain);
+    public Optional<BestSellerCampaign> findByKindAndPeriod(CampaignKind kind, String period) {
+        return campaignRepository.findByKindAndPeriod(kind, period).map(BestSellerCampaignEntityMapper::toDomain);
     }
 
     @Override

@@ -1,5 +1,6 @@
 package com.autolendio.autolendio_analytics.adapter.out.persistence.entity;
 
+import com.autolendio.autolendio_analytics.domain.model.admin.CampaignKind;
 import com.autolendio.autolendio_analytics.domain.model.admin.CampaignStatus;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -23,6 +24,10 @@ public class EmailCampaignEntity {
     @Id
     @Column(name = "id", updatable = false, nullable = false)
     private String id;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "kind", nullable = false, updatable = false, length = 32)
+    private CampaignKind kind;
 
     @Column(name = "period", nullable = false, updatable = false, length = 7)
     private String period;

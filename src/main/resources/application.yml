@@ -123,6 +123,25 @@ app:
     # would rather over-warn about skipping the nightly run than under-warn.
     minutes-per-endpoint: ${SCRAPER_MINUTES_PER_ENDPOINT:0.9}
 
+  govdata:
+    # МВР registration open data (data.egov.bg, CC-BY) and Eurostat fleet series. The daily job only picks
+    # up snapshots newer than the latest ingested one; history is a one-off POST /api/admin/govdata/backfill.
+    enabled: ${GOVDATA_ENABLED:true}
+    ingest-cron: ${GOVDATA_INGEST_CRON:0 30 6 * * *}
+    eurostat-cron: ${GOVDATA_EUROSTAT_CRON:0 0 7 * * MON}
+    egov-base-url: ${GOVDATA_EGOV_BASE_URL:https://data.egov.bg/api}
+    mvr-organisation-id: 113
+    eurostat-base-url: ${GOVDATA_EUROSTAT_BASE_URL:https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data}
+    # An auto-suggested МВР make/model → catalog mapping counts toward a car model at or above this confidence;
+    # below it, it waits for an admin. Exact transliterations score 0.95, rule-based matches 0.85-0.9, ties 0.5.
+    alias-auto-min-confidence: ${GOVDATA_ALIAS_MIN_CONFIDENCE:0.85}
+
+  market-signals:
+    # "Пазарни сигнали" run check, an hour after the МВР ingest. Stores a run when none exists for this
+    # calendar month or a newer МВР month has been ingested since the last one; otherwise does nothing.
+    enabled: ${MARKET_SIGNALS_ENABLED:true}
+    cron: ${MARKET_SIGNALS_CRON:0 30 7 * * *}
+
   rate-limit:
     ip:
       # Max requests per minute for unauthenticated callers (login, register) — per source IP
@@ -204,6 +223,41 @@ analytics:
     min-stale-count: 2
     # Live listings a generation needs before its stale SHARE is quoted ("47 of 312 listings").
     min-active-count: 30
+  market-signals:
+    # "Пазарни сигнали" rules (MarketSignalPolicy), agreed after the 2026-07 research — see
+    # research/gov-data-2026-10/HANDOFF.md and report C. Supply cover = live listings ÷ monthly
+    # national used imports; thin cover sold 58% in 90 days vs 44% for saturated on scope-clean models.
+    # Used imports per 12 months below which the count is noise (CV > 10%): no cover, no signal.
+    min-imports: 120
+    # STOCK needs this volume; it is also the floor for showing an import trend (±24% noise below it).
+    stock-min-imports: 300
+    min-trend-base: 100
+    # Live listings needed for supply cover.
+    min-active: 30
+    # A model scraped for less than this has an incomplete 90-day sold window and truncated listing
+    # ages; the 15 models onboarded 2026-06-22 were unusable until about four months in.
+    min-coverage-days: 120
+    # МВР counts every model year; an endpoint scraped from ot-YYYY only sees newer cars, so its supply
+    # cover reads falsely thin (68-70% of used imports are over 10 years old). Only a 2005 floor is
+    # tolerated: it misses cars 21+ years old (RAV4, ML). Checked on the 2026-07-07 snapshot: allowing
+    # 2009-2011 floors called 3 Series, Astra and Corolla "thin" off imports the scrape cannot see.
+    # Removing the ot-YYYY floors from the endpoints brings the excluded models back.
+    max-scope-floor-year: 2005
+    # Depth tiers: ≤ 4 months "Тънко предлагане", > 7 "Наситено". STOCK needs ≤ 4 in all three import
+    # windows (last 12 m, 12 m ending a quarter earlier, last 6 m annualised).
+    thin-cover-months: 4
+    saturated-cover-months: 7
+    # AVOID: this many days of supply at the current sales rate, or SATURATED with this share stale.
+    avoid-mds-days: 150
+    avoid-stale-pct: 60
+    # WATCH: imports rising this much faster than the market while days of supply are at least this
+    # multiple of the market median. Rising imports alone go with FASTER selling, so never on its own.
+    watch-trend-pct: 10
+    watch-mds-factor: 1.25
+    # HIGH confidence: this many sold (90 d) and live listings, and the same signal with liquidity
+    # reconstructed this many days earlier.
+    high-min-sample: 100
+    stability-lookback-days: 28
 
 # Admin stuff:
 security:

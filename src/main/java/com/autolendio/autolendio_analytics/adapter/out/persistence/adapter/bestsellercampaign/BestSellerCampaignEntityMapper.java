@@ -10,6 +10,7 @@ final class BestSellerCampaignEntityMapper {
     static BestSellerCampaign toDomain(EmailCampaignEntity entity) {
         return BestSellerCampaign.builder()
                 .id(entity.getId())
+                .kind(entity.getKind())
                 .period(entity.getPeriod())
                 .subject(entity.getSubject())
                 .bodyHtml(entity.getBodyHtml())
@@ -24,6 +25,7 @@ final class BestSellerCampaignEntityMapper {
     static EmailCampaignEntity toEntity(BestSellerCampaign domain) {
         EmailCampaignEntity entity = new EmailCampaignEntity();
         entity.setId(domain.getId());
+        entity.setKind(domain.getKind());
         entity.setPeriod(domain.getPeriod());
         entity.setSubject(domain.getSubject());
         entity.setBodyHtml(domain.getBodyHtml());
