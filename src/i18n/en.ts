@@ -584,7 +584,7 @@ export const en = {
   },
   marketSignals: {
     title: 'Market signals',
-    subtitle: 'Which models to stock and which to avoid: Bulgarian imports (Ministry of Interior data) against mobile.bg listings and sales.',
+    subtitle: 'Which models to stock and which to avoid: imports into Bulgaria from official data (Ministry of Interior, Eurostat) against the listings and sales tracked on the platform.',
     disclaimerTitle: 'Automatically generated signals',
     disclaimer: 'These signals are statistical conclusions computed automatically from Ministry of Interior first-registration data and mobile.bg listings. They may contain errors or incomplete data. They are for information only, are not financial or investment advice, and Autolensio accepts no liability for decisions based on them.',
     updated: 'Updated: {{date}}',
