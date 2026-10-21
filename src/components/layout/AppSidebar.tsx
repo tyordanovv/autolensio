@@ -1,6 +1,5 @@
-import { LayoutDashboard, BarChart3, LogOut, Globe, Bookmark, UserCircle, Car, Zap, Sun, Moon, HelpCircle } from 'lucide-react';
+import { LayoutDashboard, BarChart3, LogOut, Globe, Bookmark, UserCircle, Car, Radar, Sun, Moon, HelpCircle } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
-import { useToast } from '@/hooks/use-toast';
 import { NavLink } from '@/components/NavLink';
 import { useAuth } from '@/contexts/AuthContext';
 import { useTheme } from '@/contexts/ThemeContext';
@@ -27,7 +26,6 @@ export function AppSidebar() {
   const collapsed = state === 'collapsed';
   const { user, logout } = useAuth();
   const { t, i18n } = useTranslation();
-  const { toast } = useToast();
   const { theme, toggleTheme } = useTheme();
   const navigate = useNavigate();
 
@@ -43,16 +41,9 @@ export function AppSidebar() {
     { title: t('nav.advancedAnalytics'), url: '/analytics', icon: BarChart3 },
     { title: t('nav.savedConfigs'), url: '/saved-configs', icon: Bookmark },
     { title: t('nav.garage'), url: '/garage', icon: Car },
+    { title: t('nav.marketSignals'), url: '/market-signals', icon: Radar },
     { title: t('nav.profile'), url: '/profile', icon: UserCircle },
   ];
-
-  const comingSoonItems = [
-    { title: t('nav.automaticAnalytics'), url: '/automatic-analytics', icon: Zap },
-  ];
-
-  const handleComingSoon = () => {
-    toast({ title: t('nav.comingSoon'), duration: 2000 });
-  };
 
   const toggleLang = () => {
     const next = i18n.language === 'bg' ? 'en' : 'bg';
@@ -101,24 +92,6 @@ export function AppSidebar() {
                       <item.icon className="h-4 w-4" />
                       <span>{item.title}</span>
                     </NavLink>
-                  </SidebarMenuButton>
-                </SidebarMenuItem>
-              ))}
-              {comingSoonItems.map((item) => (
-                <SidebarMenuItem key={item.title}>
-                  {/* Looked like any other link but did nothing visible but a 2-second toast. The
-                      badge says up front that it isn't open yet. */}
-                  <SidebarMenuButton
-                    tooltip={`${item.title} · ${t('nav.comingSoonBadge')}`}
-                    onClick={handleComingSoon}
-                    aria-disabled
-                    className="flex items-center gap-3 text-sidebar-foreground/60 cursor-default hover:bg-transparent hover:text-sidebar-foreground/60"
-                  >
-                    <item.icon className="h-4 w-4" />
-                    <span>{item.title}</span>
-                    <span className="ml-auto rounded-full border border-sidebar-border px-1.5 py-px text-[10px] font-medium uppercase tracking-wide">
-                      {t('nav.comingSoonBadge')}
-                    </span>
                   </SidebarMenuButton>
                 </SidebarMenuItem>
               ))}

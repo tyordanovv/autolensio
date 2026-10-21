@@ -19,6 +19,7 @@ import Privacy from "./pages/Privacy";
 import Details from "./pages/Details";
 import Profile from "./pages/Profile";
 import SavedConfigs from "./pages/SavedConfigs";
+import MarketSignals from "./pages/MarketSignals";
 import Garage from "./pages/Garage";
 import NotFound from "./pages/NotFound";
 
@@ -107,6 +108,14 @@ const App = () => (
               element={
                 <ProtectedRoute>
                   <Garage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/market-signals"
+              element={
+                <ProtectedRoute>
+                  <MarketSignals />
                 </ProtectedRoute>
               }
             />

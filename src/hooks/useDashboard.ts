@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import type { DashboardOverviewItem } from '@/types/dashboard';
-import { fetchDashboardOverview, fetchCarGenerations, fetchCarDetail, fetchUserProfile, completeOnboardingTour, CarDetailFilters, fetchAnalyticsConfigurations, createAnalyticsConfiguration, updateAnalyticsConfiguration, deleteAnalyticsConfiguration, CreateAnalyticsConfigurationRequest, fetchDealerCars, createDealerCar, updateDealerCar, SaveDealerCarRequest, startDealerImport, fetchImportStatus, fetchDealerImports, updateImportedOfferPurchasePrice, refreshImportedOffer, updateEmailPreferences, EmailPreferencesUpdate, fetchGarageBenchmarks } from '@/services/dashboardApi';
+import { fetchDashboardOverview, fetchCarGenerations, fetchCarDetail, fetchUserProfile, completeOnboardingTour, CarDetailFilters, fetchAnalyticsConfigurations, createAnalyticsConfiguration, updateAnalyticsConfiguration, deleteAnalyticsConfiguration, CreateAnalyticsConfigurationRequest, fetchDealerCars, createDealerCar, updateDealerCar, SaveDealerCarRequest, startDealerImport, fetchImportStatus, fetchDealerImports, updateImportedOfferPurchasePrice, refreshImportedOffer, updateEmailPreferences, EmailPreferencesUpdate, fetchGarageBenchmarks, fetchMarketSignals, fetchMarketDepth } from '@/services/dashboardApi';
 
 export const useDashboardOverview = () => {
   return useQuery({
@@ -205,5 +205,23 @@ export const useGarageBenchmarks = () => {
     queryKey: ['garageBenchmarks'],
     queryFn: fetchGarageBenchmarks,
     staleTime: 5 * 60 * 1000,
+  });
+};
+
+// Market-signal runs change about once a month, so an hour of staleness costs nothing.
+export const useMarketSignals = () => {
+  return useQuery({
+    queryKey: ['marketSignals'],
+    queryFn: fetchMarketSignals,
+    staleTime: 60 * 60 * 1000,
+  });
+};
+
+/** Supply cover for every model, shared by dashboard rows, the model page and the garage. */
+export const useMarketDepth = () => {
+  return useQuery({
+    queryKey: ['marketDepth'],
+    queryFn: fetchMarketDepth,
+    staleTime: 60 * 60 * 1000,
   });
 };

@@ -10,6 +10,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import CarFilterFields from '@/components/dashboard/CarFilterFields';
+import ModelDepthStrip from '@/components/market/ModelDepthStrip';
 import { ChevronRight, Fuel, Gauge, TrendingUp, TrendingDown, Minus, Calendar, SlidersHorizontal, X, HelpCircle, Bookmark } from 'lucide-react';
 import { toast } from 'sonner';
 import { useTranslation } from 'react-i18next';
@@ -621,6 +622,10 @@ const AnalyticsDetail = () => {
           <>
             {/* Headline stats */}
             <HeadlineStats stats={data.stats} />
+
+            {/* National imports and supply cover: model level (МВР has no generation), so labelled as
+                such and kept out of the generation's own headline numbers above. */}
+            <ModelDepthStrip make={decodeURIComponent(make)} model={decodeURIComponent(model)} />
 
             {/* Fuel & Gearbox Stats */}
             <div className="card-glass p-4 sm:p-6 animate-fade-in">

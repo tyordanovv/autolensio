@@ -1,4 +1,5 @@
 import { DashboardOverviewItem, CarGenerationsResponse, CarDetailResponse, Confidence } from '@/types/dashboard';
+import type { MarketDepth, MarketSignals } from '@/types/market';
 import { getAuthHeaders, authFetch } from '@/contexts/AuthContext';
 import { API_ROOT } from '@/lib/config';
 
@@ -496,6 +497,28 @@ export const fetchCarDetail = async (make: string, model: string, generation: st
   });
   if (!response.ok) {
     throw new Error('Failed to fetch car details');
+  }
+  return response.json();
+};
+
+// "Пазарни сигнали" and supply cover. Not metered against the plan: market context, not a model
+// query of its own. Both read the latest stored run, which changes about once a month.
+export const fetchMarketSignals = async (): Promise<MarketSignals> => {
+  const response = await authFetch(`${API_ROOT}/market/signals`, {
+    headers: { ...getAuthHeaders(), 'ngrok-skip-browser-warning': 'true' },
+  });
+  if (!response.ok) {
+    throw new Error('Failed to fetch market signals');
+  }
+  return response.json();
+};
+
+export const fetchMarketDepth = async (): Promise<MarketDepth> => {
+  const response = await authFetch(`${API_ROOT}/market/signals/depth`, {
+    headers: { ...getAuthHeaders(), 'ngrok-skip-browser-warning': 'true' },
+  });
+  if (!response.ok) {
+    throw new Error('Failed to fetch market depth');
   }
   return response.json();
 };

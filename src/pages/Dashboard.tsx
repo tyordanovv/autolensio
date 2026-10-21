@@ -1,4 +1,6 @@
-import { useDashboardOverview } from '@/hooks/useDashboard';
+import { useMemo } from 'react';
+import { useDashboardOverview, useMarketDepth } from '@/hooks/useDashboard';
+import { indexDepth } from '@/lib/marketSignals';
 import DashboardLayout from '@/components/layout/DashboardLayout';
 import MarketModels from '@/components/dashboard/MarketModels';
 import QuickModelSearch from '@/components/dashboard/QuickModelSearch';
@@ -12,6 +14,9 @@ import { formatNumber } from '@/lib/format';
 const Dashboard = () => {
   const { t } = useTranslation();
   const { data, isLoading, error } = useDashboardOverview();
+  // Supply cover is a nice-to-have on each row: the list renders without it and fills in when it lands.
+  const { data: depth } = useMarketDepth();
+  const depthIndex = useMemo(() => indexDepth(depth?.models), [depth]);
 
   const itemsWithVelocity = data?.filter(v => v.stats.dtsMedian != null) ?? [];
   const avgDaysToSell = itemsWithVelocity.length
@@ -99,7 +104,7 @@ const Dashboard = () => {
         </TooltipProvider>
 
         <div data-tour="dashboard-sold-table">
-          <MarketModels data={data ?? []} isLoading={isLoading} />
+          <MarketModels data={data ?? []} isLoading={isLoading} depth={depthIndex} />
         </div>
       </div>
     </DashboardLayout>

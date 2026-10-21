@@ -27,6 +27,14 @@ export const formatKm = (value: number, lang?: string) => `${formatNumber(value,
 export const formatShortDate = (iso: string, lang?: string) =>
   new Date(iso).toLocaleDateString(localeOf(lang), { day: 'numeric', month: 'short' });
 
+/** "септ. 26" / "Sep 26" — month ticks for monthly series. */
+export const formatMonth = (iso: string, lang?: string) =>
+  new Date(iso).toLocaleDateString(localeOf(lang), { month: 'short', year: '2-digit' });
+
+/** "септември 2026" / "September 2026". */
+export const formatMonthLong = (iso: string, lang?: string) =>
+  new Date(iso).toLocaleDateString(localeOf(lang), { month: 'long', year: 'numeric' });
+
 // Makes arrive lowercase from the catalog ("bmw", "alfa romeo", "mercedes-benz"). Capitalising
 // only the first letter produced "Bmw" and "Alfa romeo"; these are written as the brands write them.
 const MAKE_OVERRIDES: Record<string, string> = {

@@ -8,18 +8,22 @@ import ConfidenceDot from './ConfidenceDot';
 import BrandLogo from './BrandLogo';
 import { formatEur, formatMake, formatNumber } from '@/lib/format';
 import { MarketSort, analyticsPath } from './marketSort';
+import type { ModelSignal } from '@/types/market';
+import SupplyCoverChip from '@/components/market/SupplyCoverChip';
+import { depthKey } from '@/lib/marketSignals';
 
 interface SoldPerformanceTableProps {
   items: DashboardOverviewItem[];
   sort: MarketSort;
   onSortChange: (sort: MarketSort) => void;
+  depth?: Map<string, ModelSignal>;
 }
 
 /**
  * The table view of "Market by model". A row goes straight to the model's analytics — it used
  * to open a popup repeating four of the numbers below and ask for a second click.
  */
-const SoldPerformanceTable = ({ items, sort, onSortChange }: SoldPerformanceTableProps) => {
+const SoldPerformanceTable = ({ items, sort, onSortChange, depth }: SoldPerformanceTableProps) => {
   const { t } = useTranslation();
   const navigate = useNavigate();
 
@@ -86,6 +90,7 @@ const SoldPerformanceTable = ({ items, sort, onSortChange }: SoldPerformanceTabl
                     <span className="px-2 py-0.5 rounded-md bg-primary/10 text-primary text-xs whitespace-nowrap">
                       {item.computedGeneration}
                     </span>
+                    <SupplyCoverChip depth={depth?.get(depthKey(item.make, item.model))} />
                   </div>
                 </TableCell>
                 <TableCell className="text-right">

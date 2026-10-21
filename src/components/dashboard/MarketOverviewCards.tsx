@@ -8,11 +8,15 @@ import ConfidenceDot from './ConfidenceDot';
 import { formatEur, formatMake, formatNumber } from '@/lib/format';
 import { askingGapText } from '@/lib/marketCopy';
 import { analyticsPath } from './marketSort';
+import type { ModelSignal } from '@/types/market';
+import SupplyCoverChip from '@/components/market/SupplyCoverChip';
+import { depthKey } from '@/lib/marketSignals';
 
 interface MarketOverviewCardsProps {
   items: DashboardOverviewItem[];
   /** Every band is drawn on the same 0..dearest-model scale so bars compare card to card. */
   priceScaleMax: number;
+  depth?: Map<string, ModelSignal>;
 }
 
 const Hint = ({ text }: { text: string }) => (
@@ -27,7 +31,7 @@ const Hint = ({ text }: { text: string }) => (
 );
 
 /** The card view of "Market by model": one card per model, carrying everything that describes it. */
-const MarketOverviewCards = ({ items, priceScaleMax }: MarketOverviewCardsProps) => {
+const MarketOverviewCards = ({ items, priceScaleMax, depth }: MarketOverviewCardsProps) => {
   const { t } = useTranslation();
 
   return (
@@ -51,6 +55,7 @@ const MarketOverviewCards = ({ items, priceScaleMax }: MarketOverviewCardsProps)
                   <div className="min-w-0">
                     <h3 className="font-semibold text-foreground truncate">{formatMake(item.make)} {item.model}</h3>
                     <p className="text-sm text-primary truncate">{item.computedGeneration}</p>
+                    <SupplyCoverChip depth={depth?.get(depthKey(item.make, item.model))} className="mt-1" />
                   </div>
                 </div>
                 {item.inventoryTrap && (

@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { LayoutGrid, Rows3, Search } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { DashboardOverviewItem, Confidence } from '@/types/dashboard';
+import type { ModelSignal } from '@/types/market';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -41,6 +42,8 @@ const LEGEND: { confidence: Confidence; color: string; key: string }[] = [
 interface MarketModelsProps {
   data: DashboardOverviewItem[];
   isLoading: boolean;
+  /** Model-level supply cover by `depthKey`; empty until the market-signal run loads. */
+  depth?: Map<string, ModelSignal>;
 }
 
 /**
@@ -48,7 +51,7 @@ interface MarketModelsProps {
  * search box, its own sort order and its own "show more". One list now, with one search and one
  * sort, shown either as a dense table or as cards.
  */
-const MarketModels = ({ data, isLoading }: MarketModelsProps) => {
+const MarketModels = ({ data, isLoading, depth }: MarketModelsProps) => {
   const { t } = useTranslation();
   const [search, setSearch] = useState('');
   const [sort, setSort] = useState<MarketSort>('activity');
@@ -161,9 +164,9 @@ const MarketModels = ({ data, isLoading }: MarketModelsProps) => {
           {t('soldPerformance.noResults')} "{search}"
         </div>
       ) : view === 'table' ? (
-        <SoldPerformanceTable items={visible} sort={sort} onSortChange={setSort} />
+        <SoldPerformanceTable items={visible} sort={sort} onSortChange={setSort} depth={depth} />
       ) : (
-        <MarketOverviewCards items={visible} priceScaleMax={priceScaleMax} />
+        <MarketOverviewCards items={visible} priceScaleMax={priceScaleMax} depth={depth} />
       )}
 
       {remaining > 0 && (

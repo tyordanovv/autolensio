@@ -3,7 +3,7 @@ import { useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import DashboardLayout from '@/components/layout/DashboardLayout';
-import { useDealerCars, useCreateDealerCar, useUpdateDealerCar, useCarGenerations, useDealerImports, useRefreshImportedOffer, useGarageBenchmarks, useGenerationStats } from '@/hooks/useDashboard';
+import { useDealerCars, useCreateDealerCar, useUpdateDealerCar, useCarGenerations, useDealerImports, useRefreshImportedOffer, useGarageBenchmarks, useGenerationStats, useMarketDepth } from '@/hooks/useDashboard';
 import { isSessionExpiredError } from '@/contexts/AuthContext';
 import { DealerCarResponse, DealerImportedOfferResponse, GarageBenchmarkResponse, SaveDealerCarRequest } from '@/services/dashboardApi';
 import { CarGenerationDto } from '@/types/dashboard';
@@ -11,6 +11,9 @@ import ImportDialog from '@/pages/garage/ImportDialog';
 import ImportStatusBanner from '@/pages/garage/ImportStatusBanner';
 import PurchasePriceDialog from '@/pages/garage/PurchasePriceDialog';
 import MarketVerdict from '@/pages/garage/MarketVerdict';
+import { GarageMarketContext } from '@/pages/garage/MarketContext';
+import { carMarketNote, depthKey, indexDepth } from '@/lib/marketSignals';
+import type { ModelSignal } from '@/types/market';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -345,6 +348,8 @@ const Garage = () => {
   const { data: importedOffers, isLoading: isImportsLoading } = useDealerImports();
   const { data: benchmarks, isLoading: isBenchmarksLoading } = useGarageBenchmarks();
   const { data: generations } = useCarGenerations();
+  const { data: marketDepth } = useMarketDepth();
+  const depthIndex = useMemo(() => indexDepth(marketDepth?.models), [marketDepth]);
   const createMutation = useCreateDealerCar();
   const updateMutation = useUpdateDealerCar();
   const refreshMutation = useRefreshImportedOffer();
@@ -636,6 +641,11 @@ const Garage = () => {
 
         <ImportStatusBanner hidden={importDialogOpen} onRetry={() => setImportDialogOpen(true)} />
 
+        <GarageMarketContext
+          cars={items.filter(i => i.status !== 'SOLD' && i.status !== 'DELISTED')}
+          depth={depthIndex}
+        />
+
         <div data-tour="garage-cars" className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
           <StatCard
             label={t('garage.kpiTotal')}
@@ -737,6 +747,7 @@ const Garage = () => {
                 onRefresh={handleRefreshOffer}
                 isRefreshing={refreshMutation.isPending && refreshMutation.variables === (item.raw as DealerImportedOfferResponse).id}
                 benchmark={benchmarksByKey.get(item.benchmarkKey)}
+                marketDepth={depthIndex.get(depthKey(item.make, item.model))}
                 benchmarksLoading={isBenchmarksLoading}
                 highlighted={highlightKey === item.benchmarkKey}
                 fmt={fmt}
@@ -806,6 +817,8 @@ interface CarCardProps {
   isRefreshing: boolean;
   benchmark: GarageBenchmarkResponse | undefined;
   benchmarksLoading: boolean;
+  /** Model-level supply cover, for the context line under the verdict. */
+  marketDepth?: ModelSignal;
   fmt: (iso: string | null | undefined) => string | null;
   t: TFunction;
   /** Briefly ringed when an email link pointed at this car. */
@@ -814,8 +827,9 @@ interface CarCardProps {
 
 const CarCard = ({
   item, index, onEdit, onMarkSold, onEditPurchasePrice, onRefresh, isRefreshing,
-  benchmark, benchmarksLoading, fmt, t, highlighted,
+  benchmark, benchmarksLoading, marketDepth, fmt, t, highlighted,
 }: CarCardProps) => {
+  const { i18n } = useTranslation();
   const isImported = item.source === 'imported';
   const isClosed = item.status === 'SOLD' || item.status === 'DELISTED';
   const meta = isImported
@@ -1018,6 +1032,10 @@ const CarCard = ({
       {!isClosed && (
         <MarketVerdict benchmark={benchmark} loading={benchmarksLoading && !benchmark} />
       )}
+      {!isClosed && (() => {
+        const note = carMarketNote(t, i18n.language, marketDepth, benchmark);
+        return note ? <p className="text-xs text-muted-foreground border-t border-border/40 pt-2">{note}</p> : null;
+      })()}
 
       </div>
     </div>
