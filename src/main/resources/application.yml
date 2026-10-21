@@ -243,7 +243,7 @@ analytics:
     # 2009-2011 floors called 3 Series, Astra and Corolla "thin" off imports the scrape cannot see.
     # Removing the ot-YYYY floors from the endpoints brings the excluded models back.
     max-scope-floor-year: 2005
-    # Depth tiers: ≤ 4 months "Тънко предлагане", > 7 "Наситено". STOCK needs ≤ 4 in all three import
+    # Depth tiers: ≤ 4 months "Малко предлагане", > 7 "Наситен пазар". STOCK needs ≤ 4 in all three import
     # windows (last 12 m, 12 m ending a quarter earlier, last 6 m annualised).
     thin-cover-months: 4
     saturated-cover-months: 7
