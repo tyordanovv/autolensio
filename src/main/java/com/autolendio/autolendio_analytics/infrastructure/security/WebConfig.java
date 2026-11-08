@@ -1,5 +1,6 @@
 package com.autolendio.autolendio_analytics.infrastructure.security;
 
+import com.autolendio.autolendio_analytics.infrastructure.observability.RequestLoggingFilter;
 import org.jspecify.annotations.NonNull;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -18,6 +19,7 @@ public class WebConfig {
                         .allowedOrigins("*")
                         .allowedMethods("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS")
                         .allowedHeaders("*")
+                        .exposedHeaders(RequestLoggingFilter.TRACE_ID_HEADER)
                         .allowCredentials(false);
             }
         };

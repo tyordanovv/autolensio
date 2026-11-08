@@ -2,6 +2,7 @@ package com.autolendio.autolendio_analytics.adapter.out.govdata;
 
 import com.autolendio.autolendio_analytics.application.dto.govdata.SourceDataset;
 import com.autolendio.autolendio_analytics.domain.port.out.govdata.RegistrationSourcePort;
+import com.autolendio.autolendio_analytics.infrastructure.observability.OutboundHttpClients;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.extern.slf4j.Slf4j;
@@ -51,9 +52,10 @@ public class DataEgovBgHttpAdapter implements RegistrationSourcePort {
     @Autowired
     public DataEgovBgHttpAdapter(
             @Value("${app.govdata.egov-base-url:https://data.egov.bg/api}") String baseUrl,
-            @Value("${app.govdata.mvr-organisation-id:113}") long organisationId
+            @Value("${app.govdata.mvr-organisation-id:113}") long organisationId,
+            OutboundHttpClients httpClients
     ) {
-        this(buildClient(baseUrl), organisationId);
+        this(buildClient(httpClients.builder("data.egov.bg"), baseUrl), organisationId);
     }
 
     DataEgovBgHttpAdapter(RestClient.Builder builder, long organisationId) {
@@ -61,11 +63,11 @@ public class DataEgovBgHttpAdapter implements RegistrationSourcePort {
         this.organisationId = organisationId;
     }
 
-    private static RestClient.Builder buildClient(String baseUrl) {
+    private static RestClient.Builder buildClient(RestClient.Builder builder, String baseUrl) {
         JdkClientHttpRequestFactory requestFactory = new JdkClientHttpRequestFactory(
                 HttpClient.newBuilder().connectTimeout(CONNECT_TIMEOUT).build());
         requestFactory.setReadTimeout(READ_TIMEOUT);
-        return RestClient.builder().baseUrl(baseUrl).requestFactory(requestFactory);
+        return builder.baseUrl(baseUrl).requestFactory(requestFactory);
     }
 
     @Override

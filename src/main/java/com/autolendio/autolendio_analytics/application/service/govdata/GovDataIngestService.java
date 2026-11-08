@@ -15,6 +15,7 @@ import com.autolendio.autolendio_analytics.domain.port.out.govdata.EurostatSourc
 import com.autolendio.autolendio_analytics.domain.port.out.govdata.GovRegistrationCommandPort;
 import com.autolendio.autolendio_analytics.domain.port.out.govdata.GovRegistrationQueryPort;
 import com.autolendio.autolendio_analytics.domain.port.out.govdata.RegistrationSourcePort;
+import com.autolendio.autolendio_analytics.infrastructure.observability.TracedExecutors;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.ApplicationEventPublisher;
@@ -36,7 +37,6 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
@@ -75,11 +75,7 @@ public class GovDataIngestService implements GovDataIngestUseCase {
                                 EurostatSourcePort eurostat, EurostatObservationPort eurostatStore,
                                 ApplicationEventPublisher events) {
         this(source, commandPort, queryPort, aliases, eurostat, eurostatStore,
-                Executors.newSingleThreadExecutor(runnable -> {
-                    Thread thread = new Thread(runnable, "gov-data-ingest");
-                    thread.setDaemon(true);
-                    return thread;
-                }),
+                TracedExecutors.singleThread("gov-data-ingest"),
                 Clock.systemUTC(), events);
     }
 

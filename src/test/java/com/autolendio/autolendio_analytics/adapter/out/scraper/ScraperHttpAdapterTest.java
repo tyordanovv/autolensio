@@ -8,6 +8,7 @@ import com.autolendio.autolendio_analytics.application.dto.system.ScraperState;
 import com.autolendio.autolendio_analytics.domain.exception.system.ScraperBusyException;
 import com.autolendio.autolendio_analytics.domain.exception.system.ScraperSelectionNotFoundException;
 import com.autolendio.autolendio_analytics.domain.exception.system.ScraperUnavailableException;
+import com.autolendio.autolendio_analytics.support.LogCapture;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
@@ -36,6 +37,28 @@ class ScraperHttpAdapterTest {
     }
 
     // ── /metrics ────────────────────────────────────────────────────────────
+
+    @Test
+    void shouldLogOnlyTheChangeOfReachability() {
+        server.expect(requestTo("http://localhost:8080/metrics")).andRespond(withServerError());
+        server.expect(requestTo("http://localhost:8080/metrics")).andRespond(withServerError());
+        server.expect(requestTo("http://localhost:8080/metrics"))
+                .andRespond(withSuccess("{}", MediaType.APPLICATION_JSON));
+        server.expect(requestTo("http://localhost:8080/metrics"))
+                .andRespond(withSuccess("{}", MediaType.APPLICATION_JSON));
+
+        try (LogCapture logs = LogCapture.of(ScraperHttpAdapter.class)) {
+            adapter.fetchState();
+            adapter.fetchState();
+            adapter.fetchState();
+            adapter.fetchState();
+
+            List<String> visible = logs.visibleMessages();
+            assertEquals(2, visible.size(), visible::toString);
+            assertTrue(visible.get(0).startsWith("Scraper became unreachable"), visible.get(0));
+            assertEquals("Scraper is reachable again", visible.get(1));
+        }
+    }
 
     @Test
     void shouldReturnScraperStateWhenReachable() {

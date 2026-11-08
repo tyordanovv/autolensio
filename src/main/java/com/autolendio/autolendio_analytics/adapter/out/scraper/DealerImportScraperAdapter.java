@@ -2,6 +2,7 @@ package com.autolendio.autolendio_analytics.adapter.out.scraper;
 
 import com.autolendio.autolendio_analytics.domain.exception.system.ScraperUnavailableException;
 import com.autolendio.autolendio_analytics.domain.port.out.car.StorefrontScrapePort;
+import com.autolendio.autolendio_analytics.infrastructure.observability.OutboundHttpClients;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import org.slf4j.Logger;
@@ -46,23 +47,22 @@ public class DealerImportScraperAdapter implements StorefrontScrapePort {
     @Autowired
     public DealerImportScraperAdapter(
             @Value("${app.scraper.base-url}") String baseUrl,
-            @Value("${app.scraper.token:}") String token
+            @Value("${app.scraper.token:}") String token,
+            OutboundHttpClients httpClients
     ) {
-        this(buildClient(baseUrl, token));
+        this(buildClient(httpClients.builder("scraper"), baseUrl, token));
     }
 
     DealerImportScraperAdapter(RestClient.Builder builder) {
         this.restClient = builder.build();
     }
 
-    private static RestClient.Builder buildClient(String baseUrl, String token) {
+    private static RestClient.Builder buildClient(RestClient.Builder builder, String baseUrl, String token) {
         JdkClientHttpRequestFactory requestFactory = new JdkClientHttpRequestFactory(
                 HttpClient.newBuilder().connectTimeout(CONNECT_TIMEOUT).build());
         requestFactory.setReadTimeout(READ_TIMEOUT);
 
-        RestClient.Builder builder = RestClient.builder()
-                .baseUrl(baseUrl)
-                .requestFactory(requestFactory);
+        builder.baseUrl(baseUrl).requestFactory(requestFactory);
 
         // The scraper's dealer-import routes check X-Auth-Token (monitoring/api.py), not the
         // Authorization: Bearer header ScraperHttpAdapter sends.

@@ -3,7 +3,6 @@ package com.autolendio.autolendio_analytics.adapter.in.batch;
 import com.autolendio.autolendio_analytics.domain.port.in.auth.SendVerificationRemindersUseCase;
 import com.autolendio.autolendio_analytics.domain.port.in.lifecycle.SendStorefrontNudgesUseCase;
 import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
@@ -16,7 +15,6 @@ import org.springframework.stereotype.Component;
  */
 @Component
 @RequiredArgsConstructor
-@Slf4j
 @ConditionalOnProperty(name = "app.lifecycle.enabled", havingValue = "true", matchIfMissing = true)
 public class LifecycleEmailJob {
 
@@ -31,7 +29,6 @@ public class LifecycleEmailJob {
     /** Mid-morning, when a dealer is at the lot and likely to act on it. */
     @Scheduled(cron = "0 0 10 * * *", zone = "Europe/Sofia")
     public void storefrontNudges() {
-        log.info("Storefront nudge run started");
         storefrontNudges.sendStorefrontNudges();
     }
 }

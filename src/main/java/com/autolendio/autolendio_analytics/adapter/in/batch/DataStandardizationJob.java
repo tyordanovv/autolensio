@@ -18,7 +18,6 @@ public class DataStandardizationJob {
 
     @Scheduled(cron = "0 0 3 * * *")
     public void run() {
-        log.info("DataStandardizationJob triggered");
         standardizeCarDataUseCase.standardizeAllWheelDrive();
         standardizeCarDataUseCase.standardizeMakeCasing();
         standardizeCarDataUseCase.standardizeModelCasing();

@@ -2,6 +2,7 @@ package com.autolendio.autolendio_analytics.adapter.out.govdata;
 
 import com.autolendio.autolendio_analytics.application.dto.govdata.EurostatObservation;
 import com.autolendio.autolendio_analytics.domain.port.out.govdata.EurostatSourcePort;
+import com.autolendio.autolendio_analytics.infrastructure.observability.OutboundHttpClients;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -38,20 +39,21 @@ public class EurostatHttpAdapter implements EurostatSourcePort {
 
     @Autowired
     public EurostatHttpAdapter(
-            @Value("${app.govdata.eurostat-base-url:https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data}") String baseUrl
+            @Value("${app.govdata.eurostat-base-url:https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data}") String baseUrl,
+            OutboundHttpClients httpClients
     ) {
-        this(buildClient(baseUrl));
+        this(buildClient(httpClients.builder("eurostat"), baseUrl));
     }
 
     EurostatHttpAdapter(RestClient.Builder builder) {
         this.restClient = builder.build();
     }
 
-    private static RestClient.Builder buildClient(String baseUrl) {
+    private static RestClient.Builder buildClient(RestClient.Builder builder, String baseUrl) {
         JdkClientHttpRequestFactory requestFactory = new JdkClientHttpRequestFactory(
                 HttpClient.newBuilder().connectTimeout(CONNECT_TIMEOUT).build());
         requestFactory.setReadTimeout(READ_TIMEOUT);
-        return RestClient.builder().baseUrl(baseUrl).requestFactory(requestFactory);
+        return builder.baseUrl(baseUrl).requestFactory(requestFactory);
     }
 
     @Override

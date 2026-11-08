@@ -60,6 +60,20 @@
 			<artifactId>spring-messaging</artifactId>
 		</dependency>
 
+		<!--	Tracing: a trace id on every log line, W3C traceparent on outbound calls, OTLP span export once an
+				endpoint is configured. The OTLP metrics registry is excluded because it pushes to localhost:4318
+				every minute by default, and nothing listens there.	-->
+		<dependency>
+			<groupId>org.springframework.boot</groupId>
+			<artifactId>spring-boot-starter-opentelemetry</artifactId>
+			<exclusions>
+				<exclusion>
+					<groupId>io.micrometer</groupId>
+					<artifactId>micrometer-registry-otlp</artifactId>
+				</exclusion>
+			</exclusions>
+		</dependency>
+
 		<dependency>
 			<groupId>org.springframework.boot</groupId>
 			<artifactId>spring-boot-devtools</artifactId>

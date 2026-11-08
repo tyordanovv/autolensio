@@ -1,6 +1,10 @@
 server:
   port: 8081
 spring:
+  application:
+    # The service name on exported traces.
+    name: autolendio-analytics
+
   # Flyway Configuration
   flyway:
     enabled: true
@@ -45,8 +49,17 @@ spring:
       leak-detection-threshold: 60000
       pool-name: CarLiquidityPool
 
+# Trace ids are on every log line with no setup. To also ship spans to a collector (Tempo, Jaeger, ...), set
+# MANAGEMENT_OPENTELEMETRY_TRACING_EXPORT_OTLP_ENDPOINT=http://<collector>:4318/v1/traces and
+# MANAGEMENT_TRACING_SAMPLING_PROBABILITY=1.0 (Boot's default keeps 10% of traces).
 logging:
+  include-application-name: false
+  pattern:
+    # Only the trace id: it is what you grep for. Boot's default also prints a span id that changes mid-request.
+    correlation: "[%X{traceId:-}] "
   level:
+    # Connection counts every 30 minutes, which were most of what prod logged.
+    org.springframework.web.socket.config.WebSocketMessageBrokerStats: WARN
     org.flywaydb: INFO
     org.springframework.boot.autoconfigure.flyway: INFO
     # Auth & rate limiting — INFO shows attempts/outcomes, DEBUG adds validation details
@@ -141,6 +154,10 @@ app:
     # calendar month or a newer МВР month has been ingested since the last one; otherwise does nothing.
     enabled: ${MARKET_SIGNALS_ENABLED:true}
     cron: ${MARKET_SIGNALS_CRON:0 30 7 * * *}
+
+  observability:
+    # A request at least this slow logs at WARN instead of INFO.
+    slow-request-threshold: ${SLOW_REQUEST_THRESHOLD:3s}
 
   rate-limit:
     ip:

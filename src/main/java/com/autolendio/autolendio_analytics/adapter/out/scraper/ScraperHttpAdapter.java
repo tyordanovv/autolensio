@@ -10,6 +10,7 @@ import com.autolendio.autolendio_analytics.domain.exception.system.ScraperSelect
 import com.autolendio.autolendio_analytics.domain.exception.system.ScraperUnavailableException;
 import com.autolendio.autolendio_analytics.domain.port.out.system.ScraperMetricsPort;
 import com.autolendio.autolendio_analytics.domain.port.out.system.ScraperRunPort;
+import com.autolendio.autolendio_analytics.infrastructure.observability.OutboundHttpClients;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import org.slf4j.Logger;
@@ -30,6 +31,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 @Component
 public class ScraperHttpAdapter implements ScraperMetricsPort, ScraperRunPort {
@@ -46,29 +48,29 @@ public class ScraperHttpAdapter implements ScraperMetricsPort, ScraperRunPort {
     private static final Duration READ_TIMEOUT = Duration.ofSeconds(5);
 
     private final RestClient restClient;
+    private final AtomicBoolean reachable = new AtomicBoolean(true);
 
     // Explicit: the other constructor is a test seam (it takes a builder MockRestServiceServer can
     // bind to), so Spring must be told which one to inject through.
     @Autowired
     public ScraperHttpAdapter(
             @Value("${app.scraper.base-url}") String baseUrl,
-            @Value("${app.scraper.token:}") String token
+            @Value("${app.scraper.token:}") String token,
+            OutboundHttpClients httpClients
     ) {
-        this(buildClient(baseUrl, token));
+        this(buildClient(httpClients.builder("scraper"), baseUrl, token));
     }
 
     ScraperHttpAdapter(RestClient.Builder builder) {
         this.restClient = builder.build();
     }
 
-    private static RestClient.Builder buildClient(String baseUrl, String token) {
+    private static RestClient.Builder buildClient(RestClient.Builder builder, String baseUrl, String token) {
         JdkClientHttpRequestFactory requestFactory = new JdkClientHttpRequestFactory(
                 HttpClient.newBuilder().connectTimeout(CONNECT_TIMEOUT).build());
         requestFactory.setReadTimeout(READ_TIMEOUT);
 
-        RestClient.Builder builder = RestClient.builder()
-                .baseUrl(baseUrl)
-                .requestFactory(requestFactory);
+        builder.baseUrl(baseUrl).requestFactory(requestFactory);
 
         if (token != null && !token.isBlank()) {
             builder.defaultHeader(HttpHeaders.AUTHORIZATION, "Bearer " + token);
@@ -87,9 +89,17 @@ public class ScraperHttpAdapter implements ScraperMetricsPort, ScraperRunPort {
                     .retrieve()
                     .body(MetricsRaw.class);
 
+            if (reachable.compareAndSet(false, true)) {
+                log.info("Scraper is reachable again");
+            }
             return response != null ? toState(response) : unreachable();
         } catch (Exception e) {
-            log.debug("Scraper unreachable: {}", e.getMessage());
+            // Polled every 5 seconds, so only the change of state is worth a visible log line.
+            if (reachable.compareAndSet(true, false)) {
+                log.warn("Scraper became unreachable: {}", e.getMessage());
+            } else {
+                log.debug("Scraper still unreachable: {}", e.getMessage());
+            }
             return unreachable();
         }
     }

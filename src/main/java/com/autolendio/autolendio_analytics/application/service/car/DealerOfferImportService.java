@@ -19,6 +19,7 @@ import com.autolendio.autolendio_analytics.domain.port.out.car.StorefrontScrapeP
 import com.autolendio.autolendio_analytics.domain.port.out.car.StorefrontScrapePort.OfferImportOutcome;
 import com.autolendio.autolendio_analytics.domain.port.out.car.StorefrontScrapePort.StorefrontListing;
 import com.autolendio.autolendio_analytics.domain.port.out.car.StorefrontScrapePort.StorefrontScan;
+import com.autolendio.autolendio_analytics.infrastructure.observability.TracedExecutors;
 import jakarta.annotation.PreDestroy;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -33,7 +34,6 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
@@ -79,11 +79,7 @@ public class DealerOfferImportService implements DealerOfferImportUseCase {
     ) {
         this(scrapePort, carOfferLookupPort, carOfferCommandPort, commandPort, queryPort, storefrontCommandPort,
                 eventPublisher,
-                Executors.newSingleThreadExecutor(runnable -> {
-                    Thread thread = new Thread(runnable, "dealer-import-worker");
-                    thread.setDaemon(true);
-                    return thread;
-                }));
+                TracedExecutors.singleThread("dealer-import-worker"));
     }
 
     DealerOfferImportService(

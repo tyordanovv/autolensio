@@ -5,6 +5,7 @@ import com.autolendio.autolendio_analytics.adapter.in.web.security.CustomUserDet
 import com.autolendio.autolendio_analytics.adapter.in.web.security.CustomUserDetailsService;
 import com.autolendio.autolendio_analytics.domain.port.in.auth.RecordUserActivityUseCase;
 import com.autolendio.autolendio_analytics.infrastructure.exception.JwtAuthenticationException;
+import com.autolendio.autolendio_analytics.infrastructure.observability.RequestLoggingFilter;
 import io.jsonwebtoken.Claims;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
@@ -70,11 +71,10 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
             SecurityContextHolder.getContext().setAuthentication(authentication);
             recordUserActivityUseCase.recordActivity(userDetails.getUserId());
+            request.setAttribute(RequestLoggingFilter.USER_ID_ATTRIBUTE, userDetails.getUserId());
 
             log.debug("JWT authenticated: email={}, plan={}, ip={}, method={}, path={}",
                     userDetails.getEmail(), userDetails.getPlanType(), ip, method, path);
-
-            filterChain.doFilter(request, response);
 
         } catch (JwtAuthenticationException ex) {
             switch (ex.getMessage()) {
@@ -86,11 +86,17 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                         "JWT error: reason={}, ip={}, method={}, path={}", ex.getMessage(), ip, method, path);
             }
             handleAuthenticationError(response, ex);
+            return;
         } catch (Exception ex) {
             log.error("Unexpected JWT processing error: ip={}, method={}, path={}", ip, method, path, ex);
             handleAuthenticationError(response,
                     new JwtAuthenticationException("JWT_ERROR", ex));
+            return;
         }
+
+        // Outside the try: a failure further down the chain is not a token problem, and must not be
+        // logged as one or answered with a 401.
+        filterChain.doFilter(request, response);
     }
 
     private String resolveClientIp(HttpServletRequest request) {
