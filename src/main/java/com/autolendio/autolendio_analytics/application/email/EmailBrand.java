@@ -22,7 +22,7 @@ import java.util.List;
  *       followed by a heading that repeated the subject.</li>
  *   <li><b>Accessible defaults.</b> Layout tables are {@code role="presentation"}, the logo is
  *       decoration ({@code alt=""}) next to a live-text wordmark, and the button colour is
- *       {@link #BTN} (5.6:1 against white; the old #0B84B7 was 4.2:1 and failed AA).</li>
+ *       {@link #BLUE}, the brand blue (6.0:1 against white, so it passes AA).</li>
  *   <li><b>Numbers only through {@link EmailFormat}.</b></li>
  * </ul>
  *
@@ -46,10 +46,10 @@ public final class EmailBrand {
     static final String MUTED = "#64748B";
     /** Header/footer bookend — the logo's own background, so the mark sits with no visible edge. */
     static final String NAVY = "#0E1A32";
-    /** Accent bar under the header — from the logo's hex icon. */
-    static final String TEAL = "#17B199";
-    static final String BTN = "#0A6F9A";
-    static final String LINK = "#0A6F9A";
+    /** The brand blue of the logo and both sites: header accent bar, button, links, progress. */
+    static final String BLUE = "#0C56E9";
+    static final String BTN = BLUE;
+    static final String LINK = BLUE;
     static final String AMBER_TEXT = "#92400E";
     static final String AMBER_BG = "#FFFBEB";
     static final String AMBER_BORDER = "#FDE68A";
@@ -148,7 +148,7 @@ public final class EmailBrand {
                     .t-ink{color:#E5ECF6!important}
                     .t-body{color:#B8C4D6!important}
                     .t-muted{color:#8A99B0!important}
-                    .t-link{color:#7DD3FC!important}
+                    .t-link{color:#8FB3FF!important}
                     .amber-bg{background:#2A2110!important;border-color:#5C4513!important}
                     .t-amber{color:#FBBF24!important}
                     .teal-bg{background:#0F2A27!important;border-color:#1F5A52!important}
@@ -203,7 +203,7 @@ public final class EmailBrand {
                   </tr></table>
                 </td></tr>
                 <tr><td style="height:3px;line-height:3px;font-size:0;background:%s;">&nbsp;</td></tr>
-                """.formatted(NAVY, mark, FONT, TEAL);
+                """.formatted(NAVY, mark, FONT, BLUE);
     }
 
     private static String footer(EmailContext ctx, Footer f) {
@@ -447,7 +447,7 @@ public final class EmailBrand {
                     <p class="%s" style="margin:0;font-size:13px;line-height:18px;font-weight:%d;color:%s;">%s%s</p>
                     <table role="presentation" width="100%%" cellpadding="0" cellspacing="0" border="0" style="margin-top:6px;"><tr><td style="height:4px;line-height:4px;font-size:0;border-radius:2px;background:%s;">&nbsp;</td></tr></table></td>
                     """.formatted(100 / labels.size(), cls, now ? 700 : 400, color, done ? "✓ " : "", labels.get(i),
-                    done || now ? TEAL : BORDER));
+                    done || now ? BLUE : BORDER));
         }
         return "<table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" style=\"margin:0 0 22px;\"><tr>"
                 + cells + "</tr></table>\n";
