@@ -127,7 +127,9 @@ public class GetUserProfileService implements GetUserProfileUseCase {
                 modelsUsedThisMonth,
                 queriesUsedThisMonth,
                 quotaEnforced,
-                user.isActive()
+                user.isActive(),
+                user.hasPassword(),
+                user.isGoogleLinked()
         );
     }
 

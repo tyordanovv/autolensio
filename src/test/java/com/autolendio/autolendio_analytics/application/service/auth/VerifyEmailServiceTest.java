@@ -14,7 +14,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import com.autolendio.autolendio_analytics.domain.exception.auth.EmailAlreadyVerifiedException;
@@ -42,12 +41,14 @@ class VerifyEmailServiceTest {
     @Mock private JwtTokenProvider jwtTokenProvider;
     @Mock private DealerOfferImportUseCase dealerOfferImportUseCase;
 
-    @InjectMocks private VerifyEmailService service;
+    private VerifyEmailService service;
 
     // verifyEmail runs inside @Transactional in production; this stands in for that so the
     // after-commit hook can be registered and then fired by hand.
     @BeforeEach
     void startSynchronization() {
+        service = new VerifyEmailService(tokenQueryPort, tokenCommandPort, userQueryPort, jwtTokenProvider,
+                new RegistrationImportStarter(dealerOfferImportUseCase));
         TransactionSynchronizationManager.initSynchronization();
     }
 

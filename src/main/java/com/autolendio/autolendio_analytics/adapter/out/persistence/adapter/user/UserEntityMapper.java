@@ -15,7 +15,8 @@ public class UserEntityMapper {
                 .email(new User.Email(entity.getEmail()))
                 .firstName(entity.getFirstName())
                 .lastName(entity.getLastName())
-                .passwordHash(new User.PasswordHash(entity.getPasswordHash()))
+                .passwordHash(entity.getPasswordHash() != null ? new User.PasswordHash(entity.getPasswordHash()) : null)
+                .googleSubject(entity.getGoogleSubject())
                 .phone(entity.getPhone())
                 .country(entity.getCountry())
                 .officialDealer(entity.isOfficialDealer())
@@ -53,7 +54,9 @@ public class UserEntityMapper {
         entity.setEmail(domain.getEmail().value());
         entity.setFirstName(domain.getFirstName());
         entity.setLastName(domain.getLastName());
-        entity.setPasswordHash(domain.getPasswordHash().value());
+        entity.setPasswordHash(domain.hasPassword() ? domain.getPasswordHash().value() : null);
+        // Must round-trip like every other column: dropping it would unlink Google on every save.
+        entity.setGoogleSubject(domain.getGoogleSubject());
         entity.setPhone(domain.getPhone());
         entity.setCountry(domain.getCountry() != null ? domain.getCountry() : User.DEFAULT_COUNTRY);
         entity.setOfficialDealer(domain.isOfficialDealer());

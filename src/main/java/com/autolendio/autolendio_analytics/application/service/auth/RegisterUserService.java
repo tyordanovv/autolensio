@@ -2,6 +2,7 @@ package com.autolendio.autolendio_analytics.application.service.auth;
 
 import com.autolendio.autolendio_analytics.application.dto.auth.RegisterUserCommand;
 import com.autolendio.autolendio_analytics.domain.exception.auth.EmailAlreadyExistsException;
+import com.autolendio.autolendio_analytics.domain.exception.auth.EmailRegisteredWithGoogleException;
 import com.autolendio.autolendio_analytics.domain.model.auth.User;
 import com.autolendio.autolendio_analytics.domain.model.car.StorefrontUrls;
 import com.autolendio.autolendio_analytics.domain.port.in.auth.RegisterUserUseCase;
@@ -27,9 +28,14 @@ public class RegisterUserService implements RegisterUserUseCase {
 
     @Override
     public void register(RegisterUserCommand command) {
-        if (userQueryPort.existsByEmail(command.email())) {
-            throw new EmailAlreadyExistsException(command.email());
-        }
+        // Case-insensitive: "Ivan@Gmail.com" and "ivan@gmail.com" are one inbox, and a second account
+        // for it would also leave Google sign-in unable to tell which one to link.
+        userQueryPort.findByEmailIgnoreCase(command.email()).ifPresent(existing -> {
+            // Tell a Google-created account to use Google, rather than a bare "already registered".
+            throw existing.isGoogleLinked()
+                    ? new EmailRegisteredWithGoogleException(command.email())
+                    : new EmailAlreadyExistsException(command.email());
+        });
         if (!appProperties.legalTermsVersion().equals(command.acceptedTermsVersion())) {
             throw new IllegalArgumentException(
                     "Terms version mismatch — please refresh and accept the latest Terms of Service.");

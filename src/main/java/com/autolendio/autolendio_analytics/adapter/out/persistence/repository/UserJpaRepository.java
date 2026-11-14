@@ -12,6 +12,8 @@ public interface UserJpaRepository extends JpaRepository<UserEntity, String> {
     Optional<UserEntity> findByEmail(String email);
     Optional<UserEntity> findByUnsubscribeToken(String unsubscribeToken);
     boolean existsByEmail(String email);
+    Optional<UserEntity> findByGoogleSubject(String googleSubject);
+    Optional<UserEntity> findFirstByEmailIgnoreCaseOrderByCreatedAtAsc(String email);
 
     /**
      * Targeted single-column write instead of load-map-save, so the dealer import flow

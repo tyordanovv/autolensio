@@ -2,6 +2,19 @@ package com.autolendio.autolendio_analytics.adapter.in.web.controller;
 
 import com.autolendio.autolendio_analytics.adapter.in.web.dto.request.auth.ChangePasswordRequest;
 import com.autolendio.autolendio_analytics.adapter.in.web.dto.request.auth.ForgotPasswordRequest;
+import com.autolendio.autolendio_analytics.adapter.in.web.dto.request.auth.GoogleRegisterRequest;
+import com.autolendio.autolendio_analytics.adapter.in.web.dto.request.auth.GoogleSignInRequest;
+import com.autolendio.autolendio_analytics.adapter.in.web.dto.response.auth.GoogleSignInResponse;
+import com.autolendio.autolendio_analytics.application.dto.auth.GoogleRegisterCommand;
+import com.autolendio.autolendio_analytics.domain.exception.auth.EmailRegisteredWithGoogleException;
+import com.autolendio.autolendio_analytics.domain.exception.auth.GoogleAccountMismatchException;
+import com.autolendio.autolendio_analytics.domain.exception.auth.GoogleEmailNotVerifiedException;
+import com.autolendio.autolendio_analytics.domain.exception.auth.GoogleSignInDisabledException;
+import com.autolendio.autolendio_analytics.domain.exception.auth.GoogleSignInRequiredException;
+import com.autolendio.autolendio_analytics.domain.exception.auth.GoogleSignupExpiredException;
+import com.autolendio.autolendio_analytics.domain.exception.auth.InvalidGoogleTokenException;
+import com.autolendio.autolendio_analytics.domain.model.auth.GoogleSignInResult;
+import com.autolendio.autolendio_analytics.domain.port.in.auth.GoogleSignInUseCase;
 import com.autolendio.autolendio_analytics.adapter.in.web.dto.request.auth.LoginRequest;
 import com.autolendio.autolendio_analytics.adapter.in.web.dto.request.auth.RegisterRequest;
 import com.autolendio.autolendio_analytics.adapter.in.web.dto.request.auth.ResetPasswordRequest;
@@ -49,6 +62,7 @@ public class AuthController {
     private final ForgotPasswordService forgotPasswordUseCase;
     private final ResetPasswordService resetPasswordUseCase;
     private final VerifyEmailService verifyEmailUseCase;
+    private final GoogleSignInUseCase googleSignInUseCase;
 
     @PostMapping("/register")
     public ResponseEntity<?> register(@Valid @RequestBody RegisterRequest request, HttpServletRequest httpRequest) {
@@ -75,6 +89,11 @@ public class AuthController {
             log.info("Registration successful, verification email sent: email={}, ip={}", request.email(), ip);
             return ResponseEntity.status(HttpStatus.CREATED)
                     .body(new MessageResponse("Registration successful. Please check your email to verify your account."));
+        } catch (EmailRegisteredWithGoogleException e) {
+            log.warn("Registration failed - email belongs to a Google account: email={}, ip={}", request.email(), ip);
+            return ResponseEntity.status(HttpStatus.CONFLICT)
+                    .body(ErrorResponse.of("EMAIL_REGISTERED_WITH_GOOGLE",
+                            "An account with this email already exists and signs in with Google"));
         } catch (EmailAlreadyExistsException e) {
             log.warn("Registration failed - email already exists: email={}, ip={}", request.email(), ip);
             return ResponseEntity.status(HttpStatus.CONFLICT)
@@ -120,11 +139,91 @@ public class AuthController {
             log.warn("Login failed - email not verified: email={}, ip={}", request.email(), ip);
             return ResponseEntity.status(HttpStatus.FORBIDDEN)
                     .body(ErrorResponse.of("EMAIL_NOT_VERIFIED", e.getMessage()));
+        } catch (GoogleSignInRequiredException e) {
+            log.info("Login failed - account has no password, signs in with Google: email={}, ip={}", request.email(), ip);
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                    .body(ErrorResponse.of("GOOGLE_SIGN_IN_REQUIRED", e.getMessage()));
         } catch (AuthenticationException e) {
             log.warn("Login failed - invalid credentials: email={}, ip={}", request.email(), ip);
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
                     .body(ErrorResponse.of("AUTHENTICATION_ERROR", "Invalid email or password"));
         }
+    }
+
+    /**
+     * "Continue with Google": signs in the matching account, or answers REGISTRATION_REQUIRED with
+     * a signup token for {@link #googleRegister}. Used by both the sign-in and register screens.
+     */
+    @PostMapping("/google")
+    public ResponseEntity<?> googleSignIn(@Valid @RequestBody GoogleSignInRequest request, HttpServletRequest httpRequest) {
+        String ip = resolveClientIp(httpRequest);
+        try {
+            GoogleSignInResult result = googleSignInUseCase.signIn(request.credential());
+            return switch (result) {
+                case GoogleSignInResult.Authenticated(AuthResult auth, GoogleSignInResult.AccountLink link) -> {
+                    log.info("Google sign-in successful: userId={}, link={}, ip={}", auth.userId(), link, ip);
+                    yield ResponseEntity.ok(GoogleSignInResponse.authenticated(toResponse(auth), link));
+                }
+                case GoogleSignInResult.RegistrationRequired r -> {
+                    log.info("Google sign-in needs registration: ip={}", ip);
+                    yield ResponseEntity.ok(GoogleSignInResponse.registrationRequired(
+                            r.signupToken(), r.email(), r.firstName(), r.lastName()));
+                }
+            };
+        } catch (GoogleSignInDisabledException e) {
+            log.warn("Google sign-in attempted but no client id is configured: ip={}", ip);
+            return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+                    .body(ErrorResponse.of("GOOGLE_SIGN_IN_DISABLED", e.getMessage()));
+        } catch (GoogleEmailNotVerifiedException e) {
+            log.warn("Google sign-in refused - Google has not verified the email: ip={}", ip);
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                    .body(ErrorResponse.of("GOOGLE_EMAIL_NOT_VERIFIED", e.getMessage()));
+        } catch (InvalidGoogleTokenException e) {
+            log.warn("Google sign-in failed - token rejected: ip={}, reason={}", ip, e.getMessage());
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                    .body(ErrorResponse.of("INVALID_GOOGLE_TOKEN", "Google sign-in failed, please try again"));
+        } catch (GoogleAccountMismatchException e) {
+            return ResponseEntity.status(HttpStatus.CONFLICT)
+                    .body(ErrorResponse.of("GOOGLE_ACCOUNT_MISMATCH", e.getMessage()));
+        }
+    }
+
+    @PostMapping("/google/register")
+    public ResponseEntity<?> googleRegister(@Valid @RequestBody GoogleRegisterRequest request, HttpServletRequest httpRequest) {
+        String ip = resolveClientIp(httpRequest);
+        try {
+            AuthResult result = googleSignInUseCase.register(new GoogleRegisterCommand(
+                    request.signupToken(),
+                    request.firstName().trim(),
+                    request.lastName().trim(),
+                    request.phoneOrNull(),
+                    request.accountTypeOrDefault(),
+                    request.officialDealerOrDefault(),
+                    request.dealershipName(),
+                    request.dealershipCity(),
+                    request.storefrontUrlOrNull(),
+                    request.companyNameOrNull(),
+                    request.companyCityOrNull(),
+                    request.companyEikOrNull(),
+                    request.acceptedTermsVersion(),
+                    request.marketingConsentOrDefault()
+            ));
+            log.info("Google registration successful: userId={}, ip={}", result.userId(), ip);
+            return ResponseEntity.status(HttpStatus.CREATED).body(toResponse(result));
+        } catch (GoogleSignupExpiredException e) {
+            log.warn("Google registration failed - signup token invalid/expired: ip={}", ip);
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                    .body(ErrorResponse.of("GOOGLE_SIGNUP_EXPIRED", e.getMessage()));
+        } catch (EmailAlreadyExistsException e) {
+            log.warn("Google registration failed - account already exists: ip={}", ip);
+            return ResponseEntity.status(HttpStatus.CONFLICT)
+                    .body(ErrorResponse.of("EMAIL_ALREADY_EXISTS", e.getMessage()));
+        }
+    }
+
+    private static AuthResponse toResponse(AuthResult result) {
+        return AuthResponse.from(result.token(), result.expiresIn(), result.userId(), result.email(), result.accountType())
+                .withNextPath(result.nextPath());
     }
 
     @PostMapping("/change-password")

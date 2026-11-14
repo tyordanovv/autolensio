@@ -32,8 +32,13 @@ public class UserEntity {
     @Column(name = "last_name", nullable = false)
     private String lastName;
 
-    @Column(name = "password_hash", nullable = false)
+    // Null for accounts created through Google sign-in that never set a password (V43).
+    @Column(name = "password_hash")
     private String passwordHash;
+
+    // Google's stable account id ("sub"), set once the account has signed in with Google (V43).
+    @Column(name = "google_subject")
+    private String googleSubject;
 
     @Column(name = "phone", length = 30)
     private String phone;

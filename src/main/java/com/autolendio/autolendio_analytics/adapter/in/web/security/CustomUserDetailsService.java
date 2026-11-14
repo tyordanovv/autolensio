@@ -41,7 +41,8 @@ public class CustomUserDetailsService implements UserDetailsService {
                 .userId(user.getId().value())
                 .username(user.getEmail().value())
                 .email(user.getEmail().value())
-                .password(user.getPasswordHash().value())
+                // Requests authenticate by JWT, never by password; Google-only accounts have none.
+                .password(user.hasPassword() ? user.getPasswordHash().value() : "")
                 .enabled(user.isActive())
                 .accountNonExpired(true)
                 .accountNonLocked(true)

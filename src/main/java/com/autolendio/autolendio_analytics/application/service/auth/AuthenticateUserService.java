@@ -3,6 +3,7 @@ package com.autolendio.autolendio_analytics.application.service.auth;
 import com.autolendio.autolendio_analytics.application.dto.auth.AuthenticateUserCommand;
 import com.autolendio.autolendio_analytics.domain.exception.auth.AuthenticationException;
 import com.autolendio.autolendio_analytics.domain.exception.auth.EmailNotVerifiedException;
+import com.autolendio.autolendio_analytics.domain.exception.auth.GoogleSignInRequiredException;
 import com.autolendio.autolendio_analytics.domain.model.auth.EmailVerificationToken;
 import com.autolendio.autolendio_analytics.domain.model.auth.User;
 import com.autolendio.autolendio_analytics.domain.model.auth.AuthResult;
@@ -33,7 +34,13 @@ public class AuthenticateUserService implements AuthenticateUserUseCase {
         User user = userRepository.findByEmail(command.email())
                 .orElseThrow(() -> new AuthenticationException("Invalid credentials"));
 
-        if (!passwordEncoder.matches(command.password(), user.getPasswordHash().value())) {
+        if (!user.hasPassword()) {
+            // Created through Google (or a pre-hijack password was dropped on linking). Saying so
+            // reveals no more than registration's EMAIL_ALREADY_EXISTS already does.
+            throw new GoogleSignInRequiredException();
+        }
+
+        if (!user.isPasswordValid(command.password(), passwordEncoder::matches)) {
             throw new AuthenticationException("Invalid credentials");
         }
 

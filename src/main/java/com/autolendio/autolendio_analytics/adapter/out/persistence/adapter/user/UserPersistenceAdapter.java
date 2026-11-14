@@ -40,6 +40,18 @@ public class UserPersistenceAdapter
     }
 
     @Override
+    public Optional<User> findByGoogleSubject(String googleSubject) {
+        return repository.findByGoogleSubject(googleSubject)
+                .map(mapper::toDomain);
+    }
+
+    @Override
+    public Optional<User> findByEmailIgnoreCase(String email) {
+        return repository.findFirstByEmailIgnoreCaseOrderByCreatedAtAsc(email)
+                .map(mapper::toDomain);
+    }
+
+    @Override
     public User save(User user) {
         UserEntity entity = mapper.toEntity(user);
         UserEntity saved = repository.save(entity);

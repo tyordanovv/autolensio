@@ -136,4 +136,30 @@ class UserEntityMapperTest {
         assertEquals("123456789", remapped.getCompanyEik());
         assertTrue(remapped.isCarrierVerified());
     }
+
+    @Test
+    void carriesGoogleSubjectBothWays() {
+        UserEntity entity = persistedUser();
+        entity.setGoogleSubject("google-sub-123");
+
+        User domain = mapper.toDomain(entity);
+        assertEquals("google-sub-123", domain.getGoogleSubject());
+        assertTrue(domain.isGoogleLinked());
+
+        // A login save must never unlink Google.
+        assertEquals("google-sub-123", mapper.toEntity(domain.withLastLogin()).getGoogleSubject());
+    }
+
+    @Test
+    void mapsAGoogleOnlyAccountWithoutAPassword() {
+        UserEntity entity = persistedUser();
+        entity.setPasswordHash(null);
+        entity.setGoogleSubject("google-sub-123");
+
+        User domain = mapper.toDomain(entity);
+        assertFalse(domain.hasPassword());
+        assertFalse(domain.isPasswordValid("anything", (raw, hash) -> true));
+
+        assertNull(mapper.toEntity(domain).getPasswordHash());
+    }
 }

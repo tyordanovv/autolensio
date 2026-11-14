@@ -18,7 +18,13 @@ public class User {
     private final Email email;
     private final String firstName;
     private final String lastName;
+    /** Null for an account created through Google sign-in that has never set a password. */
     private final PasswordHash passwordHash;
+    /**
+     * Google's stable account id (the ID token's {@code sub}), set once the account signs in with
+     * Google. Logins match on this, not on the email, which can change hands.
+     */
+    private final String googleSubject;
     private final String phone;
     private final String country;
     private final boolean officialDealer;
@@ -91,13 +97,55 @@ public class User {
                               String dealershipCity,
                               String termsVersion,
                               boolean marketingConsent) {
+        return newAccount(email, firstName, lastName, phone, officialDealer, dealershipName, dealershipCity,
+                termsVersion, marketingConsent)
+                .passwordHash(new PasswordHash(passwordHash))
+                .build();
+    }
+
+    /**
+     * A registration completed through Google. Google has already proven the address, so the
+     * account starts verified and active, and there is no password until the dealer sets one.
+     */
+    public static User createWithGoogle(String email,
+                                        String googleSubject,
+                                        String firstName,
+                                        String lastName,
+                                        String phone,
+                                        boolean officialDealer,
+                                        String dealershipName,
+                                        String dealershipCity,
+                                        String termsVersion,
+                                        boolean marketingConsent) {
+        if (googleSubject == null || googleSubject.isBlank()) {
+            throw new IllegalArgumentException("Google subject is required");
+        }
+        Instant now = Instant.now();
+        return newAccount(email, firstName, lastName, phone, officialDealer, dealershipName, dealershipCity,
+                termsVersion, marketingConsent)
+                .googleSubject(googleSubject)
+                .emailVerified(true)
+                .emailVerifiedAt(now)
+                .isActive(true)
+                .lastLoginAt(now)
+                .build();
+    }
+
+    private static UserBuilder newAccount(String email,
+                                          String firstName,
+                                          String lastName,
+                                          String phone,
+                                          boolean officialDealer,
+                                          String dealershipName,
+                                          String dealershipCity,
+                                          String termsVersion,
+                                          boolean marketingConsent) {
         Instant now = Instant.now();
         return User.builder()
                 .id(UserId.generate())
                 .email(new Email(email))
                 .firstName(firstName)
                 .lastName(lastName)
-                .passwordHash(new PasswordHash(passwordHash))
                 .phone(phone)
                 .country(DEFAULT_COUNTRY)
                 .officialDealer(officialDealer)
@@ -114,13 +162,46 @@ public class User {
                 .serviceNotificationsUpdatedAt(now)
                 .termsAcceptedAt(now)
                 .termsVersion(termsVersion)
-                .unsubscribeToken(UUID.randomUUID().toString().replace("-", ""))
-                .build();
+                .unsubscribeToken(UUID.randomUUID().toString().replace("-", ""));
     }
 
     // Business methods
+    public boolean hasPassword() {
+        return passwordHash != null;
+    }
+
+    public boolean isGoogleLinked() {
+        return googleSubject != null;
+    }
+
+    /** False for an account without a password, whatever is typed. */
     public boolean isPasswordValid(String rawPassword, BiPredicate<String, String> passwordMatcher) {
-        return passwordMatcher.test(rawPassword, passwordHash.value);
+        return hasPassword() && rawPassword != null && passwordMatcher.test(rawPassword, passwordHash.value);
+    }
+
+    /**
+     * Links this account to the Google account that just signed in with the same email.
+     *
+     * <p>Google has proven the address, so an unverified account becomes verified. Its password is
+     * dropped in that case: nobody ever proved they own the inbox it was registered with, so it may
+     * have been set by someone who registered this address first and is waiting for the real owner
+     * to verify it (a "pre-hijacked" account). The owner can set a new password through "forgot
+     * password". A password on an already verified account was set by the owner and is kept.
+     */
+    public User linkGoogleAccount(String subject) {
+        if (subject == null || subject.isBlank()) {
+            throw new IllegalArgumentException("Google subject is required");
+        }
+        if (googleSubject != null && !googleSubject.equals(subject)) {
+            throw new IllegalStateException("Account is already linked to a different Google account");
+        }
+        if (emailVerified) {
+            return toBuilder().googleSubject(subject).updatedAt(Instant.now()).build();
+        }
+        return withEmailVerified().toBuilder()
+                .googleSubject(subject)
+                .passwordHash(null)
+                .build();
     }
 
     public User withNewPassword(String newPasswordHash) {

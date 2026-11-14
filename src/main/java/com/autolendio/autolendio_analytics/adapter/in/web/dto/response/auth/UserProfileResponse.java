@@ -47,7 +47,10 @@ public record UserProfileResponse(
         Integer modelsUsedThisMonth,
         Integer queriesUsedThisMonth,
         boolean quotaEnforced,
-        boolean active
+        boolean active,
+        /** False for a Google-created account that has never set a password (it uses "forgot password" to set one). */
+        boolean hasPassword,
+        boolean googleLinked
 ) {
     public static UserProfileResponse from(UserProfileView view) {
         return UserProfileResponse.builder()
@@ -79,6 +82,8 @@ public record UserProfileResponse(
                 .queriesUsedThisMonth(view.queriesUsedThisMonth())
                 .quotaEnforced(view.quotaEnforced())
                 .active(view.active())
+                .hasPassword(view.hasPassword())
+                .googleLinked(view.googleLinked())
                 .build();
     }
 }

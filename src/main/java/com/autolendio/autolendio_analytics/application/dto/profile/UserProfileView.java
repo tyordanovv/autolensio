@@ -46,5 +46,8 @@ public record UserProfileView(
         /** Whether over-quota queries are actually rejected ({@code analytics.usage.enforce-quota}). */
         boolean quotaEnforced,
         /** Email verified / account active — "send to all active users" goes only to these. */
-        boolean active
+        boolean active,
+        /** False for a Google-created account that has never set a password. */
+        boolean hasPassword,
+        boolean googleLinked
 ) {}

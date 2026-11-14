@@ -77,6 +77,14 @@ app:
   # rejected when the client's acceptedTermsVersion doesn't match this value.
   legal-terms-version: ${APP_LEGAL_TERMS_VERSION:2026-07-13-draft}
 
+  google:
+    # OAuth 2.0 *Web application* client id from Google Cloud Console (Google Auth Platform → Clients).
+    # Must be the same id as login-anchor's VITE_GOOGLE_CLIENT_ID: it is the audience every Google
+    # ID token is checked against. Public by design (it ships in the page), so it lives here; set
+    # GOOGLE_CLIENT_ID to an empty value to switch Google sign-in off (POST /api/auth/google → 503).
+    # No client secret is needed: ID tokens are verified against Google's public keys.
+    client-id: ${GOOGLE_CLIENT_ID:406164981414-j2v4avij3elbkqghq5tsfbq7e0oj59j7.apps.googleusercontent.com}
+
   jwt:
     secret: ${JWT_SECRET:secret-secret-secret-secret-secret-secret-secret-secret-secret}
     expiration: ${JWT_EXPIRATION:86400000}
