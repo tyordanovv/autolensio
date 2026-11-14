@@ -52,6 +52,51 @@ const ProfileSkeleton = () => (
   </div>
 );
 
+/**
+ * A Google-created account has no current password to type, so "change password" cannot apply.
+ * Setting one goes through the reset-link email, which also proves the inbox is still theirs.
+ */
+const SetPasswordCard = ({ email }: { email: string }) => {
+  const { t } = useTranslation();
+  const [isSending, setIsSending] = useState(false);
+  const [sent, setSent] = useState(false);
+
+  const sendLink = async () => {
+    setIsSending(true);
+    try {
+      const response = await fetch(`${API_ROOT}/auth/forgot-password`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'ngrok-skip-browser-warning': 'true' },
+        body: JSON.stringify({ email }),
+      });
+      if (!response.ok) throw new Error(String(response.status));
+      setSent(true);
+      toast.success(t('profile.setPasswordEmailSent', { email }));
+    } catch {
+      toast.error(t('profile.setPasswordEmailFailed'));
+    } finally {
+      setIsSending(false);
+    }
+  };
+
+  return (
+    <Card>
+      <CardHeader className="pb-3">
+        <CardTitle className="flex items-center gap-2 text-base">
+          <Lock className="h-4 w-4 text-muted-foreground" />
+          {t('profile.changePassword')}
+        </CardTitle>
+      </CardHeader>
+      <CardContent className="space-y-4">
+        <p className="text-sm text-muted-foreground">{t('profile.noPasswordGoogle')}</p>
+        <Button variant="outline" size="sm" onClick={sendLink} disabled={isSending || sent}>
+          {t('profile.setPassword')}
+        </Button>
+      </CardContent>
+    </Card>
+  );
+};
+
 const ChangePasswordCard = () => {
   const { t } = useTranslation();
   const [currentPassword, setCurrentPassword] = useState('');
@@ -315,7 +360,7 @@ const Profile = () => {
             </div>
 
             <EmailPreferencesCard profile={profile} />
-            <ChangePasswordCard />
+            {profile.hasPassword === false ? <SetPasswordCard email={profile.email} /> : <ChangePasswordCard />}
           </>
         ) : null}
       </div>

@@ -51,3 +51,34 @@ export interface User {
   email: string;
   created_at: string;
 }
+
+export type GoogleAccountLink = 'ALREADY_LINKED' | 'LINKED' | 'LINKED_AND_VERIFIED';
+
+/** POST /auth/google — the Google account is signed in, or registration must be completed. */
+export type GoogleSignInResponse =
+  | {
+      status: 'AUTHENTICATED';
+      auth: AuthResponse;
+      /** What this sign-in did to the account: linked just now, or linked + verified (old password removed). */
+      account_link?: GoogleAccountLink;
+    }
+  | {
+      status: 'REGISTRATION_REQUIRED';
+      /** Short-lived proof of the verified Google identity, sent back with the completion form. */
+      signup_token: string;
+      email: string;
+      first_name?: string | null;
+      last_name?: string | null;
+    };
+
+export type GoogleSignInOutcome =
+  | { status: 'AUTHENTICATED'; nextPath: string | null; link: GoogleAccountLink }
+  | { status: 'REGISTRATION_REQUIRED'; signupToken: string; email: string; firstName: string; lastName: string };
+
+/**
+ * POST /auth/google/register — the registration form's profile fields. No email (the backend
+ * takes it from the signup token) and no password.
+ */
+export interface GoogleRegisterRequest extends Omit<RegisterUserRequest, 'email' | 'password'> {
+  signupToken: string;
+}

@@ -1,6 +1,9 @@
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { AuthResponse, User, AuthenticateUserRequest, RegisterUserRequest, ErrorResponse } from '@/types/auth';
+import {
+  AuthResponse, User, AuthenticateUserRequest, RegisterUserRequest, ErrorResponse,
+  GoogleSignInResponse, GoogleSignInOutcome, GoogleRegisterRequest,
+} from '@/types/auth';
 import { toast } from 'sonner';
 import { API_ROOT } from '@/lib/config';
 import i18n from '@/i18n';
@@ -8,6 +11,8 @@ import i18n from '@/i18n';
 const API_LOGIN_URL = `${API_ROOT}/auth/login`;
 const API_REGISTER_URL = `${API_ROOT}/auth/register`;
 const API_VERIFY_EMAIL_URL = `${API_ROOT}/auth/verify-email`;
+const API_GOOGLE_URL = `${API_ROOT}/auth/google`;
+const API_GOOGLE_REGISTER_URL = `${API_ROOT}/auth/google/register`;
 
 interface AuthContextType {
   user: User | null;
@@ -18,6 +23,13 @@ interface AuthContextType {
   register: (credentials: RegisterUserRequest) => Promise<void>;
   /** Resolves to where the backend wants the user next (null = the default page). */
   verifyEmail: (token: string) => Promise<string | null>;
+  /**
+   * Hands a Google ID token to the backend. Starts the session when the account exists; otherwise
+   * resolves with what the completion form needs.
+   */
+  googleSignIn: (credential: string) => Promise<GoogleSignInOutcome>;
+  /** Completes a Google sign-up and starts the session. Resolves to where onboarding continues. */
+  googleRegister: (request: GoogleRegisterRequest) => Promise<string | null>;
   logout: () => void;
 }
 
@@ -175,8 +187,50 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     return authResponse.next_path ?? null;
   }, [startSession]);
 
+  const googleSignIn = useCallback(async (credential: string): Promise<GoogleSignInOutcome> => {
+    const response = await fetch(API_GOOGLE_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'ngrok-skip-browser-warning': 'true' },
+      body: JSON.stringify({ credential }),
+    });
+    if (!response.ok) {
+      throw await extractAuthError(response, 'Google sign-in failed');
+    }
+    const result: GoogleSignInResponse = await response.json();
+    if (result.status === 'AUTHENTICATED') {
+      startSession(result.auth);
+      return {
+        status: 'AUTHENTICATED',
+        nextPath: result.auth.next_path ?? null,
+        link: result.account_link ?? 'ALREADY_LINKED',
+      };
+    }
+    return {
+      status: 'REGISTRATION_REQUIRED',
+      signupToken: result.signup_token,
+      email: result.email,
+      firstName: result.first_name ?? '',
+      lastName: result.last_name ?? '',
+    };
+  }, [startSession]);
+
+  const googleRegister = useCallback(async (request: GoogleRegisterRequest) => {
+    const response = await fetch(API_GOOGLE_REGISTER_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'ngrok-skip-browser-warning': 'true' },
+      body: JSON.stringify(request),
+    });
+    // Unlike password registration, Google has already proven the email: the account is active
+    // and the session starts right away.
+    const authResponse = await handleAuthResponse(response);
+    startSession(authResponse);
+    return authResponse.next_path ?? null;
+  }, [startSession]);
+
   return (
-    <AuthContext.Provider value={{ user, token, isAuthenticated: !!token, isLoading, login, register, verifyEmail, logout }}>
+    <AuthContext.Provider value={{
+      user, token, isAuthenticated: !!token, isLoading, login, register, verifyEmail, googleSignIn, googleRegister, logout,
+    }}>
       {children}
     </AuthContext.Provider>
   );

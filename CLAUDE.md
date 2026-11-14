@@ -23,6 +23,8 @@ npx vitest run src/path/to/file.test.ts  # run a single test file
 
 `AuthContext` (`src/contexts/AuthContext.tsx`) is the single source of truth for auth state. JWT is stored in `localStorage` under key `car_analytics_token`. All authenticated API calls must go through `authFetch` (exported from `AuthContext`) — it clones the response and auto-triggers logout + toast when the server returns `JWT_EXPIRED`. Never use raw `fetch` for authenticated requests.
 
+**Google sign-in.** `GoogleSignInButton` (`src/components/auth/`) loads Google Identity Services and renders Google's own button (popup mode) when `VITE_GOOGLE_CLIENT_ID` is set, and nothing otherwise. That id must equal the backend's `app.google.client-id`. `googleSignIn` (AuthContext) posts the ID token to `/auth/google`: an existing account starts the session; `REGISTRATION_REQUIRED` puts `Login.tsx` into its normal two-step register form with Google's name/email pre-filled, the email read-only and no password fields, then `googleRegister` creates the account and starts the session right away (no verification email) and navigates to `next_path`. A Google-only account has `hasPassword: false` on `/users/me`; Profile then offers "set a password" (a reset-link email) instead of change-password. Google's popup needs the hosting not to send `Cross-Origin-Opener-Policy: same-origin`.
+
 `ProtectedRoute` wraps all non-login routes and redirects to `/login` with `{ from: location }` in state; after login the user is sent back to the original URL — pathname **plus query and hash** (`Login.tsx`), because email deep links carry their meaning in the query (`/analytics/…?minPs=…`, `/garage?car=…`).
 
 ### Email links

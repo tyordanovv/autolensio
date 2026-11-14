@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { LogoMark } from '@/components/brand/Logo';
 import { useNavigate, useLocation, Link } from 'react-router-dom';
 import { useAuth, AuthApiError } from '@/contexts/AuthContext';
 import { Button } from '@/components/ui/button';
@@ -12,6 +13,18 @@ import {
 import { useTranslation, Trans } from 'react-i18next';
 import { normalizeStorefrontUrl } from '@/lib/storefront';
 import { TERMS_VERSION, TERMS_PATH, PRIVACY_PATH } from '@/lib/legal';
+import { GOOGLE_CLIENT_ID } from '@/lib/config';
+import GoogleSignInButton from '@/components/auth/GoogleSignInButton';
+import { toast } from 'sonner';
+
+/** The backend caps names at 20 characters; Google's can be longer. */
+const NAME_MAX = 20;
+
+/** A Google sign-up in progress: the account is verified by Google, the profile is still missing. */
+interface GoogleSignup {
+  signupToken: string;
+  email: string;
+}
 
 const Login = ({ initialRegister = false }: { initialRegister?: boolean }) => {
   const { t } = useTranslation();
@@ -37,8 +50,9 @@ const Login = ({ initialRegister = false }: { initialRegister?: boolean }) => {
   const [fieldErrors, setFieldErrors] = useState<Record<string, string> | null>(null);
   const [emailNotVerified, setEmailNotVerified] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [googleSignup, setGoogleSignup] = useState<GoogleSignup | null>(null);
 
-  const { login, register, isAuthenticated } = useAuth();
+  const { login, register, googleSignIn, googleRegister, isAuthenticated } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
 
@@ -49,7 +63,9 @@ const Login = ({ initialRegister = false }: { initialRegister?: boolean }) => {
     ? `${fromLocation.pathname}${fromLocation.search ?? ''}${fromLocation.hash ?? ''}`
     : '/';
 
-  if (isAuthenticated) {
+  // Not while a submit is in flight: the handler navigates itself, sometimes to a next_path from
+  // the backend (/garage after a Google sign-up), which this generic redirect would override.
+  if (isAuthenticated && !isSubmitting) {
     navigate(from, { replace: true });
   }
 
@@ -88,7 +104,92 @@ const Login = ({ initialRegister = false }: { initialRegister?: boolean }) => {
     setRegisteredEmail(null);
     setAcceptedTerms(false);
     setMarketingConsent(true);
+    setGoogleSignup(null);
     resetMessages();
+  };
+
+  // Errors the dealer can act on, in their language. The backend's own messages are English
+  // diagnostics; anything not listed here still falls back to them.
+  const knownErrorMessages: Record<string, string> = {
+    AUTHENTICATION_ERROR: t('login.invalidCredentials'),
+    EMAIL_ALREADY_EXISTS: t('login.emailAlreadyExists'),
+    EMAIL_REGISTERED_WITH_GOOGLE: t('login.emailRegisteredWithGoogle'),
+    GOOGLE_SIGN_IN_REQUIRED: t('login.googleSignInRequired'),
+    INVALID_GOOGLE_TOKEN: t('login.googleFailed'),
+    GOOGLE_EMAIL_NOT_VERIFIED: t('login.googleEmailNotVerified'),
+    GOOGLE_ACCOUNT_MISMATCH: t('login.googleAccountMismatch'),
+    GOOGLE_SIGN_IN_DISABLED: t('login.googleUnavailable'),
+    GOOGLE_SIGNUP_EXPIRED: t('login.googleSignupExpired'),
+  };
+  /** Errors about the email itself — shown on step 1, where the email field is. */
+  const EMAIL_ERROR_CODES = ['EMAIL_ALREADY_EXISTS', 'EMAIL_REGISTERED_WITH_GOOGLE'];
+
+  const handleAuthError = (err: unknown, registering: boolean) => {
+    if (err instanceof AuthApiError && err.code === 'EMAIL_NOT_VERIFIED') {
+      setEmailNotVerified(true);
+    } else if (err instanceof AuthApiError && err.code === 'GOOGLE_SIGNUP_EXPIRED') {
+      // The signup token lived 30 minutes; the dealer has to go through Google once more.
+      setGoogleSignup(null);
+      setStep(1);
+      setError(knownErrorMessages.GOOGLE_SIGNUP_EXPIRED);
+    } else if (err instanceof AuthApiError && err.code === 'EMAIL_ALREADY_EXISTS' && googleSignup) {
+      // Someone finished registering this address meanwhile (another tab, a double submit):
+      // signing in with Google now links to it.
+      setGoogleSignup(null);
+      setStep(1);
+      setError(t('login.googleAccountExists'));
+    } else if (err instanceof AuthApiError && err.code && knownErrorMessages[err.code]) {
+      setError(knownErrorMessages[err.code]);
+      if (registering && EMAIL_ERROR_CODES.includes(err.code)) setStep(1);
+    } else if (err instanceof AuthApiError) {
+      setError(err.message);
+      setFieldErrors(err.fieldErrors ?? null);
+      if (registering) {
+        // Return to the step that contains the offending fields
+        const keys = Object.keys(err.fieldErrors ?? {});
+        const onlyStep2 = keys.length > 0 && keys.every((k) => STEP2_FIELDS.includes(k));
+        setStep(onlyStep2 ? 2 : 1);
+      }
+    } else if (err instanceof TypeError) {
+      // fetch() rejects with TypeError when the server is unreachable
+      setError(t('login.networkError'));
+    } else {
+      setError(err instanceof Error ? err.message : 'An unexpected error occurred');
+      if (registering) setStep(1);
+    }
+  };
+
+  /** Google handed us an ID token: sign in, or start the short completion form. */
+  const handleGoogleCredential = async (credential: string) => {
+    resetMessages();
+    setIsSubmitting(true);
+    try {
+      const outcome = await googleSignIn(credential);
+      if (outcome.status === 'AUTHENTICATED') {
+        // An existing account was joined to Google just now: say so, it changes how they sign in.
+        if (outcome.link === 'LINKED') {
+          toast.success(t('login.googleLinked'));
+        } else if (outcome.link === 'LINKED_AND_VERIFIED') {
+          toast.success(t('login.googleLinkedVerified'), { description: t('login.googleLinkedVerifiedDetail'), duration: 10000 });
+        }
+        navigate(outcome.nextPath ?? from, { replace: true });
+        return;
+      }
+      setGoogleSignup({ signupToken: outcome.signupToken, email: outcome.email });
+      setEmail(outcome.email);
+      setFirstName(outcome.firstName.slice(0, NAME_MAX));
+      setLastName(outcome.lastName.slice(0, NAME_MAX));
+      setPassword('');
+      setConfirmPassword('');
+      setIsRegister(true);
+      setStep(1);
+      setAcceptedTerms(false);
+      setMarketingConsent(true);
+    } catch (err) {
+      handleAuthError(err, false);
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -97,7 +198,7 @@ const Login = ({ initialRegister = false }: { initialRegister?: boolean }) => {
 
     // Register is a two-step flow: personal details first, dealership info second.
     if (isRegister && step === 1) {
-      if (password !== confirmPassword) {
+      if (!googleSignup && password !== confirmPassword) {
         setError(t('login.passwordMismatch'));
         return;
       }
@@ -120,7 +221,22 @@ const Login = ({ initialRegister = false }: { initialRegister?: boolean }) => {
 
     setIsSubmitting(true);
     try {
-      if (isRegister) {
+      if (isRegister && googleSignup) {
+        const nextPath = await googleRegister({
+          signupToken: googleSignup.signupToken,
+          firstName,
+          lastName,
+          phone,
+          officialDealer,
+          dealershipName: officialDealer ? dealershipName : null,
+          dealershipCity: officialDealer ? dealershipCity : null,
+          acceptedTermsVersion: TERMS_VERSION,
+          marketingConsent,
+          storefrontUrl: storefront,
+        });
+        // Verified by Google, so straight in: to the garage that is importing, or its import dialog.
+        navigate(nextPath ?? from, { replace: true });
+      } else if (isRegister) {
         await register({
           email,
           password,
@@ -141,24 +257,7 @@ const Login = ({ initialRegister = false }: { initialRegister?: boolean }) => {
         navigate(from, { replace: true });
       }
     } catch (err) {
-      if (err instanceof AuthApiError && err.code === 'EMAIL_NOT_VERIFIED') {
-        setEmailNotVerified(true);
-      } else if (err instanceof AuthApiError) {
-        setError(err.message);
-        setFieldErrors(err.fieldErrors ?? null);
-        if (isRegister) {
-          // Return to the step that contains the offending fields
-          const keys = Object.keys(err.fieldErrors ?? {});
-          const onlyStep2 = keys.length > 0 && keys.every((k) => STEP2_FIELDS.includes(k));
-          setStep(onlyStep2 ? 2 : 1);
-        }
-      } else if (err instanceof TypeError) {
-        // fetch() rejects with TypeError when the server is unreachable
-        setError(t('login.networkError'));
-      } else {
-        setError(err instanceof Error ? err.message : 'An unexpected error occurred');
-        if (isRegister) setStep(1);
-      }
+      handleAuthError(err, isRegister);
     } finally {
       setIsSubmitting(false);
     }
@@ -172,7 +271,7 @@ const Login = ({ initialRegister = false }: { initialRegister?: boolean }) => {
 
       <div className="relative w-full max-w-md animate-fade-in">
         <div className="text-center mb-8">
-          <img src={"/logo.jpg"} alt="Autolensio" className="w-16 h-16 rounded-2xl mb-4 inline-block" />
+          <LogoMark tile title="Autolensio" className="w-16 h-16 mb-4 inline-block" />
           <h1 className="text-2xl font-bold text-foreground">{t('login.title')}</h1>
           <p className="text-muted-foreground mt-2">
             {isRegister ? t('login.createAccountSubtitle') : t('login.signInSubtitle')}
@@ -184,7 +283,7 @@ const Login = ({ initialRegister = false }: { initialRegister?: boolean }) => {
             /* Post-registration success panel */
             <div className="text-center py-6 animate-fade-in">
               <div className="w-16 h-16 rounded-full bg-primary/10 flex items-center justify-center mx-auto mb-5">
-                <MailCheck className="w-8 h-8" style={{ color: '#1a56db' }} />
+                <MailCheck className="w-8 h-8 text-primary" />
               </div>
               <h2 className="text-xl font-semibold text-foreground mb-3">{t('login.registeredTitle')}</h2>
               <p className={`text-sm text-muted-foreground ${registeredStorefront ? 'mb-3' : 'mb-8'}`}>
@@ -204,6 +303,24 @@ const Login = ({ initialRegister = false }: { initialRegister?: boolean }) => {
             </div>
           ) : (
             <>
+              {GOOGLE_CLIENT_ID && !googleSignup && (!isRegister || step === 1) && (
+                <div className="mb-6">
+                  <GoogleSignInButton
+                    mode={isRegister ? 'signup' : 'signin'}
+                    onCredential={handleGoogleCredential}
+                    disabled={isSubmitting}
+                  />
+                  <div className="relative mt-6">
+                    <div className="absolute inset-0 flex items-center" aria-hidden="true">
+                      <div className="w-full border-t border-border" />
+                    </div>
+                    <div className="relative flex justify-center text-xs uppercase">
+                      <span className="bg-card px-3 text-muted-foreground">{t('login.orWithEmail')}</span>
+                    </div>
+                  </div>
+                </div>
+              )}
+
               {isRegister && (
                 /* Step indicator */
                 <div className="mb-6">
@@ -216,10 +333,9 @@ const Login = ({ initialRegister = false }: { initialRegister?: boolean }) => {
                     </span>
                   </div>
                   <div className="flex gap-2">
-                    <div className="h-1.5 flex-1 rounded-full" style={{ backgroundColor: '#1a56db' }} />
+                    <div className="h-1.5 flex-1 rounded-full bg-primary" />
                     <div
-                      className="h-1.5 flex-1 rounded-full transition-colors"
-                      style={{ backgroundColor: step === 2 ? '#1a56db' : 'hsl(var(--muted))' }}
+                      className={`h-1.5 flex-1 rounded-full transition-colors ${step === 2 ? 'bg-primary' : 'bg-muted'}`}
                     />
                   </div>
                 </div>
@@ -246,13 +362,31 @@ const Login = ({ initialRegister = false }: { initialRegister?: boolean }) => {
 
                 {emailNotVerified && (
                   <div className="flex items-start gap-3 p-4 rounded-lg bg-primary/10 border border-primary/20 text-foreground animate-fade-in">
-                    <Mail className="w-5 h-5 flex-shrink-0 mt-0.5" style={{ color: '#1a56db' }} />
+                    <Mail className="w-5 h-5 flex-shrink-0 mt-0.5 text-primary" />
                     <div className="text-sm">{t('login.emailNotVerifiedNotice')}</div>
                   </div>
                 )}
 
                 {(!isRegister || step === 1) && (
                   <>
+                    {googleSignup && (
+                      <div className="flex items-start gap-3 p-4 rounded-lg bg-primary/10 border border-primary/20 text-foreground animate-fade-in">
+                        <MailCheck className="w-5 h-5 flex-shrink-0 mt-0.5 text-primary" />
+                        <div className="text-sm">
+                          <div>{t('login.googleCompleteProfile', { email: googleSignup.email })}</div>
+                          <div className="mt-1 text-xs text-muted-foreground">{t('login.googleDifferentEmailHint')}</div>
+                          <button
+                            type="button"
+                            onClick={() => { switchMode(true); setEmail(''); setFirstName(''); setLastName(''); }}
+                            className="mt-1 text-xs underline underline-offset-2 hover:opacity-80 text-primary"
+                            disabled={isSubmitting}
+                          >
+                            {t('login.googleUseAnotherAccount')}
+                          </button>
+                        </div>
+                      </div>
+                    )}
+
                     {isRegister && (
                       <div className="grid grid-cols-2 gap-4">
                         <div className="space-y-2">
@@ -276,7 +410,18 @@ const Login = ({ initialRegister = false }: { initialRegister?: boolean }) => {
                       <Label htmlFor="email" className="text-foreground">{t('login.email')}</Label>
                       <div className="relative">
                         <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-muted-foreground" />
-                        <Input id="email" type="email" placeholder="you@example.com" value={email} onChange={(e) => setEmail(e.target.value)} required className={inputWithIcon} disabled={isSubmitting} />
+                        <Input
+                          id="email"
+                          type="email"
+                          placeholder="you@example.com"
+                          value={email}
+                          onChange={(e) => setEmail(e.target.value)}
+                          required
+                          // Comes from Google and is what Google verified; the backend ignores any other.
+                          readOnly={!!googleSignup}
+                          className={`${inputWithIcon} ${googleSignup ? 'opacity-70 cursor-not-allowed' : ''}`}
+                          disabled={isSubmitting}
+                        />
                       </div>
                     </div>
 
@@ -290,14 +435,15 @@ const Login = ({ initialRegister = false }: { initialRegister?: boolean }) => {
                       </div>
                     )}
 
+                    {/* A Google sign-up has no password: Google is how this account signs in. */}
+                    {!googleSignup && (
                     <div className="space-y-2">
                       <div className="flex items-center justify-between">
                         <Label htmlFor="password" className="text-foreground">{t('login.password')}</Label>
                         {!isRegister && (
                           <Link
                             to="/forgot-password"
-                            className="text-xs transition-colors hover:opacity-80"
-                            style={{ color: '#1a56db' }}
+                            className="text-xs transition-colors hover:opacity-80 text-primary"
                           >
                             {t('login.forgotPassword')}
                           </Link>
@@ -326,8 +472,9 @@ const Login = ({ initialRegister = false }: { initialRegister?: boolean }) => {
                         </button>
                       </div>
                     </div>
+                    )}
 
-                    {isRegister && (
+                    {isRegister && !googleSignup && (
                       <div className="space-y-2">
                         <Label htmlFor="confirmPassword" className="text-foreground">{t('login.confirmPassword')}</Label>
                         <div className="relative">
@@ -459,8 +606,7 @@ const Login = ({ initialRegister = false }: { initialRegister?: boolean }) => {
                                 to={TERMS_PATH}
                                 target="_blank"
                                 rel="noreferrer"
-                                className="underline underline-offset-2 hover:opacity-80"
-                                style={{ color: '#1a56db' }}
+                                className="underline underline-offset-2 hover:opacity-80 text-primary"
                               />
                             ),
                             privacy: (
@@ -468,8 +614,7 @@ const Login = ({ initialRegister = false }: { initialRegister?: boolean }) => {
                                 to={PRIVACY_PATH}
                                 target="_blank"
                                 rel="noreferrer"
-                                className="underline underline-offset-2 hover:opacity-80"
-                                style={{ color: '#1a56db' }}
+                                className="underline underline-offset-2 hover:opacity-80 text-primary"
                               />
                             ),
                           }}

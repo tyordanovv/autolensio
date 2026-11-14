@@ -45,6 +45,9 @@ export interface UserProfile {
   serviceNotifications: boolean;
   termsAcceptedAt: string | null;
   termsVersion: string | null;
+  /** False for an account created with Google that has never set a password. Absent on older backends. */
+  hasPassword?: boolean;
+  googleLinked?: boolean;
 }
 
 export const fetchUserProfile = async (): Promise<UserProfile> => {
