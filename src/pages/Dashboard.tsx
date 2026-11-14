@@ -3,13 +3,23 @@ import { useDashboardOverview, useMarketDepth } from '@/hooks/useDashboard';
 import { indexDepth } from '@/lib/marketSignals';
 import DashboardLayout from '@/components/layout/DashboardLayout';
 import MarketModels from '@/components/dashboard/MarketModels';
-import QuickModelSearch from '@/components/dashboard/QuickModelSearch';
 import { Skeleton } from '@/components/ui/skeleton';
 import { HelpCircle } from 'lucide-react';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { AutoStartTour } from '@/contexts/OnboardingContext';
 import { useTranslation } from 'react-i18next';
 import { formatNumber } from '@/lib/format';
+
+/** The value a given share of the list sits below (linear interpolation); the list must be sorted. */
+const quantile = (sorted: number[], q: number) => {
+  if (sorted.length === 0) return 0;
+  const pos = (sorted.length - 1) * q;
+  const lo = Math.floor(pos);
+  const hi = Math.ceil(pos);
+  return sorted[lo] + (sorted[hi] - sorted[lo]) * (pos - lo);
+};
+
+const ascending = (values: number[]) => [...values].sort((a, b) => a - b);
 
 const Dashboard = () => {
   const { t } = useTranslation();
@@ -18,23 +28,44 @@ const Dashboard = () => {
   const { data: depth } = useMarketDepth();
   const depthIndex = useMemo(() => indexDepth(depth?.models), [depth]);
 
-  const itemsWithVelocity = data?.filter(v => v.stats.dtsMedian != null) ?? [];
-  const avgDaysToSell = itemsWithVelocity.length
-    ? Math.round(itemsWithVelocity.reduce((sum, v) => sum + (v.stats.dtsMedian as number), 0) / itemsWithVelocity.length)
-    : 0;
-  const avgSellThrough = data?.length
-    ? data.reduce((sum, v) => {
-        const total = v.stats.activeCount + v.stats.soldCount;
-        return sum + (total > 0 ? (v.stats.soldCount / total) * 100 : 0);
-      }, 0) / data.length
-    : 0;
-  const modelsTracked = data?.length ?? 0;
+  // An average on its own says nothing about whether one model is fast or slow, so each headline
+  // figure carries the range the middle half of the models fall in, from the same overview data.
+  const stats = useMemo(() => {
+    const items = data ?? [];
+    const days = ascending(items.map(v => v.stats.dtsMedian).filter((d): d is number => d != null));
+    const sellThrough = ascending(items.map(v => {
+      const total = v.stats.activeCount + v.stats.soldCount;
+      return total > 0 ? (v.stats.soldCount / total) * 100 : 0;
+    }));
+    const mean = (values: number[]) => (values.length ? values.reduce((sum, v) => sum + v, 0) / values.length : 0);
+    const offers = items.reduce((sum, v) => sum + v.stats.activeCount + v.stats.soldCount, 0);
+    // Below four models a "middle half" is just the models themselves.
+    const range = (values: number[]) =>
+      values.length >= 4 ? { low: Math.round(quantile(values, 0.25)), high: Math.round(quantile(values, 0.75)) } : null;
+    const daysRange = range(days);
+    const sellThroughRange = range(sellThrough);
 
-  const stats = [
-    { label: t('dashboard.avgDaysToSell'), value: `${avgDaysToSell} ${t('dashboard.days')}`, info: t('dashboard.avgDaysToSellInfo') },
-    { label: t('dashboard.avgSellThrough'), value: `${avgSellThrough.toFixed(1)}%`, info: t('dashboard.avgSellThroughInfo') },
-    { label: t('dashboard.modelsTracked'), value: formatNumber(modelsTracked), info: t('dashboard.modelsTrackedInfo') },
-  ];
+    return [
+      {
+        label: t('dashboard.avgDaysToSell'),
+        value: `${Math.round(mean(days))} ${t('dashboard.days')}`,
+        context: daysRange && t('dashboard.midRangeDays', daysRange),
+        info: t('dashboard.avgDaysToSellInfo'),
+      },
+      {
+        label: t('dashboard.avgSellThrough'),
+        value: `${mean(sellThrough).toFixed(1)}%`,
+        context: sellThroughRange && t('dashboard.midRangePct', sellThroughRange),
+        info: t('dashboard.avgSellThroughInfo'),
+      },
+      {
+        label: t('dashboard.modelsTracked'),
+        value: formatNumber(items.length),
+        context: offers > 0 ? t('dashboard.offersTracked', { offers: formatNumber(offers) }) : null,
+        info: t('dashboard.modelsTrackedInfo'),
+      },
+    ];
+  }, [data, t]);
 
   if (error) {
     return (
@@ -52,15 +83,10 @@ const Dashboard = () => {
   return (
     <DashboardLayout>
       <AutoStartTour tourId="dashboard" ready={!isLoading && !!data} />
-      <div className="space-y-6 sm:space-y-8 max-w-7xl mx-auto">
-        <div className="flex flex-col gap-4 animate-fade-in">
-          <div>
-            <h1 className="text-2xl sm:text-3xl font-bold text-foreground">{t('dashboard.title')}</h1>
-            <p className="text-muted-foreground mt-1 text-sm sm:text-base">{t('dashboard.subtitle')}</p>
-          </div>
-          <div data-tour="dashboard-search">
-            <QuickModelSearch />
-          </div>
+      <div className="space-y-5 sm:space-y-6 max-w-7xl mx-auto">
+        <div className="animate-fade-in">
+          <h1 className="text-2xl sm:text-3xl font-bold text-foreground">{t('dashboard.title')}</h1>
+          <p className="text-muted-foreground mt-1 text-sm sm:text-base">{t('dashboard.subtitle')}</p>
         </div>
 
         <TooltipProvider>
@@ -68,18 +94,19 @@ const Dashboard = () => {
             {stats.map((stat, index) => (
               <div
                 key={stat.label}
-                className="card-glass p-4 sm:p-6 animate-fade-in"
+                className="card-glass px-4 py-4 sm:px-5 animate-fade-in"
                 style={{ animationDelay: `${index * 100}ms` }}
               >
                 {isLoading ? (
                   <div className="space-y-3">
-                    <Skeleton className="h-4 w-20 sm:w-24" />
-                    <Skeleton className="h-6 sm:h-8 w-24 sm:w-32" />
+                    <Skeleton className="h-4 w-24" />
+                    <Skeleton className="h-8 w-28" />
+                    <Skeleton className="h-4 w-40" />
                   </div>
                 ) : (
                   <div className="min-w-0">
                     <div className="flex items-center gap-1">
-                      <p className="text-xs sm:text-sm text-muted-foreground truncate">{stat.label}</p>
+                      <p className="text-sm text-muted-foreground truncate">{stat.label}</p>
                       <Tooltip>
                         <TooltipTrigger asChild>
                           <button
@@ -95,7 +122,8 @@ const Dashboard = () => {
                         </TooltipContent>
                       </Tooltip>
                     </div>
-                    <p className="text-lg sm:text-2xl font-bold text-foreground mt-1">{stat.value}</p>
+                    <p className="text-2xl sm:text-3xl font-bold text-foreground tabular-nums mt-1">{stat.value}</p>
+                    {stat.context && <p className="text-sm text-muted-foreground mt-1">{stat.context}</p>}
                   </div>
                 )}
               </div>

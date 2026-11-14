@@ -13,6 +13,7 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from '@/components/ui/tooltip';
+import { Button } from '@/components/ui/button';
 import { formatEur } from '@/lib/format';
 
 /**
@@ -42,7 +43,9 @@ const AGING_PILL_STYLE: Partial<Record<GarageAgingVerdict, string>> = {
 const money = (value: number | null | undefined) => formatEur(value);
 
 // Past this distance from the market midpoint the likeliest story is a data-entry slip
-// (an extra zero, a BGN amount), not a pricing decision — say so on the card.
+// (an extra zero, a BGN amount), not a pricing decision. The card then says only that: scoring
+// a typo as "+1100% over the market", with a percentile and an expected sale time under it,
+// buried the one thing the dealer had to do under a wall of red.
 const TYPO_DELTA_PCT = 100;
 
 const signed = (value: number) => (value >= 0 ? `+${value}` : `${value}`);
@@ -59,9 +62,13 @@ const markerPosition = (price: number, low: number, high: number): number => {
 interface Props {
   benchmark: GarageBenchmarkResponse | undefined;
   loading: boolean;
+  /** The price comes from the dealer's mobile.bg listing, so it can only be corrected there. */
+  imported?: boolean;
+  /** Opens the car's edit form; only for cars whose price the dealer typed in here. */
+  onFixPrice?: () => void;
 }
 
-const MarketVerdict = ({ benchmark, loading }: Props) => {
+const MarketVerdict = ({ benchmark, loading, imported = false, onFixPrice }: Props) => {
   const { t } = useTranslation();
 
   if (loading) {
@@ -96,14 +103,21 @@ const MarketVerdict = ({ benchmark, loading }: Props) => {
 
       <div className="flex items-center justify-between gap-2">
         <span className="flex items-center gap-1.5 flex-wrap">
-          <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold border ${VERDICT_STYLE[verdict]}`}>
-            {t(`verdict.${verdict}`)}
-            {priceDeltaPct != null && verdict !== 'AT_MARKET' && (
-              <span className="ml-1 tabular-nums">{signed(priceDeltaPct)}%</span>
-            )}
-          </span>
+          {likelyTypo ? (
+            <span className="inline-flex items-center gap-1 whitespace-nowrap px-2 py-0.5 rounded-full text-xs font-semibold border bg-amber-500/15 text-amber-700 dark:text-amber-400 border-amber-500/30">
+              <AlertTriangle className="h-3 w-3" aria-hidden />
+              {t('verdictDetail.priceTypoTitle')}
+            </span>
+          ) : (
+            <span className={`inline-flex items-center whitespace-nowrap px-2 py-0.5 rounded-full text-xs font-semibold border ${VERDICT_STYLE[verdict]}`}>
+              {t(`verdict.${verdict}`)}
+              {priceDeltaPct != null && verdict !== 'AT_MARKET' && (
+                <span className="ml-1 tabular-nums">{signed(priceDeltaPct)}%</span>
+              )}
+            </span>
+          )}
           {AGING_PILL_STYLE[agingVerdict] && (
-            <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold border ${AGING_PILL_STYLE[agingVerdict]}`}>
+            <span className={`inline-flex items-center gap-1 whitespace-nowrap px-2 py-0.5 rounded-full text-xs font-semibold border ${AGING_PILL_STYLE[agingVerdict]}`}>
               <Clock className="h-2.5 w-2.5" aria-hidden />
               {t(`agingVerdict.${agingVerdict}`)}
             </span>
@@ -113,7 +127,7 @@ const MarketVerdict = ({ benchmark, loading }: Props) => {
           <TooltipProvider>
             <UITooltip>
               <TooltipTrigger asChild>
-                <span className="text-[10px] uppercase tracking-wide text-muted-foreground cursor-help">
+                <span className="min-w-0 text-right text-[11px] uppercase tracking-wide text-muted-foreground cursor-help">
                   {t(`verdictScope.${scope}Short`)}
                 </span>
               </TooltipTrigger>
@@ -125,7 +139,23 @@ const MarketVerdict = ({ benchmark, loading }: Props) => {
         )}
       </div>
 
-      {hasBand && askingPrice != null && (
+      {likelyTypo && (
+        <div className="space-y-2">
+          <p className="text-xs leading-relaxed text-muted-foreground">
+            {hasBand && askingPrice != null
+              ? <>{t('verdictDetail.priceTypoRange', { price: money(askingPrice), low: money(marketLow), high: money(marketHigh) })} {t('verdictDetail.priceTypoHint')}</>
+              : t('verdictDetail.priceTypo')}
+            {imported && <> {t('verdictDetail.priceTypoImported')}</>}
+          </p>
+          {onFixPrice && (
+            <Button type="button" size="sm" variant="outline" className="h-8" onClick={onFixPrice}>
+              {t('verdictDetail.fixPrice')}
+            </Button>
+          )}
+        </div>
+      )}
+
+      {!likelyTypo && hasBand && askingPrice != null && (
         <div className="space-y-1">
           {/* The band as a track with the dealer's own price on it — the fastest read of
               "where am I" there is, and it also shows how wide the market's spread is. */}
@@ -136,26 +166,20 @@ const MarketVerdict = ({ benchmark, loading }: Props) => {
               aria-hidden
             />
           </div>
-          <div className="flex justify-between text-[11px] text-muted-foreground tabular-nums">
+          <div className="flex justify-between text-xs text-muted-foreground tabular-nums">
             <span>{money(marketLow)}</span>
             <span className="font-medium text-foreground">{money(marketMid)}</span>
             <span>{money(marketHigh)}</span>
           </div>
           {outOfRange && (
-            <p className="text-[11px] text-muted-foreground">
+            <p className="text-xs text-muted-foreground">
               {t('verdictDetail.yourPrice', { price: money(askingPrice) })} · {outOfRange}
             </p>
           )}
         </div>
       )}
 
-      {likelyTypo && (
-        <p className="flex items-start gap-1.5 text-xs text-destructive">
-          <AlertTriangle className="h-3 w-3 shrink-0 mt-0.5" />
-          {t('verdictDetail.priceTypo')}
-        </p>
-      )}
-
+      {!likelyTypo && (
       <div className="space-y-1 text-xs text-muted-foreground">
         {pricePercentile != null && (
           <p className="flex items-center gap-1.5">
@@ -211,6 +235,7 @@ const MarketVerdict = ({ benchmark, loading }: Props) => {
           <p className="italic">{t('verdictDetail.listingAnchored')}</p>
         )}
       </div>
+      )}
 
       {analyticsLink && (
         <Link

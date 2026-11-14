@@ -10,6 +10,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import SoldPerformanceTable from './SoldPerformanceTable';
 import MarketOverviewCards from './MarketOverviewCards';
+import { ConfidenceGlyph } from './ConfidenceBars';
 import { MARKET_SORTS, MarketSort, sortMarket } from './marketSort';
 
 type View = 'table' | 'cards';
@@ -33,10 +34,10 @@ const readView = (): View => {
   }
 };
 
-const LEGEND: { confidence: Confidence; color: string; key: string }[] = [
-  { confidence: 'GREEN', color: 'bg-green-500', key: 'analyticsDetail.confidenceHigh' },
-  { confidence: 'AMBER', color: 'bg-yellow-500', key: 'analyticsDetail.confidenceMedium' },
-  { confidence: 'RED', color: 'bg-red-500', key: 'analyticsDetail.confidenceLow' },
+const LEGEND: { confidence: Confidence; key: string }[] = [
+  { confidence: 'GREEN', key: 'analyticsDetail.confidenceHigh' },
+  { confidence: 'AMBER', key: 'analyticsDetail.confidenceMedium' },
+  { confidence: 'RED', key: 'analyticsDetail.confidenceLow' },
 ];
 
 interface MarketModelsProps {
@@ -49,7 +50,8 @@ interface MarketModelsProps {
 /**
  * "Sold performance" and "Market by model" were two lists of the same models, each with its own
  * search box, its own sort order and its own "show more". One list now, with one search and one
- * sort, shown either as a dense table or as cards.
+ * sort, shown either as a dense table or as cards. That search is also the only one on the
+ * overview: a second, catalog-wide box used to sit above the stats and do the same job.
  */
 const MarketModels = ({ data, isLoading, depth }: MarketModelsProps) => {
   const { t } = useTranslation();
@@ -101,27 +103,29 @@ const MarketModels = ({ data, isLoading, depth }: MarketModelsProps) => {
 
   return (
     <section className="card-glass p-4 sm:p-6 space-y-4">
-      <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
-        <div>
-          <h2 className="text-lg sm:text-xl font-semibold text-foreground">{t('marketOverview.title')}</h2>
-          <p className="text-sm text-muted-foreground">{t('marketOverview.subtitle')}</p>
+      <div>
+        <h2 className="text-lg sm:text-xl font-semibold text-foreground">{t('marketOverview.title')}</h2>
+        <p className="text-sm text-muted-foreground">{t('marketOverview.subtitle')}</p>
+      </div>
+
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+        <div data-tour="dashboard-search" className="relative flex-1">
+          <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+          <Input
+            type="search"
+            placeholder={t('carSearch.placeholder')}
+            aria-label={t('carSearch.placeholder')}
+            value={search}
+            onChange={e => {
+              setSearch(e.target.value);
+              setVisibleCount(PAGE_SIZE[view]);
+            }}
+            className="h-11 pl-10 text-base input-automotive"
+          />
         </div>
-        <div className="flex flex-col sm:flex-row gap-2 sm:items-center">
-          <div className="relative w-full sm:w-64">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-            <Input
-              placeholder={t('soldPerformance.searchPlaceholder')}
-              aria-label={t('soldPerformance.searchPlaceholder')}
-              value={search}
-              onChange={e => {
-                setSearch(e.target.value);
-                setVisibleCount(PAGE_SIZE[view]);
-              }}
-              className="pl-10 input-automotive"
-            />
-          </div>
+        <div className="flex gap-2">
           <Select value={sort} onValueChange={v => setSort(v as MarketSort)}>
-            <SelectTrigger className="w-full sm:w-48" aria-label={t('marketOverview.sortLabel')}>
+            <SelectTrigger className="h-11 w-full sm:w-48" aria-label={t('marketOverview.sortLabel')}>
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -135,7 +139,7 @@ const MarketModels = ({ data, isLoading, depth }: MarketModelsProps) => {
             value={view}
             onValueChange={v => v && changeView(v as View)}
             variant="outline"
-            className="justify-start"
+            className="justify-start [&>button]:h-11 [&>button]:w-11"
           >
             <ToggleGroupItem value="table" aria-label={t('marketOverview.viewTable')} title={t('marketOverview.viewTable')}>
               <Rows3 className="h-4 w-4" />
@@ -152,7 +156,7 @@ const MarketModels = ({ data, isLoading, depth }: MarketModelsProps) => {
         <span>{t('marketOverview.confidenceLegend')}</span>
         {LEGEND.map(l => (
           <span key={l.confidence} className="flex items-center gap-1.5">
-            <span className={`w-2 h-2 rounded-full ${l.color}`} aria-hidden />
+            <ConfidenceGlyph confidence={l.confidence} />
             {t(l.key)}
           </span>
         ))}

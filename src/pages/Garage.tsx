@@ -1030,7 +1030,12 @@ const CarCard = ({
       {/* Only cars still on the market get a verdict — the API does not score closed ones,
           because their asking price is history and "sold" here means "delisted at ask". */}
       {!isClosed && (
-        <MarketVerdict benchmark={benchmark} loading={benchmarksLoading && !benchmark} />
+        <MarketVerdict
+          benchmark={benchmark}
+          loading={benchmarksLoading && !benchmark}
+          imported={isImported}
+          onFixPrice={isImported ? undefined : () => onEdit(raw)}
+        />
       )}
       {!isClosed && (() => {
         const note = carMarketNote(t, i18n.language, marketDepth, benchmark);

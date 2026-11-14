@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { LogoMark } from '@/components/brand/Logo';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth, AuthApiError } from '@/contexts/AuthContext';
 import { Button } from '@/components/ui/button';
@@ -48,7 +49,7 @@ const VerifyEmail = () => {
 
       <div className="relative w-full max-w-md animate-fade-in">
         <div className="text-center mb-8">
-          <img src="/logo.jpg" alt="Autolensio" className="w-16 h-16 rounded-2xl mb-4 inline-block" />
+          <LogoMark tile title="Autolensio" className="w-16 h-16 mb-4 inline-block" />
           <h1 className="text-2xl font-bold text-foreground">{t('verifyEmail.title')}</h1>
         </div>
 

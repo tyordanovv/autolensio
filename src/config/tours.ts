@@ -20,8 +20,9 @@ export const TOURS: TourConfig[] = [
     id: 'dashboard',
     route: '/',
     steps: [
-      { target: 'dashboard-search', titleKey: 'onboarding.dashboard.step1Title', bodyKey: 'onboarding.dashboard.step1Body', placement: 'bottom' },
+      // In page order, top to bottom: the summary, then the search that heads the list, then the list.
       { target: 'dashboard-stats', titleKey: 'onboarding.dashboard.step2Title', bodyKey: 'onboarding.dashboard.step2Body', placement: 'bottom' },
+      { target: 'dashboard-search', titleKey: 'onboarding.dashboard.step1Title', bodyKey: 'onboarding.dashboard.step1Body', placement: 'bottom' },
       { target: 'dashboard-sold-table', titleKey: 'onboarding.dashboard.step3Title', bodyKey: 'onboarding.dashboard.step3Body', placement: 'top' },
     ],
   },

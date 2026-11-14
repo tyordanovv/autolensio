@@ -36,6 +36,7 @@ const ModelDepthStrip = ({ make, model }: ModelDepthStripProps) => {
   if (!data?.asOf || !row) return null;
 
   const showImports = row.usedImports12m > 0 && row.exclusion !== 'UNMAPPED';
+  const hasCover = row.supplyCoverMonths != null && row.depthTier != null;
   const change = importsChangeText(t, row);
 
   return (
@@ -50,7 +51,10 @@ const ModelDepthStrip = ({ make, model }: ModelDepthStripProps) => {
             {t('marketDepth.seeSignals')} <ArrowRight className="w-3 h-3" aria-hidden />
           </Link>
         </div>
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:divide-x divide-border/60">
+        {/* Two columns only when there are two figures. Without supply cover the second column
+            used to hold a single sentence beside an empty half; the reason now runs under the
+            imports figure at full width. */}
+        <div className={cn('grid grid-cols-1 gap-4', hasCover && 'sm:grid-cols-2 sm:divide-x divide-border/60')}>
           <div>
             <div className="flex items-center gap-1.5 mb-1">
               <span className="text-sm text-muted-foreground">{t('marketDepth.importsLabel')}</span>
@@ -65,12 +69,12 @@ const ModelDepthStrip = ({ make, model }: ModelDepthStripProps) => {
               <p className="text-sm text-muted-foreground">{t('marketDepth.excludedUNMAPPED')}</p>
             )}
           </div>
-          <div className="sm:pl-6">
-            <div className="flex items-center gap-1.5 mb-1">
-              <span className="text-sm text-muted-foreground">{t('marketDepth.coverLabel')}</span>
-              <Info text={t('marketSignals.listingsInfo')} />
-            </div>
-            {row.supplyCoverMonths != null && row.depthTier ? (
+          {hasCover && row.supplyCoverMonths != null && row.depthTier ? (
+            <div className="sm:pl-6">
+              <div className="flex items-center gap-1.5 mb-1">
+                <span className="text-sm text-muted-foreground">{t('marketDepth.coverLabel')}</span>
+                <Info text={t('marketSignals.listingsInfo')} />
+              </div>
               <>
                 <p className="text-lg font-semibold text-foreground tabular-nums flex flex-wrap items-center gap-2">
                   {t('marketDepth.coverValue', { n: formatCover(row.supplyCoverMonths, i18n.language) })}
@@ -82,12 +86,16 @@ const ModelDepthStrip = ({ make, model }: ModelDepthStripProps) => {
                   {t('marketDepth.listingsNow', { n: formatNumber(row.activeCount) })} {t(`marketDepth.tier${row.depthTier}Explain`)}
                 </p>
               </>
-            ) : (
-              <p className="text-sm text-muted-foreground">
+            </div>
+          ) : (
+            // UNMAPPED already explains itself in the imports column above.
+            row.exclusion !== 'UNMAPPED' && (
+              <p className="max-w-3xl text-sm text-muted-foreground">
+                <span className="font-medium text-foreground">{t('marketDepth.coverLabel')}:</span>{' '}
                 {t(`marketDepth.excluded${row.exclusion ?? 'LOW_IMPORTS'}`, { year: row.scopeFloorYear })}
               </p>
-            )}
-          </div>
+            )
+          )}
         </div>
         {row.signal && (
           <p className="mt-4 text-sm text-foreground">
@@ -96,7 +104,7 @@ const ModelDepthStrip = ({ make, model }: ModelDepthStripProps) => {
           </p>
         )}
         {data.importsTo && (
-          <p className="text-[11px] text-muted-foreground mt-3">
+          <p className="text-xs text-muted-foreground mt-3">
             {t('marketDepth.source', { month: formatMonthLong(data.importsTo, i18n.language) })}
           </p>
         )}

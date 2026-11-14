@@ -1,7 +1,7 @@
 import { useState, useCallback, useMemo } from 'react';
 import { useParams, Link, useLocation } from 'react-router-dom';
 import DashboardLayout from '@/components/layout/DashboardLayout';
-import ConfidenceDot from '@/components/dashboard/ConfidenceDot';
+import ConfidenceBars from '@/components/dashboard/ConfidenceBars';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { useCarDetail, useCarGenerations, useCreateAnalyticsConfiguration } from '@/hooks/useDashboard';
 import { isSessionExpiredError } from '@/contexts/AuthContext';
@@ -24,13 +24,16 @@ import { formatEur, formatMake, formatShortDate, fuelKey, gearboxKey, sortByBuck
 import { askingGapText } from '@/lib/marketCopy';
 import { buildFilterChips } from '@/lib/filterChips';
 
-const CONFIDENCE_COLOR: Record<Confidence, string> = {
-  GREEN: 'hsl(142 71% 45%)',
-  AMBER: 'hsl(45 93% 47%)',
-  RED: 'hsl(0 84% 60%)',
-};
+/**
+ * Bars are one colour: the height is the message. How much data sits behind a bar is shown by how
+ * solid it is (full, faded, or an empty dashed slot), never by green / amber / red, which read as
+ * good and bad buckets rather than well- and thinly-evidenced ones.
+ */
+const BAR_COLOR = 'hsl(var(--primary))';
+const BAR_OPACITY: Record<Confidence, number> = { GREEN: 1, AMBER: 0.4, RED: 0.4 };
+const NO_DATA_COLOR = 'hsl(var(--muted-foreground))';
 
-const AXIS_TICK = { fill: 'hsl(215 20% 55%)', fontSize: 11 };
+const AXIS_TICK = { fill: 'hsl(var(--muted-foreground))', fontSize: 12 };
 
 /**
  * Buckets ordered along the axis (cheapest / lowest mileage first) — they used to arrive grouped
@@ -89,13 +92,13 @@ const VelocityTooltip = ({ active, payload, label }: { active?: boolean; payload
   return (
     <div
       className="rounded-lg px-3 py-2 text-xs shadow-md"
-      style={{ backgroundColor: 'hsl(222 47% 8%)', border: '1px solid hsl(217 33% 17%)' }}
+      style={{ backgroundColor: 'hsl(var(--popover))', border: '1px solid hsl(var(--border))' }}
     >
-      <p className="font-medium mb-1" style={{ color: 'hsl(210 40% 98%)' }}>{label}</p>
+      <p className="font-medium mb-1" style={{ color: 'hsl(var(--popover-foreground))' }}>{label}</p>
       {dtsMedian != null ? (
-        <p style={{ color: 'hsl(210 40% 98%)' }}>~{dtsMedian} {t('dashboard.days')}</p>
+        <p style={{ color: 'hsl(var(--popover-foreground))' }}>~{dtsMedian} {t('dashboard.days')}</p>
       ) : (
-        <p style={{ color: CONFIDENCE_COLOR.RED }}>{t('stats.notEnoughVelocityData')}</p>
+        <p style={{ color: 'hsl(var(--muted-foreground))' }}>{t('stats.notEnoughVelocityData')}</p>
       )}
     </div>
   );
@@ -119,15 +122,15 @@ const ConfidenceLegend = () => {
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground mt-2 ml-7">
       <span className="flex items-center gap-1.5">
-        <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: CONFIDENCE_COLOR.GREEN }} />
+        <span className="w-2.5 h-2.5 rounded-sm shrink-0 bg-primary" />
         {t('analyticsDetail.confidenceHigh')}
       </span>
       <span className="flex items-center gap-1.5">
-        <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: CONFIDENCE_COLOR.AMBER }} />
+        <span className="w-2.5 h-2.5 rounded-sm shrink-0 bg-primary/40" />
         {t('analyticsDetail.confidenceMedium')}
       </span>
       <span className="flex items-center gap-1.5">
-        <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: CONFIDENCE_COLOR.RED }} />
+        <span className="w-2.5 h-2.5 rounded-sm shrink-0 border border-dashed border-muted-foreground" />
         {t('analyticsDetail.confidenceLow')}
       </span>
     </div>
@@ -141,7 +144,7 @@ const TrendTooltip = ({ active, payload }: { active?: boolean; payload?: { paylo
   return (
     <div
       className="rounded-lg px-3 py-2 text-xs shadow-md"
-      style={{ backgroundColor: 'hsl(222 47% 8%)', border: '1px solid hsl(217 33% 17%)', color: 'hsl(210 40% 98%)' }}
+      style={{ backgroundColor: 'hsl(var(--popover))', border: '1px solid hsl(var(--border))', color: 'hsl(var(--popover-foreground))' }}
     >
       <p className="font-medium mb-1">{formatShortDate(row.weekStart)}</p>
       <p>{row.soldUnits} {t('analyticsDetail.soldUnits').toLowerCase()}</p>
@@ -200,22 +203,22 @@ const VelocityChartCard = ({ icon, title, info, description, sweetSpot, rows, da
       ) : (
         <ResponsiveContainer width="100%" height={250}>
           <BarChart data={rows}>
-            <CartesianGrid strokeDasharray="3 3" stroke="hsl(217 33% 17%)" vertical={false} />
+            <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" vertical={false} />
             <XAxis dataKey={dataKey} tick={AXIS_TICK} angle={-35} textAnchor="end" height={52} interval={0} />
             <YAxis
               tick={AXIS_TICK}
               width={44}
-              label={{ value: t('analyticsDetail.axisDays'), angle: -90, position: 'insideLeft', fill: 'hsl(215 20% 55%)', fontSize: 11, dx: 6 }}
+              label={{ value: t('analyticsDetail.axisDays'), angle: -90, position: 'insideLeft', fill: 'hsl(var(--muted-foreground))', fontSize: 11, dx: 6 }}
             />
-            <Tooltip content={<VelocityTooltip />} cursor={{ fill: 'hsl(215 20% 55% / 0.08)' }} />
+            <Tooltip content={<VelocityTooltip />} cursor={{ fill: 'hsl(var(--muted-foreground) / 0.08)' }} />
             <Bar dataKey="chartValue" name={t('analyticsDetail.avgDays')} radius={[4, 4, 0, 0]}>
               {rows.map((entry, i) =>
                 entry.dtsMedian == null ? (
                   // No data is not a short bar: an empty dashed slot keeps the bucket on the axis
                   // without suggesting a value.
-                  <Cell key={i} fill="transparent" stroke={CONFIDENCE_COLOR.RED} strokeDasharray="3 3" strokeOpacity={0.7} />
+                  <Cell key={i} fill="transparent" stroke={NO_DATA_COLOR} strokeDasharray="3 3" strokeOpacity={0.7} />
                 ) : (
-                  <Cell key={i} fill={CONFIDENCE_COLOR[entry.confidence]} />
+                  <Cell key={i} fill={BAR_COLOR} fillOpacity={BAR_OPACITY[entry.confidence]} />
                 ),
               )}
             </Bar>
@@ -241,7 +244,7 @@ interface StatColumnProps {
 const StatColumn = ({ label, info, confidence, value, subtext, muted }: StatColumnProps) => (
   <div className="py-4 lg:py-1 lg:px-6 first:pt-0 last:pb-0 lg:first:pl-0 lg:last:pr-0">
     <div className="flex items-center gap-1.5 mb-2">
-      {confidence && <ConfidenceDot confidence={confidence} />}
+      {confidence && <ConfidenceBars confidence={confidence} />}
       <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{label}</span>
       {info && <InfoTooltip content={info} />}
     </div>
@@ -673,7 +676,7 @@ const AnalyticsDetail = () => {
                                 ) : (
                                   <span className="text-muted-foreground text-xs">{t('stats.notEnoughVelocityData')}</span>
                                 )}
-                                <ConfidenceDot confidence={s.stats.dtsConfidence} />
+                                <ConfidenceBars confidence={s.stats.dtsConfidence} />
                               </div>
                             </td>
                           </tr>
@@ -726,11 +729,11 @@ const AnalyticsDetail = () => {
                 <AreaChart data={trendRows} margin={{ top: 4, right: 8, left: 0, bottom: 0 }}>
                   <defs>
                     <linearGradient id="soldUnitsFill" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="5%" stopColor="hsl(199 89% 48%)" stopOpacity={0.3} />
-                      <stop offset="95%" stopColor="hsl(199 89% 48%)" stopOpacity={0} />
+                      <stop offset="5%" stopColor="hsl(var(--primary))" stopOpacity={0.3} />
+                      <stop offset="95%" stopColor="hsl(var(--primary))" stopOpacity={0} />
                     </linearGradient>
                   </defs>
-                  <CartesianGrid strokeDasharray="3 3" stroke="hsl(217 33% 17%)" />
+                  <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
                   <XAxis
                     dataKey="weekStart"
                     tick={AXIS_TICK}
@@ -742,37 +745,37 @@ const AnalyticsDetail = () => {
                     tick={AXIS_TICK}
                     width={44}
                     allowDecimals={false}
-                    label={{ value: t('analyticsDetail.axisSoldPerWeek'), angle: -90, position: 'insideLeft', fill: 'hsl(215 20% 55%)', fontSize: 11, dx: 4, style: { textAnchor: 'middle' } }}
+                    label={{ value: t('analyticsDetail.axisSoldPerWeek'), angle: -90, position: 'insideLeft', fill: 'hsl(var(--muted-foreground))', fontSize: 11, dx: 4, style: { textAnchor: 'middle' } }}
                   />
                   <Tooltip content={<TrendTooltip />} />
                   <ReferenceLine
                     y={avgSoldUnits}
-                    stroke="hsl(215 20% 55%)"
+                    stroke="hsl(var(--muted-foreground))"
                     strokeDasharray="4 4"
-                    label={{ value: t('analyticsDetail.avg'), position: 'insideTopRight', fill: 'hsl(215 20% 55%)', fontSize: 11 }}
+                    label={{ value: t('analyticsDetail.avg'), position: 'insideTopRight', fill: 'hsl(var(--muted-foreground))', fontSize: 11 }}
                   />
                   <Area
                     type="monotone"
                     dataKey="complete"
                     name={t('analyticsDetail.soldUnits')}
-                    stroke="hsl(199 89% 48%)"
+                    stroke="hsl(var(--primary))"
                     strokeWidth={2}
                     fill="url(#soldUnitsFill)"
                     connectNulls={false}
-                    dot={{ r: 3, fill: 'hsl(199 89% 48%)', strokeWidth: 0 }}
-                    activeDot={{ r: 5, fill: 'hsl(199 89% 48%)', stroke: 'hsl(222 47% 8%)', strokeWidth: 2 }}
+                    dot={{ r: 3, fill: 'hsl(var(--primary))', strokeWidth: 0 }}
+                    activeDot={{ r: 5, fill: 'hsl(var(--primary))', stroke: 'hsl(var(--card))', strokeWidth: 2 }}
                   />
                   {hasPartialWeek && (
                     <Area
                       type="monotone"
                       dataKey="partial"
                       name={t('analyticsDetail.soldUnits')}
-                      stroke="hsl(199 89% 48%)"
+                      stroke="hsl(var(--primary))"
                       strokeWidth={2}
                       strokeDasharray="5 4"
                       fill="none"
                       connectNulls={false}
-                      dot={{ r: 3, fill: 'hsl(222 47% 8%)', stroke: 'hsl(199 89% 48%)', strokeWidth: 1.5 }}
+                      dot={{ r: 3, fill: 'hsl(var(--card))', stroke: 'hsl(var(--primary))', strokeWidth: 1.5 }}
                       activeDot={false}
                       legendType="none"
                       tooltipType="none"

@@ -87,9 +87,10 @@ describe('onboarding tour', () => {
   });
 
   const finishDashboardTourThroughStepThree = async () => {
-    await screen.findByText('Search a car');
-    fireEvent.click(screen.getByRole('button', { name: /next/i }));
+    // Page order, top to bottom: the summary tiles, then the search heading the list, then the list.
     await screen.findByText('The market at a glance');
+    fireEvent.click(screen.getByRole('button', { name: /next/i }));
+    await screen.findByText('Search a car');
     fireEvent.click(screen.getByRole('button', { name: /next/i }));
     await screen.findByText('Market by model');
   };
@@ -120,11 +121,11 @@ describe('onboarding tour', () => {
   it('skipping still records the tour as complete, without chaining into the next one', async () => {
     renderApp();
 
-    await screen.findByText('Search a car');
+    await screen.findByText('The market at a glance');
     fireEvent.click(screen.getByLabelText(/skip/i));
 
     await waitFor(() => expect(postedTourKeys).toContain('dashboard'));
-    expect(screen.queryByText('Search a car')).not.toBeInTheDocument();
+    expect(screen.queryByText('The market at a glance')).not.toBeInTheDocument();
     expect(screen.queryByText('Pick a spec')).not.toBeInTheDocument();
   });
 

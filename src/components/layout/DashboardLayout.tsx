@@ -20,6 +20,7 @@ const PAGE_TITLES: [pattern: string, key: string][] = [
   ['/details/:id', 'nav.carDetails'],
   ['/saved-configs', 'nav.savedConfigs'],
   ['/garage', 'nav.garage'],
+  ['/market-signals', 'nav.marketSignals'],
   ['/profile', 'nav.profile'],
 ];
 

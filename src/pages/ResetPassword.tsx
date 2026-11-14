@@ -1,4 +1,6 @@
 import { useState } from 'react';
+import AuthFooter from '@/components/auth/AuthFooter';
+import { LogoMark } from '@/components/brand/Logo';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -71,7 +73,7 @@ const ResetPassword = () => {
 
       <div className="relative w-full max-w-md animate-fade-in">
         <div className="text-center mb-8">
-          <img src="/logo.jpg" alt="Autolensio" className="w-16 h-16 rounded-2xl mb-4 inline-block" />
+          <LogoMark tile title="Autolensio" className="w-16 h-16 mb-4 inline-block" />
           <h1 className="text-2xl font-bold text-foreground">{t('resetPassword.title')}</h1>
           <p className="text-muted-foreground mt-2">{t('resetPassword.subtitle')}</p>
         </div>
@@ -107,7 +109,6 @@ const ResetPassword = () => {
                 <Input
                   id="newPassword"
                   type="password"
-                  placeholder="••••••••"
                   value={newPassword}
                   onChange={(e) => setNewPassword(e.target.value)}
                   required
@@ -124,7 +125,6 @@ const ResetPassword = () => {
                 <Input
                   id="confirmPassword"
                   type="password"
-                  placeholder="••••••••"
                   value={confirmPassword}
                   onChange={(e) => setConfirmPassword(e.target.value)}
                   required
@@ -152,8 +152,7 @@ const ResetPassword = () => {
             <div className="text-center">
               <Link
                 to="/login"
-                className="text-sm transition-colors hover:opacity-80"
-                style={{ color: '#1a56db' }}
+                className="text-sm transition-colors hover:opacity-80 text-primary"
               >
                 {t('forgotPassword.backToLogin')}
               </Link>
@@ -161,7 +160,7 @@ const ResetPassword = () => {
           </form>
         </div>
 
-        <p className="text-center text-sm text-muted-foreground mt-6">{t('login.secureAuth')}</p>
+        <AuthFooter />
       </div>
     </div>
   );

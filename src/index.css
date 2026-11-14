@@ -2,99 +2,103 @@
 @tailwind components;
 @tailwind utilities;
 
-/* Car Analytics Dashboard - Automotive Design System */
+/* Autolensio dashboard design tokens.
+   Same palette as the marketing site (market-insights-hub/src/index.css): brand blue 220 90% 48%
+   on warm paper in light mode, one step lighter (220 90% 62%) on navy in dark mode. Keep the two
+   files in step when the brand colours change. */
 
 @layer base {
   /* Light mode */
   :root {
-    --background: 220 20% 97%;
-    --foreground: 222 47% 10%;
+    --background: 40 16% 97%;
+    --foreground: 217 33% 10%;
 
     --card: 0 0% 100%;
-    --card-foreground: 222 47% 10%;
+    --card-foreground: 217 33% 10%;
 
     --popover: 0 0% 100%;
-    --popover-foreground: 222 47% 10%;
+    --popover-foreground: 217 33% 10%;
 
-    --primary: 199 89% 38%;
+    --primary: 220 90% 48%;
     --primary-foreground: 0 0% 100%;
 
-    --secondary: 220 20% 92%;
-    --secondary-foreground: 222 47% 20%;
+    --secondary: 40 12% 91%;
+    --secondary-foreground: 217 33% 17%;
 
-    --muted: 220 20% 94%;
-    --muted-foreground: 215 20% 48%;
+    --muted: 40 12% 93%;
+    --muted-foreground: 217 14% 40%;
 
-    --accent: 199 89% 38%;
+    --accent: 220 90% 48%;
     --accent-foreground: 0 0% 100%;
 
-    --destructive: 0 84% 55%;
+    --destructive: 0 72% 46%;
     --destructive-foreground: 0 0% 100%;
 
-    --border: 220 20% 88%;
-    --input: 220 20% 88%;
-    --ring: 199 89% 38%;
+    --border: 40 10% 86%;
+    --input: 40 10% 83%;
+    --ring: 220 90% 48%;
 
-    --radius: 0.75rem;
+    --radius: 0.5rem;
 
     --sidebar-background: 0 0% 100%;
-    --sidebar-foreground: 222 47% 10%;
-    --sidebar-primary: 199 89% 38%;
+    --sidebar-foreground: 217 33% 10%;
+    --sidebar-primary: 220 90% 48%;
     --sidebar-primary-foreground: 0 0% 100%;
-    --sidebar-accent: 220 20% 94%;
-    --sidebar-accent-foreground: 222 47% 10%;
-    --sidebar-border: 220 20% 88%;
-    --sidebar-ring: 199 89% 38%;
+    --sidebar-accent: 40 14% 94%;
+    --sidebar-accent-foreground: 217 33% 10%;
+    --sidebar-border: 40 10% 88%;
+    --sidebar-ring: 220 90% 48%;
 
-    --gradient-primary: linear-gradient(135deg, hsl(199 89% 38%), hsl(199 89% 28%));
-    --gradient-card: linear-gradient(180deg, hsl(0 0% 100%), hsl(220 20% 98%));
-    --shadow-glow: 0 0 20px hsl(199 89% 38% / 0.2);
-    --shadow-card: 0 2px 12px hsl(220 20% 75% / 0.35);
+    /* Flat on purpose: the brand button is one solid blue, with no gradient and no glow. */
+    --gradient-primary: linear-gradient(hsl(220 90% 48%), hsl(220 90% 48%));
+    --gradient-card: linear-gradient(180deg, hsl(0 0% 100%), hsl(40 20% 99%));
+    --shadow-glow: 0 1px 2px hsl(220 40% 10% / 0.14);
+    --shadow-card: 0 1px 2px hsl(220 40% 10% / 0.06), 0 6px 16px -10px hsl(220 40% 10% / 0.14);
   }
 
   /* Dark mode */
   .dark {
-    --background: 222 47% 6%;
-    --foreground: 210 40% 98%;
+    --background: 220 40% 8%;
+    --foreground: 210 30% 96%;
 
-    --card: 222 47% 8%;
-    --card-foreground: 210 40% 98%;
+    --card: 220 36% 11%;
+    --card-foreground: 210 30% 96%;
 
-    --popover: 222 47% 8%;
-    --popover-foreground: 210 40% 98%;
+    --popover: 220 36% 11%;
+    --popover-foreground: 210 30% 96%;
 
-    --primary: 199 89% 48%;
-    --primary-foreground: 222 47% 6%;
+    --primary: 220 90% 62%;
+    --primary-foreground: 220 45% 8%;
 
-    --secondary: 217 33% 17%;
-    --secondary-foreground: 210 40% 98%;
+    --secondary: 220 28% 18%;
+    --secondary-foreground: 210 30% 96%;
 
-    --muted: 217 33% 14%;
-    --muted-foreground: 215 20% 55%;
+    --muted: 220 28% 16%;
+    --muted-foreground: 215 18% 68%;
 
-    --accent: 199 89% 48%;
-    --accent-foreground: 222 47% 6%;
+    --accent: 220 90% 62%;
+    --accent-foreground: 220 45% 8%;
 
-    --destructive: 0 84% 60%;
-    --destructive-foreground: 210 40% 98%;
+    --destructive: 0 72% 58%;
+    --destructive-foreground: 0 0% 100%;
 
-    --border: 217 33% 17%;
-    --input: 217 33% 17%;
-    --ring: 199 89% 48%;
+    --border: 217 20% 22%;
+    --input: 217 20% 24%;
+    --ring: 220 90% 62%;
 
-    --sidebar-background: 222 47% 8%;
-    --sidebar-foreground: 210 40% 98%;
-    --sidebar-primary: 199 89% 48%;
-    --sidebar-primary-foreground: 222 47% 6%;
-    --sidebar-accent: 217 33% 17%;
-    --sidebar-accent-foreground: 210 40% 98%;
-    --sidebar-border: 217 33% 17%;
-    --sidebar-ring: 199 89% 48%;
+    --sidebar-background: 220 38% 10%;
+    --sidebar-foreground: 210 30% 96%;
+    --sidebar-primary: 220 90% 62%;
+    --sidebar-primary-foreground: 220 45% 8%;
+    --sidebar-accent: 220 28% 18%;
+    --sidebar-accent-foreground: 210 30% 96%;
+    --sidebar-border: 217 20% 22%;
+    --sidebar-ring: 220 90% 62%;
 
-    --gradient-primary: linear-gradient(135deg, hsl(199 89% 48%), hsl(199 89% 38%));
-    --gradient-card: linear-gradient(180deg, hsl(222 47% 10%), hsl(222 47% 6%));
-    --shadow-glow: 0 0 20px hsl(199 89% 48% / 0.3);
-    --shadow-card: 0 4px 24px hsl(222 47% 4% / 0.5);
+    --gradient-primary: linear-gradient(hsl(220 90% 62%), hsl(220 90% 62%));
+    --gradient-card: linear-gradient(180deg, hsl(220 34% 13%), hsl(220 36% 10%));
+    --shadow-glow: 0 1px 2px hsl(220 45% 4% / 0.4);
+    --shadow-card: 0 4px 24px hsl(220 45% 4% / 0.5);
   }
 }
 

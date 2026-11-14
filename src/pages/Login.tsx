@@ -15,6 +15,7 @@ import { normalizeStorefrontUrl } from '@/lib/storefront';
 import { TERMS_VERSION, TERMS_PATH, PRIVACY_PATH } from '@/lib/legal';
 import { GOOGLE_CLIENT_ID } from '@/lib/config';
 import GoogleSignInButton from '@/components/auth/GoogleSignInButton';
+import AuthFooter from '@/components/auth/AuthFooter';
 import { toast } from 'sonner';
 
 /** The backend caps names at 20 characters; Google's can be longer. */
@@ -413,7 +414,7 @@ const Login = ({ initialRegister = false }: { initialRegister?: boolean }) => {
                         <Input
                           id="email"
                           type="email"
-                          placeholder="you@example.com"
+                          placeholder={t('login.emailPlaceholder')}
                           value={email}
                           onChange={(e) => setEmail(e.target.value)}
                           required
@@ -454,7 +455,8 @@ const Login = ({ initialRegister = false }: { initialRegister?: boolean }) => {
                         <Input
                           id="password"
                           type={showPassword ? 'text' : 'password'}
-                          placeholder="••••••••"
+                          // Dots as a placeholder made an empty field look already filled in.
+                          placeholder={isRegister ? t('login.passwordHint') : undefined}
                           value={password}
                           onChange={(e) => setPassword(e.target.value)}
                           required
@@ -464,9 +466,10 @@ const Login = ({ initialRegister = false }: { initialRegister?: boolean }) => {
                         />
                         <button
                           type="button"
-                          tabIndex={-1}
+                          aria-label={t(showPassword ? 'login.hidePassword' : 'login.showPassword')}
+                          aria-pressed={showPassword}
                           onClick={() => setShowPassword(!showPassword)}
-                          className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors"
+                          className="absolute right-3 top-1/2 -translate-y-1/2 rounded text-muted-foreground hover:text-foreground transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                         >
                           {showPassword ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
                         </button>
@@ -482,7 +485,6 @@ const Login = ({ initialRegister = false }: { initialRegister?: boolean }) => {
                           <Input
                             id="confirmPassword"
                             type={showConfirmPassword ? 'text' : 'password'}
-                            placeholder="••••••••"
                             value={confirmPassword}
                             onChange={(e) => setConfirmPassword(e.target.value)}
                             required
@@ -492,9 +494,10 @@ const Login = ({ initialRegister = false }: { initialRegister?: boolean }) => {
                           />
                           <button
                             type="button"
-                            tabIndex={-1}
+                            aria-label={t(showConfirmPassword ? 'login.hidePassword' : 'login.showPassword')}
+                            aria-pressed={showConfirmPassword}
                             onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-                            className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors"
+                            className="absolute right-3 top-1/2 -translate-y-1/2 rounded text-muted-foreground hover:text-foreground transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                           >
                             {showConfirmPassword ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
                           </button>
@@ -665,7 +668,7 @@ const Login = ({ initialRegister = false }: { initialRegister?: boolean }) => {
           )}
         </div>
 
-        <p className="text-center text-sm text-muted-foreground mt-6">{t('login.secureAuth')}</p>
+        <AuthFooter />
       </div>
     </div>
   );

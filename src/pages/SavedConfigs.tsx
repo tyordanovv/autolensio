@@ -27,7 +27,7 @@ import {
 } from '@/components/ui/alert-dialog';
 import { ArrowRight, Bookmark, Pencil, Trash2, SlidersHorizontal } from 'lucide-react';
 import { toast } from 'sonner';
-import ConfidenceDot from '@/components/dashboard/ConfidenceDot';
+import ConfidenceBars from '@/components/dashboard/ConfidenceBars';
 import { buildFilterChips, configToFilters } from '@/lib/filterChips';
 import { formatEur, formatMake } from '@/lib/format';
 
@@ -76,18 +76,18 @@ const ConfigMarketNow = ({ config, hasFilters }: { config: AnalyticsConfiguratio
         <p className="text-xs text-muted-foreground">{t('savedConfigs.marketNow')}</p>
         <p className="flex items-center gap-1.5 font-semibold text-foreground tabular-nums">
           {stats.priceMedian != null ? formatEur(stats.priceMedian) : '—'}
-          <ConfidenceDot confidence={stats.priceConfidence} />
+          <ConfidenceBars confidence={stats.priceConfidence} />
         </p>
       </div>
       <div>
         <p className="text-xs text-muted-foreground">{t('savedConfigs.dtsNow')}</p>
         <p className="flex items-center gap-1.5 font-semibold text-foreground tabular-nums">
           {stats.dtsMedian != null ? `~${stats.dtsMedian} ${t('dashboard.days')}` : '—'}
-          <ConfidenceDot confidence={stats.dtsConfidence} />
+          <ConfidenceBars confidence={stats.dtsConfidence} />
         </p>
       </div>
     </div>
-    {hasFilters && <p className="text-[11px] text-muted-foreground">{t('savedConfigs.generationWide')}</p>}
+    {hasFilters && <p className="text-xs text-muted-foreground">{t('savedConfigs.generationWide')}</p>}
     </div>
   );
 };

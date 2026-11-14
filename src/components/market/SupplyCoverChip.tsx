@@ -27,7 +27,7 @@ const SupplyCoverChip = ({ depth, className }: SupplyCoverChipProps) => {
           <span
             onClick={e => e.stopPropagation()}
             className={cn(
-              'inline-flex items-center px-2 py-0.5 rounded-full border text-[11px] font-medium whitespace-nowrap cursor-help',
+              'inline-flex items-center px-2 py-0.5 rounded-full border text-xs font-medium whitespace-nowrap cursor-help',
               TIER_STYLE[depth.depthTier],
               className,
             )}

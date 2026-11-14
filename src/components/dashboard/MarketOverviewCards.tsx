@@ -4,7 +4,7 @@ import { AlertTriangle, Clock, Database, HelpCircle } from 'lucide-react';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { useTranslation } from 'react-i18next';
 import BrandLogo from './BrandLogo';
-import ConfidenceDot from './ConfidenceDot';
+import ConfidenceBars from './ConfidenceBars';
 import { formatEur, formatMake, formatNumber } from '@/lib/format';
 import { askingGapText } from '@/lib/marketCopy';
 import { analyticsPath } from './marketSort';
@@ -77,7 +77,7 @@ const MarketOverviewCards = ({ items, priceScaleMax, depth }: MarketOverviewCard
               {hasBand ? (
                 <div className="space-y-1.5">
                   <div className="flex items-center gap-1.5">
-                    <ConfidenceDot confidence={stats.priceConfidence} />
+                    <ConfidenceBars confidence={stats.priceConfidence} />
                     <span className="text-xs text-muted-foreground">{t('stats.priceMarket')}</span>
                     <Hint text={t('marketOverview.priceBandHint')} />
                     <span className="ml-auto text-lg font-bold text-foreground tabular-nums">{formatEur(stats.priceMedian)}</span>
@@ -97,7 +97,7 @@ const MarketOverviewCards = ({ items, priceScaleMax, depth }: MarketOverviewCard
                       aria-hidden
                     />
                   </div>
-                  <p className="text-[11px] text-muted-foreground tabular-nums">
+                  <p className="text-xs text-muted-foreground tabular-nums">
                     {formatEur(stats.priceP25)} – {formatEur(stats.priceP75)}
                   </p>
                 </div>
@@ -132,7 +132,7 @@ const MarketOverviewCards = ({ items, priceScaleMax, depth }: MarketOverviewCard
                   <p className="flex items-center gap-1.5">
                     <Clock className="w-3.5 h-3.5 shrink-0" />
                     {t('marketOverview.sellsIn', { days: stats.dtsMedian })}
-                    <span className="ml-auto"><ConfidenceDot confidence={stats.dtsConfidence} /></span>
+                    <span className="ml-auto"><ConfidenceBars confidence={stats.dtsConfidence} /></span>
                   </p>
                 )}
                 {/* Sold speed and how much current stock is stuck are different populations.

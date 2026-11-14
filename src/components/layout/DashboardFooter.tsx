@@ -33,7 +33,7 @@ const UsageMeter = ({ label, used, limit }: UsageMeterProps) => {
 
   return (
     <div className="flex flex-col gap-1 min-w-[90px]">
-      <div className="flex justify-between gap-2 text-[10px] text-muted-foreground/70">
+      <div className="flex justify-between gap-2 text-[11px] text-muted-foreground/70">
         <span>{label}</span>
         <span className={isExhausted ? 'text-destructive' : isNear ? 'text-yellow-500' : ''}>
           {readout}
@@ -68,7 +68,7 @@ export const DashboardFooter = () => {
         <div className="flex items-center gap-3 sm:gap-4">
           <Badge
             variant={PLAN_BADGE_VARIANT[profile.planType] ?? 'outline'}
-            className="text-[10px] h-4 px-1.5 shrink-0"
+            className="text-[11px] h-4 px-1.5 shrink-0"
           >
             {profile.planType}
           </Badge>
@@ -90,7 +90,7 @@ export const DashboardFooter = () => {
       )}
 
       {/* Right: legal */}
-      <div className="flex items-center gap-2 sm:gap-3 shrink-0 text-[11px]">
+      <div className="flex items-center gap-2 sm:gap-3 shrink-0 text-xs">
         <span className="hidden sm:inline">© 2026 Autolensio</span>
         <span className="hidden sm:inline text-border">·</span>
         <Link to={TERMS_PATH} className="hover:text-foreground transition-colors">{t('footer.terms')}</Link>

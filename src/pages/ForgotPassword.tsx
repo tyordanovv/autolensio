@@ -1,4 +1,6 @@
 import { useState } from 'react';
+import AuthFooter from '@/components/auth/AuthFooter';
+import { LogoMark } from '@/components/brand/Logo';
 import { Link } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -47,7 +49,7 @@ const ForgotPassword = () => {
 
       <div className="relative w-full max-w-md animate-fade-in">
         <div className="text-center mb-8">
-          <img src="/logo.jpg" alt="Autolensio" className="w-16 h-16 rounded-2xl mb-4 inline-block" />
+          <LogoMark tile title="Autolensio" className="w-16 h-16 mb-4 inline-block" />
           <h1 className="text-2xl font-bold text-foreground">{t('forgotPassword.title')}</h1>
           <p className="text-muted-foreground mt-2">{t('forgotPassword.subtitle')}</p>
         </div>
@@ -55,13 +57,12 @@ const ForgotPassword = () => {
         <div className="card-glass p-6 sm:p-8">
           {submitted ? (
             <div className="flex flex-col items-center gap-4 py-4 text-center animate-fade-in">
-              <CheckCircle2 className="w-12 h-12" style={{ color: '#1a56db' }} />
+              <CheckCircle2 className="w-12 h-12 text-primary" />
               <p className="text-foreground font-medium">{t('forgotPassword.successMessage')}</p>
               <p className="text-sm text-muted-foreground">{t('forgotPassword.successHint')}</p>
               <Link
                 to="/login"
-                className="mt-2 text-sm font-medium transition-colors hover:opacity-80"
-                style={{ color: '#1a56db' }}
+                className="mt-2 text-sm font-medium transition-colors hover:opacity-80 text-primary"
               >
                 {t('forgotPassword.backToLogin')}
               </Link>
@@ -82,7 +83,7 @@ const ForgotPassword = () => {
                   <Input
                     id="email"
                     type="email"
-                    placeholder="you@example.com"
+                    placeholder={t('login.emailPlaceholder')}
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     required
@@ -110,8 +111,7 @@ const ForgotPassword = () => {
               <div className="text-center">
                 <Link
                   to="/login"
-                  className="text-sm transition-colors hover:opacity-80"
-                  style={{ color: '#1a56db' }}
+                  className="text-sm transition-colors hover:opacity-80 text-primary"
                 >
                   {t('forgotPassword.backToLogin')}
                 </Link>
@@ -120,7 +120,7 @@ const ForgotPassword = () => {
           )}
         </div>
 
-        <p className="text-center text-sm text-muted-foreground mt-6">{t('login.secureAuth')}</p>
+        <AuthFooter />
       </div>
     </div>
   );
