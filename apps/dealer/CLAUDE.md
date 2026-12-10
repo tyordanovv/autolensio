@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+This file provides guidance to Claude Code (claude.ai/code) when working with the dealer app, `apps/dealer` in the Autolensio monorepo. Commands below run from this folder; deploys go through `.github/workflows/deploy-dealer.yml` at the repo root. The API it talks to is `services/api`.
 
 ## Commands
 
@@ -29,7 +29,7 @@ npx vitest run src/path/to/file.test.ts  # run a single test file
 
 ### Email links
 
-Every link in our emails lands here, so a few URLs are contracts with the backend's email templates (see the analytics repo's `EMAILS.md`):
+Every link in our emails lands here, so a few URLs are contracts with the backend's email templates (see [services/api/EMAILS.md](../../services/api/EMAILS.md)):
 
 - `captureEmailClick()` (`src/lib/emailTracking.ts`) runs in `main.tsx` before the router mounts: it posts the `et=<token>` click beacon once, then strips `et` and `utm_*` from the address bar, so the URL ProtectedRoute remembers (and anything the dealer shares) is clean.
 - `/garage?import=1` opens the import dialog; `/garage?car=imported:{id}` or `manual:{id}` scrolls to and rings that car (toast if it is gone). Both params are consumed once and removed.

@@ -1,0 +1,8 @@
+# Each app and service keeps its own .gitignore; these are repo-wide.
+.idea/
+.vscode/
+.DS_Store
+node_modules/
+*.local
+.claude/settings.local.json
+.claude/worktrees/

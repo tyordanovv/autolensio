@@ -1,0 +1,53 @@
+name: Deploy dealer app
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "apps/dealer/**"
+      - ".github/workflows/deploy-dealer.yml"
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/dealer
+    concurrency:
+      group: deploy-dealer
+      cancel-in-progress: false
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: apps/dealer/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build
+        run: npm run build
+
+      - name: Verify build output
+        run: test -f dist/index.html || { echo "::error::apps/dealer/dist/index.html missing"; exit 1; }
+
+      # Same server and secrets as the API. strip_components drops apps/dealer/dist,
+      # so the files land directly in /opt/frontend as they did from the old repo.
+      - name: Deploy to server
+        uses: appleboy/scp-action@v0.1.7
+        with:
+          host: ${{ secrets.DEPLOY_HOST }}
+          port: ${{ secrets.DEPLOY_PORT }}
+          username: ${{ secrets.DEPLOY_USER }}
+          key: ${{ secrets.DEPLOY_SSH_KEY }}
+          source: apps/dealer/dist/
+          target: /opt/frontend/
+          strip_components: 3
+          rm: true
