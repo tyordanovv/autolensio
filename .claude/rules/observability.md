@@ -1,10 +1,10 @@
 ---
 paths:
-  - "**/infrastructure/observability/**"
-  - "**/adapter/in/batch/**"
-  - "**/adapter/out/scraper/**"
-  - "**/adapter/out/govdata/**"
-  - "**/application.yml"
+  - "services/api/**/infrastructure/observability/**"
+  - "services/api/**/adapter/in/batch/**"
+  - "services/api/**/adapter/out/scraper/**"
+  - "services/api/**/adapter/out/govdata/**"
+  - "services/api/**/application.yml"
 ---
 
 # Logging and tracing (`infrastructure/observability/`)

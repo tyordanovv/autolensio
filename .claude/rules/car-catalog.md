@@ -1,15 +1,15 @@
 ---
 paths:
-  - "**/*CarGeneration*"
-  - "**/CarModelAdmin*"
-  - "**/CarModelOnboarding*"
-  - "**/OnboardCarModel*"
-  - "**/AddCarGenerations*"
-  - "**/CarModelView*"
-  - "**/CarModelResponse*"
-  - "**/*ScrapeEndpoint*"
-  - "**/db/migration/V21__*"
-  - "**/db/migration/V25__*"
+  - "services/api/**/*CarGeneration*"
+  - "services/api/**/CarModelAdmin*"
+  - "services/api/**/CarModelOnboarding*"
+  - "services/api/**/OnboardCarModel*"
+  - "services/api/**/AddCarGenerations*"
+  - "services/api/**/CarModelView*"
+  - "services/api/**/CarModelResponse*"
+  - "services/api/**/*ScrapeEndpoint*"
+  - "services/api/**/db/migration/V21__*"
+  - "services/api/**/db/migration/V25__*"
 ---
 
 # Car catalog and scrape endpoints

@@ -1,9 +1,9 @@
 ---
 paths:
-  - "**/govdata/**"
-  - "**/GovData*"
-  - "**/MarketRegistration*"
-  - "**/db/migration/V41__*"
+  - "services/api/**/govdata/**"
+  - "services/api/**/GovData*"
+  - "services/api/**/MarketRegistration*"
+  - "services/api/**/db/migration/V41__*"
 ---
 
 # Government registration data (`application/service/govdata/`)

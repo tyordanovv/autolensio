@@ -1,15 +1,15 @@
 ---
 paths:
-  - "**/*MarketSignal*"
-  - "**/ModelLiquidity*"
-  - "**/KaplanMeier*"
-  - "**/MarketListing*"
-  - "**/SignalExclusion*"
-  - "**/SignalConfidence*"
-  - "**/DepthTier*"
-  - "**/MarketDepth*"
-  - "**/ListingObservation*"
-  - "**/db/migration/V42__*"
+  - "services/api/**/*MarketSignal*"
+  - "services/api/**/ModelLiquidity*"
+  - "services/api/**/KaplanMeier*"
+  - "services/api/**/MarketListing*"
+  - "services/api/**/SignalExclusion*"
+  - "services/api/**/SignalConfidence*"
+  - "services/api/**/DepthTier*"
+  - "services/api/**/MarketDepth*"
+  - "services/api/**/ListingObservation*"
+  - "services/api/**/db/migration/V42__*"
 ---
 
 # Market signals ("Пазарни сигнали", `application/service/govdata/MarketSignalService`)

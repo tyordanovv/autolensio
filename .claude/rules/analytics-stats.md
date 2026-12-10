@@ -1,14 +1,14 @@
 ---
 paths:
-  - "**/service/analytics/**"
-  - "**/SoldCarAnalytics*"
-  - "**/ConfigStats*"
-  - "**/ModelAnalytics*"
-  - "**/CarModelAnalytics*"
-  - "**/CarOfferAnalyticsRepository*"
-  - "**/UsageTracking*"
-  - "**/*UsageLimit*"
-  - "**/UserSubscriptionPlan*"
+  - "services/api/**/service/analytics/**"
+  - "services/api/**/SoldCarAnalytics*"
+  - "services/api/**/ConfigStats*"
+  - "services/api/**/ModelAnalytics*"
+  - "services/api/**/CarModelAnalytics*"
+  - "services/api/**/CarOfferAnalyticsRepository*"
+  - "services/api/**/UsageTracking*"
+  - "services/api/**/*UsageLimit*"
+  - "services/api/**/UserSubscriptionPlan*"
 ---
 
 # Per-slice stats and subscription enforcement

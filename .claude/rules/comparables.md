@@ -1,12 +1,12 @@
 ---
 paths:
-  - "**/comparables/**"
-  - "**/MarketAging*"
-  - "**/MarketPriceBand*"
-  - "**/GarageBenchmark*"
-  - "**/ConsumerValuation*"
-  - "**/ConsumerReport*"
-  - "**/ConsumerLead*"
+  - "services/api/**/comparables/**"
+  - "services/api/**/MarketAging*"
+  - "services/api/**/MarketPriceBand*"
+  - "services/api/**/GarageBenchmark*"
+  - "services/api/**/ConsumerValuation*"
+  - "services/api/**/ConsumerReport*"
+  - "services/api/**/ConsumerLead*"
 ---
 
 # Shared comparables (`application/comparables/`) and the consumer report

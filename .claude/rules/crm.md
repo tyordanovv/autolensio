@@ -1,7 +1,7 @@
 ---
 paths:
-  - "**/*Crm*"
-  - "**/db/migration/V35__*"
+  - "services/api/**/*Crm*"
+  - "services/api/**/db/migration/V35__*"
 ---
 
 # Admin CRM (`/api/admin/crm`)

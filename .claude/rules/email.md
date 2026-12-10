@@ -1,28 +1,28 @@
 ---
 paths:
-  - "**/application/email/**"
-  - "**/adapter/out/email/**"
-  - "**/service/lifecycle/**"
-  - "**/*Email*"
-  - "**/Lifecycle*"
-  - "**/HtmlToText*"
-  - "**/BestSeller*"
-  - "**/RegisterUserService*"
-  - "**/RegisterRequest*"
-  - "**/VerificationReminder*"
-  - "**/RegistrationNotification*"
-  - "**/ImportOutcomeNotifier*"
-  - "**/StorefrontNudge*"
-  - "EMAILS.md"
-  - "**/db/migration/V33__*"
-  - "**/db/migration/V40__*"
+  - "services/api/**/application/email/**"
+  - "services/api/**/adapter/out/email/**"
+  - "services/api/**/service/lifecycle/**"
+  - "services/api/**/*Email*"
+  - "services/api/**/Lifecycle*"
+  - "services/api/**/HtmlToText*"
+  - "services/api/**/BestSeller*"
+  - "services/api/**/RegisterUserService*"
+  - "services/api/**/RegisterRequest*"
+  - "services/api/**/VerificationReminder*"
+  - "services/api/**/RegistrationNotification*"
+  - "services/api/**/ImportOutcomeNotifier*"
+  - "services/api/**/StorefrontNudge*"
+  - "services/api/EMAILS.md"
+  - "services/api/**/db/migration/V33__*"
+  - "services/api/**/db/migration/V40__*"
 ---
 
 # Email: consent, terms acceptance, campaigns, lifecycle
 
 ## Email consent, terms acceptance, and campaign opt-out
 
-`users` (V33) carries `marketing_consent`/`marketing_consent_updated_at` (opt-in to admin campaign emails, set from the registration form's `marketingConsent` checkbox — checked by default, so opting out is an explicit uncheck rather than an explicit opt-in; `RegisterRequest.marketingConsentOrDefault()` also treats a missing value as consent, for older clients. V34 backfilled every pre-existing account to `true` to match), `terms_accepted_at`/`terms_version` (NULL for accounts created before this was tracked), and a stable `unsubscribe_token` (backfilled for every existing user, generated in `User.create()` for new ones — long-lived and reused across every send, unlike `admin_email_recipients.tracking_token` which is per-message). `RegisterUserService` rejects registration (400) when the client's `acceptedTermsVersion` doesn't match `app.legal-terms-version` — this **must stay identical to login-anchor's `TERMS_VERSION`** (`src/lib/legal.ts`), the same cross-repo-contract pattern as `StorefrontUrls.normalize`/`normalize_storefront_url`. `UserProfileResponse` (`/api/users/me` and `/all`) exposes all four consent/terms fields, so admins see opt-in status on the users listing for free, plus `storefrontUrl` (null until the dealer's first successful import) so the admin listing can show which accounts have inventory connected.
+`users` (V33) carries `marketing_consent`/`marketing_consent_updated_at` (opt-in to admin campaign emails, set from the registration form's `marketingConsent` checkbox — checked by default, so opting out is an explicit uncheck rather than an explicit opt-in; `RegisterRequest.marketingConsentOrDefault()` also treats a missing value as consent, for older clients. V34 backfilled every pre-existing account to `true` to match), `terms_accepted_at`/`terms_version` (NULL for accounts created before this was tracked), and a stable `unsubscribe_token` (backfilled for every existing user, generated in `User.create()` for new ones — long-lived and reused across every send, unlike `admin_email_recipients.tracking_token` which is per-message). `RegisterUserService` rejects registration (400) when the client's `acceptedTermsVersion` doesn't match `app.legal-terms-version` — this **must stay identical to the dealer app's `TERMS_VERSION`** (`apps/dealer/src/lib/legal.ts`), the same cross-repo-contract pattern as `StorefrontUrls.normalize`/`normalize_storefront_url`. `UserProfileResponse` (`/api/users/me` and `/all`) exposes all four consent/terms fields, so admins see opt-in status on the users listing for free, plus `storefrontUrl` (null until the dealer's first successful import) so the admin listing can show which accounts have inventory connected.
 
 New `users` columns (consent or otherwise) must go through the `User` model and both `UserEntityMapper` directions — see `.claude/rules/users.md`.
 
@@ -44,7 +44,7 @@ Three ways to change consent: `PATCH /api/users/me/email-preferences` (authentic
 
 **`TrackedEmailSender` is the only path for automated email to a user.** In order: consent for the category, then dedupe on `lifecycle_emails (user_id, email_type, dedupe_key)` (V40, unique; the key is "1"/"2" for numbered emails or a date for at-most-daily ones), then a cap of `app.lifecycle.max-service-emails-per-week` (2) SERVICE emails per rolling week, then personalize (`EmailDelivery.forRecipient`), send synchronously, log. A failed send is not logged, so the next run retries; it never throws, because its callers are schedulers and event listeners.
 
-**Click and open tracking.** The log row's `tracking_token` (and, for admin campaigns, `admin_email_recipients.tracking_token`) feeds the open pixel and an `et=<token>` added to every dashboard link. Links point straight at the dashboard (no redirect hop); login-anchor posts the token once to `POST /api/public/email-tracking/{token}/click` and strips `et`/`utm_*` from the URL. `AdminEmailService.trackOpen/trackClick` try the lifecycle log first, then admin recipients — one token space, unknown tokens ignored silently.
+**Click and open tracking.** The log row's `tracking_token` (and, for admin campaigns, `admin_email_recipients.tracking_token`) feeds the open pixel and an `et=<token>` added to every dashboard link. Links point straight at the dashboard (no redirect hop); the dealer app (`apps/dealer`) posts the token once to `POST /api/public/email-tracking/{token}/click` and strips `et`/`utm_*` from the URL. `AdminEmailService.trackOpen/trackClick` try the lifecycle log first, then admin recipients — one token space, unknown tokens ignored silently.
 
 What sends what:
 - **Verification** (`EmailTemplates.emailVerification(user, link)`) has three variants: dealer, dealer whose storefront import starts on verification, and carrier. `VerificationReminderService` (auth module, hourly) re-sends a fresh link at 24h and 72h (≥48h after the first) to unverified signups ≤7 days old.
@@ -55,7 +55,7 @@ What sends what:
 
 `email_verified_at` (V40) keys the nudges and is null for anyone verified before it existed, which, with the age windows, keeps a deploy from emailing the existing user base. **`LifecycleEmailJob` is switched off with `app.lifecycle.enabled=false` (env `LIFECYCLE_EMAILS_ENABLED`) — set that on any machine whose database holds real users**, such as a local copy of prod. Event-driven import emails are not covered by the switch.
 
-Not built yet, on purpose: STUCK alert and sold notice (need research and a nightly verdict-snapshot table), weekly digest, re-engagement, consumer follow-ups (no consent captured), carrier lifecycle (no carrier UI). See `EMAILS.md`.
+Not built yet, on purpose: STUCK alert and sold notice (need research and a nightly verdict-snapshot table), weekly digest, re-engagement, consumer follow-ups (no consent captured), carrier lifecycle (no carrier UI yet). See `EMAILS.md`.
 
 ## Configuration
 

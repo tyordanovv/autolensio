@@ -1,16 +1,16 @@
 ---
 paths:
-  - "**/DealerAnalytics*"
-  - "**/DealerMarket*"
-  - "**/DealerIdentity*"
-  - "**/DealerSearch*"
-  - "**/DataQuality*"
-  - "**/RepostRate*"
-  - "**/UserCountProjection*"
-  - "**/UserAnalyticsUsage*"
-  - "**/UserProfileController*"
-  - "**/GetUserProfileService*"
-  - "**/UserProfileResponse*"
+  - "services/api/**/DealerAnalytics*"
+  - "services/api/**/DealerMarket*"
+  - "services/api/**/DealerIdentity*"
+  - "services/api/**/DealerSearch*"
+  - "services/api/**/DataQuality*"
+  - "services/api/**/RepostRate*"
+  - "services/api/**/UserCountProjection*"
+  - "services/api/**/UserAnalyticsUsage*"
+  - "services/api/**/UserProfileController*"
+  - "services/api/**/GetUserProfileService*"
+  - "services/api/**/UserProfileResponse*"
 ---
 
 # Admin dealer views

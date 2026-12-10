@@ -1,8 +1,8 @@
 ---
 paths:
-  - "**/*Scraper*"
-  - "**/*ScrapeRun*"
-  - "**/SystemState*"
+  - "services/api/**/*Scraper*"
+  - "services/api/**/*ScrapeRun*"
+  - "services/api/**/SystemState*"
 ---
 
 # Scraper integration

@@ -1,9 +1,9 @@
 ---
 paths:
-  - "**/domain/model/auth/User.java"
-  - "**/UserEntity*"
-  - "**/UserPersistenceAdapter*"
-  - "**/db/migration/**"
+  - "services/api/**/domain/model/auth/User.java"
+  - "services/api/**/UserEntity*"
+  - "services/api/**/UserPersistenceAdapter*"
+  - "services/api/**/db/migration/**"
 ---
 
 # `users` table ↔ `User` domain model

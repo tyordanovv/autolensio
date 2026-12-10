@@ -2,7 +2,7 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-Subsystem detail lives in `.claude/rules/*.md`, path-scoped: each file loads automatically when a matching file is read or edited (see the index at the bottom). **If you are working on a subsystem without having opened one of its files yet — answering a question from grep results, planning a change — read its rule file directly first.**
+This is the API service of the Autolensio monorepo; it lives in `services/api/` and every command below runs from that folder. Subsystem detail lives in `.claude/rules/*.md` at the repo root, path-scoped: each file loads automatically when a matching file is read or edited (see the index at the bottom). **If you are working on a subsystem without having opened one of its files yet — answering a question from grep results, planning a change — read its rule file directly first.**
 
 ## Commands
 
@@ -70,7 +70,7 @@ In-memory `ConcurrentMapCacheManager` (no TTL) with 2 caches on the raw-offer qu
 Each is detailed in its rule file; these are the ones that bite from anywhere in the codebase.
 
 - **Every `users` column goes through the `User` domain model and both `UserEntityMapper` directions**, or ordinary saves (every login) write it back as NULL (`users.md`).
-- **Cross-repo contracts — change both sides together:** `StorefrontUrls.normalize` ↔ scraper `normalize_storefront_url` (parsers.py); `StorefrontUrls.isStorefront` ↔ scraper `STOREFRONT_URL_PATTERN`; `app.legal-terms-version` ↔ login-anchor `TERMS_VERSION` (`src/lib/legal.ts`); `app.google.client-id` ↔ login-anchor `VITE_GOOGLE_CLIENT_ID` (same OAuth client id).
+- **Contracts with other apps — change both sides together:** `StorefrontUrls.normalize` ↔ scraper `normalize_storefront_url` (parsers.py, still in the `autolensio-scraper` repo); `StorefrontUrls.isStorefront` ↔ scraper `STOREFRONT_URL_PATTERN`; `app.legal-terms-version` ↔ dealer app `TERMS_VERSION` (`apps/dealer/src/lib/legal.ts`); `app.google.client-id` ↔ dealer app `VITE_GOOGLE_CLIENT_ID` (`apps/dealer/.env`, same OAuth client id).
 - **One statistics path.** The consumer report and the garage benchmark both use `ComparableSliceResolver` / `MarketPriceBandResolver` / `MarketAgingResolver`; never compute a second band or aging verdict elsewhere (`comparables.md`).
 - **`trackQuery()` is only for user-initiated model queries.** Garage benchmarks, МВР registrations and market signals are not metered (`analytics-stats.md`).
 - **МВР first registrations are never "sales"**, and are model level only — never mixed into a generation's scraped stats (`govdata.md`).
