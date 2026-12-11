@@ -27,7 +27,7 @@ npm run build    # type-check + build to dist/ (relative asset paths)
 `.github/workflows/deploy-carrier-demo.yml` builds and deploys to GitHub Pages on pushes
 to `main` that touch `apps/carrier/**` (or by hand).
 
-One-time setup:
+One-time setup (done Dec 2026):
 1. Repo Settings → Pages → Source: **GitHub Actions**; Custom domain: `voz-demo.autolensio.com`.
 2. Cloudflare DNS for autolensio.com: `CNAME voz-demo → tyordanovv.github.io`, proxy
    **off** (DNS only) until GitHub shows the certificate as issued; then tick "Enforce HTTPS".
