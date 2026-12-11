@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="bg">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Табло за превозвачи</title>
+    <meta name="claude:search" content="Interactive demo of the Autolensio carrier dashboard for a car-transport load board, in Bulgarian. A carrier sees transport requests from car dealers and private sellers on a 3D route map of Europe, sends offers, and posts free spots on upcoming car-transporter trips for dealers to find. Navy-ink and warm-paper design with one signal-blue accent, rolling numbers and a transporter-deck graphic. Works with sample data only." />
+    <meta name="theme-color" content="#0f1624" />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230f1624'/%3E%3Cg transform='translate(10 10) scale(0.6875)'%3E%3Cpath fill='%23fff' d='M8 32a22 22 0 1 1 44 0a22 22 0 1 1-44 0ZM17 32a13 13 0 1 0 26 0a13 13 0 1 0-26 0Z'/%3E%3Crect fill='%23fff' x='47' y='10' width='9' height='44' rx='2'/%3E%3Cpath fill='%234781F5' opacity='.55' d='M18.5 31.3L32 26.5V37.5L18.5 32.7Z'/%3E%3Ccircle fill='%234781F5' cx='32' cy='32' r='5.5'/%3E%3C/g%3E%3C/svg%3E"
+    />
+  </head>
+  <body>
+    <div id="root">
+      <div
+        style="min-height: 100vh; display: grid; place-items: center; background: #0f1624; color: rgba(255,255,255,.72); font-family: 'Sofia Sans', system-ui, sans-serif;"
+      >
+        <div style="display: grid; justify-items: center; gap: 14px;">
+          <svg viewBox="0 0 64 64" width="44" height="44" aria-hidden="true">
+            <path fill="#fff" d="M8 32a22 22 0 1 1 44 0a22 22 0 1 1-44 0ZM17 32a13 13 0 1 0 26 0a13 13 0 1 0-26 0Z" />
+            <rect fill="#fff" x="47" y="10" width="9" height="44" rx="2" />
+            <circle fill="#4781F5" cx="32" cy="32" r="5.5" />
+          </svg>
+          <p style="margin: 0; font-size: 15px;">Зареждаме таблото за превозвачи…</p>
+        </div>
+      </div>
+    </div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

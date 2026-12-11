@@ -6,9 +6,10 @@ Autolensio monorepo: software for used-car dealerships in the Balkans (market an
 |---|---|---|---|
 | `services/api/` | REST API for every app (auth, analytics, garage, transport, admin, emails) | Spring Boot 4, Java 25, PostgreSQL, Flyway | `.github/workflows/deploy-api.yml` → JAR in `/opt/autolensio-analytics`, systemd `javaapp` |
 | `apps/dealer/` | Dealer dashboard (was the `login-anchor` repo) | React 18, Vite, TanStack Query, i18next | `.github/workflows/deploy-dealer.yml` → `/opt/frontend` |
+| `apps/carrier/` | Carrier dashboard demo (sample data, no API calls) | React 18, Vite, Tailwind, motion, three | `.github/workflows/deploy-carrier-demo.yml` → GitHub Pages, voz-demo.autolensio.com |
 | `docs/` | Product-wide docs (`STRATEGY.md`) | | |
 
-Still in their own repos, to be moved in later: `autolensio-scraper` (Python, → `services/scraper`), `autolensio-admin-fe` (→ `apps/admin`), `market-insights-hub` / `autolensio-landing-page-fe` (landing, → `apps/landing`). The planned carrier dashboard will be `apps/carrier`.
+Still in their own repos, to be moved in later: `autolensio-scraper` (Python, → `services/scraper`), `autolensio-admin-fe` (→ `apps/admin`), `market-insights-hub` / `autolensio-landing-page-fe` (landing, → `apps/landing`). The real carrier dashboard will grow out of the demo in `apps/carrier`.
 
 ## Conventions
 
