@@ -2,6 +2,8 @@ import type { Config } from "tailwindcss";
 
 export default {
   darkMode: ["class"],
+  // Touch screens get no sticky hover states after a tap (as in the carrier app).
+  future: { hoverOnlyWhenSupported: true },
   content: ["./pages/**/*.{ts,tsx}", "./components/**/*.{ts,tsx}", "./app/**/*.{ts,tsx}", "./src/**/*.{ts,tsx}"],
   prefix: "",
   theme: {
@@ -22,6 +24,14 @@ export default {
         primary: {
           DEFAULT: "hsl(var(--primary))",
           foreground: "hsl(var(--primary-foreground))",
+          soft: "hsl(var(--primary-soft))",
+        },
+        /* The ink band: the sidebar and the phone top bar. */
+        band: {
+          DEFAULT: "hsl(var(--band))",
+          foreground: "hsl(var(--band-foreground))",
+          muted: "hsl(var(--band-muted))",
+          signal: "hsl(var(--band-signal))",
         },
         secondary: {
           DEFAULT: "hsl(var(--secondary))",
@@ -62,6 +72,24 @@ export default {
         lg: "var(--radius)",
         md: "calc(var(--radius) - 2px)",
         sm: "calc(var(--radius) - 4px)",
+        control: "var(--radius-control)",
+        card: "var(--radius-card)",
+      },
+      fontFamily: {
+        sans: ["var(--font-sans)"],
+        display: ["var(--font-display)"],
+      },
+      // Cards are white on paper with a hairline: no resting shadow (popovers keep theirs).
+      boxShadow: {
+        sm: "none",
+      },
+      transitionTimingFunction: {
+        out: "var(--ease-out)",
+        sheet: "var(--ease-sheet)",
+      },
+      transitionDuration: {
+        fast: "var(--duration-fast)",
+        normal: "var(--duration-normal)",
       },
       keyframes: {
         "accordion-down": {

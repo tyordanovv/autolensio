@@ -548,6 +548,17 @@ export const createTransportLoad = async (data: SaveLoadRequest): Promise<Transp
   return response.json();
 };
 
+/** Only an open load can be edited: the API answers 400 for a closed one. */
+export const updateTransportLoad = async (id: number, data: SaveLoadRequest): Promise<TransportLoad> => {
+  const response = await authFetch(`${LOADS_BASE}/${id}`, {
+    method: 'PUT',
+    headers: { ...getAuthHeaders(), 'ngrok-skip-browser-warning': 'true' },
+    body: JSON.stringify(data),
+  });
+  if (!response.ok) throw new Error(await extractApiError(response));
+  return response.json();
+};
+
 /** "Намерих превоз": carriers stop seeing it; it stays in the dealer's list. */
 export const closeTransportLoad = async (id: number): Promise<TransportLoad> => {
   const response = await authFetch(`${LOADS_BASE}/${id}/close`, {

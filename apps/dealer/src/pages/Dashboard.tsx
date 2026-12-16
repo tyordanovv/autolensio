@@ -85,7 +85,7 @@ const Dashboard = () => {
       <AutoStartTour tourId="dashboard" ready={!isLoading && !!data} />
       <div className="space-y-5 sm:space-y-6 max-w-7xl mx-auto">
         <div className="animate-fade-in">
-          <h1 className="text-2xl sm:text-3xl font-bold text-foreground">{t('dashboard.title')}</h1>
+          <h1 className="page-title">{t('dashboard.title')}</h1>
           <p className="text-muted-foreground mt-1 text-sm sm:text-base">{t('dashboard.subtitle')}</p>
         </div>
 

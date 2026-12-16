@@ -31,7 +31,7 @@ const Analytics = () => {
       <div className="max-w-7xl mx-auto">
         <div className="flex flex-col gap-6 animate-fade-in">
           <div>
-            <h1 className="text-2xl sm:text-3xl font-bold text-foreground">{t('analytics.title')}</h1>
+            <h1 className="page-title">{t('analytics.title')}</h1>
             <p className="text-muted-foreground mt-1 text-sm sm:text-base">{t('analytics.subtitle')}</p>
           </div>
           <div data-tour="search-picker" className="card-glass p-6 sm:p-8">

@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import type { DashboardOverviewItem } from '@/types/dashboard';
-import { fetchDashboardOverview, fetchCarGenerations, fetchCarDetail, fetchUserProfile, completeOnboardingTour, CarDetailFilters, fetchAnalyticsConfigurations, createAnalyticsConfiguration, updateAnalyticsConfiguration, deleteAnalyticsConfiguration, CreateAnalyticsConfigurationRequest, fetchDealerCars, createDealerCar, updateDealerCar, SaveDealerCarRequest, startDealerImport, fetchImportStatus, fetchDealerImports, updateImportedOfferPurchasePrice, refreshImportedOffer, updateEmailPreferences, EmailPreferencesUpdate, fetchGarageBenchmarks, fetchMarketSignals, fetchMarketDepth, fetchTransportLoads, createTransportLoad, closeTransportLoad, deleteTransportLoad } from '@/services/dashboardApi';
+import { fetchDashboardOverview, fetchCarGenerations, fetchCarDetail, fetchUserProfile, completeOnboardingTour, CarDetailFilters, fetchAnalyticsConfigurations, createAnalyticsConfiguration, updateAnalyticsConfiguration, deleteAnalyticsConfiguration, CreateAnalyticsConfigurationRequest, fetchDealerCars, createDealerCar, updateDealerCar, SaveDealerCarRequest, startDealerImport, fetchImportStatus, fetchDealerImports, updateImportedOfferPurchasePrice, refreshImportedOffer, updateEmailPreferences, EmailPreferencesUpdate, fetchGarageBenchmarks, fetchMarketSignals, fetchMarketDepth, fetchTransportLoads, createTransportLoad, updateTransportLoad, closeTransportLoad, deleteTransportLoad } from '@/services/dashboardApi';
 import type { SaveLoadRequest } from '@/lib/transportLoads';
 
 export const useDashboardOverview = () => {
@@ -240,6 +240,14 @@ export const useCreateTransportLoad = () => {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (data: SaveLoadRequest) => createTransportLoad(data),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['transportLoads'] }),
+  });
+};
+
+export const useUpdateTransportLoad = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, data }: { id: number; data: SaveLoadRequest }) => updateTransportLoad(id, data),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['transportLoads'] }),
   });
 };

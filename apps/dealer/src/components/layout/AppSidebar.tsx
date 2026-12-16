@@ -1,21 +1,9 @@
-import { LayoutDashboard, BarChart3, LogOut, Globe, Bookmark, UserCircle, Car, Radar, Sun, Moon, HelpCircle, ChevronsUpDown, Truck } from 'lucide-react';
-import { useNavigate } from 'react-router-dom';
-import { NavLink } from '@/components/NavLink';
+import { ChevronsUpDown, Globe, HelpCircle, LogOut, Moon, Sun } from 'lucide-react';
+import { Link, NavLink, useNavigate } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import { useAuth } from '@/contexts/AuthContext';
 import { useTheme } from '@/contexts/ThemeContext';
-import { useTranslation } from 'react-i18next';
-import {
-  Sidebar,
-  SidebarContent,
-  SidebarGroup,
-  SidebarGroupContent,
-  SidebarGroupLabel,
-  SidebarMenu,
-  SidebarMenuButton,
-  SidebarMenuItem,
-  SidebarFooter,
-  useSidebar,
-} from '@/components/ui/sidebar';
+import { Sidebar, SidebarContent, SidebarFooter, useSidebar } from '@/components/ui/sidebar';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -26,143 +14,182 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { LogoMark, Wordmark } from '@/components/brand/Logo';
 import { TOURS } from '@/config/tours';
+import { useTransportLoads, useUserProfile } from '@/hooks/useDashboard';
 import { otherLanguageName, toggleLanguage } from '@/lib/language';
+import { loadStatus, todayIso } from '@/lib/transportLoads';
 import { cn } from '@/lib/utils';
 
-export function AppSidebar() {
-  const { state, isMobile, setOpenMobile } = useSidebar();
-  const collapsed = state === 'collapsed';
+/* The carrier app's side navigation: words, no icons; the page you are on gets a signal-blue rule. */
+const sideNavClass = ({ isActive }: { isActive: boolean }) =>
+  cn(
+    'relative flex h-10 items-center justify-between gap-3 rounded-[0.375rem] px-3 text-[0.9375rem] font-medium transition-colors duration-fast ease-out focus-ring',
+    'before:absolute before:inset-y-2 before:left-0 before:w-[2px] before:rounded-full before:bg-sidebar-primary before:transition-opacity before:duration-fast',
+    isActive
+      ? 'bg-sidebar-foreground/[0.08] text-sidebar-foreground before:opacity-100'
+      : 'text-sidebar-foreground/70 before:opacity-0 hover:bg-sidebar-foreground/[0.05] hover:text-sidebar-foreground',
+  );
+
+/** Open requests that carriers can still see: the number worth a glance, like the carrier app's counts. */
+function OpenLoadCount() {
+  const loads = useTransportLoads();
+  const today = todayIso();
+  const count = loads.data?.filter((load) => loadStatus(load, today) === 'open').length ?? 0;
+  if (count === 0) return null;
+  return <span className="figure text-[0.875rem] text-sidebar-primary">{count}</span>;
+}
+
+/** "Иван Петров" → "ИП"; an account without a name falls back to its email's first letter. */
+function monogram(firstName?: string, lastName?: string, email?: string): string {
+  const letters = [firstName, lastName].map((part) => part?.trim().charAt(0) ?? '').join('');
+  return (letters || email?.charAt(0) || '·').toLocaleUpperCase();
+}
+
+function AccountMenu() {
   const { user, logout } = useAuth();
+  const profile = useUserProfile();
   const { t, i18n } = useTranslation();
   const { theme, toggleTheme } = useTheme();
+  const { isMobile, setOpenMobile } = useSidebar();
   const navigate = useNavigate();
 
+  const email = profile.data?.email ?? user?.email ?? '';
+  const name = [profile.data?.firstName, profile.data?.lastName].filter(Boolean).join(' ').trim();
+
   const replayTour = (route: string, id: string) => {
-    // On mobile the sidebar is a sheet covering the page, so it has to go before
-    // the tour starts highlighting the elements underneath it.
+    // On phones the sidebar is a sheet over the page: it has to go before the tour starts
+    // highlighting the elements underneath it.
     setOpenMobile(false);
     navigate(route, { state: { startTour: id }, replace: true });
   };
 
-  const menuItems = [
-    { title: t('nav.overview'), url: '/', icon: LayoutDashboard },
-    { title: t('nav.advancedAnalytics'), url: '/analytics', icon: BarChart3 },
-    { title: t('nav.savedConfigs'), url: '/saved-configs', icon: Bookmark },
-    { title: t('nav.garage'), url: '/garage', icon: Car },
-    { title: t('nav.transport'), url: '/transport', icon: Truck },
-    { title: t('nav.marketSignals'), url: '/market-signals', icon: Radar },
-    { title: t('nav.profile'), url: '/profile', icon: UserCircle },
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <button
+          type="button"
+          aria-label={t('nav.accountMenu')}
+          className={cn(
+            'flex w-full items-center gap-2.5 rounded-[var(--radius-control)] border border-sidebar-foreground/10 bg-sidebar-foreground/[0.04] p-3 text-left',
+            'transition-colors duration-fast ease-out hover:bg-sidebar-foreground/[0.07] data-[state=open]:bg-sidebar-foreground/[0.07] focus-ring',
+          )}
+        >
+          <span
+            aria-hidden="true"
+            className="grid h-9 w-9 shrink-0 place-items-center rounded-[0.375rem] bg-primary font-display text-[0.875rem] font-bold text-primary-foreground"
+          >
+            {monogram(profile.data?.firstName, profile.data?.lastName, email)}
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block truncate text-[0.875rem] font-semibold leading-tight text-sidebar-foreground">
+              {name || email}
+            </span>
+            {name && (
+              <span className="mt-0.5 block truncate text-[0.75rem] leading-tight text-sidebar-foreground/60">{email}</span>
+            )}
+          </span>
+          <ChevronsUpDown className="h-4 w-4 shrink-0 text-sidebar-foreground/50" aria-hidden />
+        </button>
+      </DropdownMenuTrigger>
+      {/* Opening to the right would run off a phone screen: the sidebar sheet already takes most of it. */}
+      <DropdownMenuContent side={isMobile ? 'top' : 'right'} align="end" collisionPadding={12} className="w-60">
+        <DropdownMenuLabel className="truncate font-normal text-muted-foreground">{email}</DropdownMenuLabel>
+        <DropdownMenuSeparator />
+        {/* Theme and language keep the menu open: the page changes behind it, which is the confirmation. */}
+        <DropdownMenuItem
+          onSelect={(event) => {
+            event.preventDefault();
+            toggleTheme();
+          }}
+        >
+          {theme === 'dark' ? <Sun className="mr-2 h-4 w-4" /> : <Moon className="mr-2 h-4 w-4" />}
+          {theme === 'dark' ? t('nav.lightMode') : t('nav.darkMode')}
+        </DropdownMenuItem>
+        <DropdownMenuItem
+          onSelect={(event) => {
+            event.preventDefault();
+            toggleLanguage(i18n);
+          }}
+        >
+          <Globe className="mr-2 h-4 w-4" />
+          {otherLanguageName(i18n)}
+        </DropdownMenuItem>
+        <DropdownMenuSeparator />
+        <DropdownMenuLabel className="flex items-center text-xs font-medium text-muted-foreground">
+          <HelpCircle className="mr-2 h-3.5 w-3.5" aria-hidden />
+          {t('onboarding.replayMenu.trigger')}
+        </DropdownMenuLabel>
+        {TOURS.map((tour) => (
+          <DropdownMenuItem key={tour.id} className="pl-8" onClick={() => replayTour(tour.route, tour.id)}>
+            {t(`onboarding.replayMenu.${tour.id}`)}
+          </DropdownMenuItem>
+        ))}
+        <DropdownMenuSeparator />
+        <DropdownMenuItem onClick={logout}>
+          <LogOut className="mr-2 h-4 w-4" />
+          {t('nav.logout')}
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
+/**
+ * The signed-in frame's ink sidebar, as in the carrier app: the brand with "за автокъщи", the
+ * destinations (Превоз with the open requests), and the account card at the bottom, which holds
+ * theme, language, the tour replays and sign-out. On phones it is a sheet opened from the top bar.
+ */
+export function AppSidebar() {
+  const { t } = useTranslation();
+  const { isMobile, setOpenMobile } = useSidebar();
+
+  const items = [
+    { title: t('nav.overview'), url: '/' },
+    { title: t('nav.advancedAnalytics'), url: '/analytics' },
+    { title: t('nav.savedConfigs'), url: '/saved-configs' },
+    { title: t('nav.garage'), url: '/garage' },
+    { title: t('nav.transport'), url: '/transport', count: <OpenLoadCount /> },
+    { title: t('nav.marketSignals'), url: '/market-signals' },
+    { title: t('nav.profile'), url: '/profile' },
   ];
 
-  return (
-    <Sidebar collapsible="icon">
-      <SidebarContent>
-        {/* Logo. Collapsed, the rail is only 3rem wide, so it has to drop to the
-            same p-2 + 2rem box the nav items below already collapse to. */}
-        <div className={cn('border-b border-sidebar-border', collapsed ? 'p-2' : 'p-4')}>
-          <div className={cn('flex items-center text-sidebar-foreground', collapsed ? 'justify-center' : 'gap-2')}>
-            {/* Collapsed, the mark stands alone and has to name the product itself. */}
-            <LogoMark title={collapsed ? 'Autolensio' : undefined} className="h-8 w-8 flex-shrink-0" />
-            {!collapsed && <Wordmark className="text-[1.375rem]" />}
-          </div>
-        </div>
+  const closeOnPhone = () => {
+    if (isMobile) setOpenMobile(false);
+  };
 
-        <SidebarGroup>
-          <SidebarGroupLabel>{t('nav.navigation')}</SidebarGroupLabel>
-          <SidebarGroupContent>
-            <SidebarMenu>
-              {menuItems.map((item) => (
-                <SidebarMenuItem key={item.url}>
-                  <SidebarMenuButton asChild tooltip={item.title}>
-                    <NavLink
-                      to={item.url}
-                      end={item.url === '/'}
-                      className="flex items-center gap-3 hover:bg-sidebar-accent"
-                      activeClassName="bg-sidebar-accent text-primary font-medium"
-                    >
-                      <item.icon className="h-4 w-4" />
-                      <span>{item.title}</span>
-                    </NavLink>
-                  </SidebarMenuButton>
-                </SidebarMenuItem>
-              ))}
-            </SidebarMenu>
-          </SidebarGroupContent>
-        </SidebarGroup>
+  return (
+    <Sidebar collapsible="offcanvas" className="border-r-0">
+      <SidebarContent className="gap-0">
+        <Link
+          to="/"
+          onClick={closeOnPhone}
+          aria-label={`Autolensio ${t('nav.tagline')}`}
+          className="mx-3 mt-4 flex items-center gap-2.5 rounded-[var(--radius-control)] px-2 py-2 focus-ring"
+        >
+          <LogoMark className="h-7 w-7 shrink-0 text-sidebar-foreground" irisClassName="fill-sidebar-primary" />
+          <span className="leading-none">
+            <Wordmark className="block text-[1.1875rem] text-sidebar-foreground" />
+            <span className="mt-1 block font-display text-[0.8125rem] font-semibold text-sidebar-primary">
+              {t('nav.tagline')}
+            </span>
+          </span>
+        </Link>
+
+        <nav aria-label={t('nav.navigation')} className="mt-6 px-3">
+          <ul className="space-y-0.5">
+            {items.map((item) => (
+              <li key={item.url}>
+                <NavLink to={item.url} end={item.url === '/'} onClick={closeOnPhone} className={sideNavClass}>
+                  {item.title}
+                  {item.count}
+                </NavLink>
+              </li>
+            ))}
+          </ul>
+        </nav>
       </SidebarContent>
 
-      {/* One account button instead of five rows: the email, theme, language, the tour replays
-          and sign-out are things a dealer reaches for rarely, so they wait in a menu and leave
-          the rail to navigation. */}
-      <SidebarFooter>
-        <div className={cn('border-t border-sidebar-border', collapsed ? 'p-2' : 'p-3')}>
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <button
-                type="button"
-                aria-label={t('nav.accountMenu')}
-                title={collapsed ? t('nav.accountMenu') : undefined}
-                className={cn(
-                  'flex items-center rounded-lg text-left text-sidebar-foreground transition-colors hover:bg-sidebar-accent',
-                  'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring data-[state=open]:bg-sidebar-accent',
-                  collapsed ? 'h-8 w-8 justify-center' : 'w-full gap-3 px-2 py-2',
-                )}
-              >
-                <span
-                  className={cn(
-                    'flex shrink-0 items-center justify-center rounded-full bg-primary/15 font-semibold uppercase text-primary',
-                    collapsed ? 'h-7 w-7 text-xs' : 'h-8 w-8 text-sm',
-                  )}
-                  aria-hidden
-                >
-                  {user?.email?.charAt(0) ?? '?'}
-                </span>
-                {!collapsed && (
-                  <>
-                    <span className="min-w-0 flex-1 truncate text-sm">{user?.email}</span>
-                    <ChevronsUpDown className="h-4 w-4 shrink-0 text-sidebar-foreground/60" aria-hidden />
-                  </>
-                )}
-              </button>
-            </DropdownMenuTrigger>
-            {/* Opening to the right would run off a phone screen, since the
-                sidebar sheet already takes most of its width. */}
-            <DropdownMenuContent
-              side={isMobile ? 'top' : 'right'}
-              align="end"
-              collisionPadding={12}
-              className="w-60"
-            >
-              <DropdownMenuLabel className="truncate font-normal text-muted-foreground">{user?.email}</DropdownMenuLabel>
-              <DropdownMenuSeparator />
-              {/* Theme and language keep the menu open: the page changes behind it, which is the confirmation. */}
-              <DropdownMenuItem onSelect={e => { e.preventDefault(); toggleTheme(); }}>
-                {theme === 'dark' ? <Sun className="mr-2 h-4 w-4" /> : <Moon className="mr-2 h-4 w-4" />}
-                {theme === 'dark' ? t('nav.lightMode') : t('nav.darkMode')}
-              </DropdownMenuItem>
-              <DropdownMenuItem onSelect={e => { e.preventDefault(); toggleLanguage(i18n); }}>
-                <Globe className="mr-2 h-4 w-4" />
-                {otherLanguageName(i18n)}
-              </DropdownMenuItem>
-              <DropdownMenuSeparator />
-              {/* Replay an onboarding tour on demand */}
-              <DropdownMenuLabel className="flex items-center text-xs font-medium text-muted-foreground">
-                <HelpCircle className="mr-2 h-3.5 w-3.5" aria-hidden />
-                {t('onboarding.replayMenu.trigger')}
-              </DropdownMenuLabel>
-              {TOURS.map(tour => (
-                <DropdownMenuItem key={tour.id} className="pl-8" onClick={() => replayTour(tour.route, tour.id)}>
-                  {t(`onboarding.replayMenu.${tour.id}`)}
-                </DropdownMenuItem>
-              ))}
-              <DropdownMenuSeparator />
-              <DropdownMenuItem onClick={logout}>
-                <LogOut className="mr-2 h-4 w-4" />
-                {t('nav.logout')}
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
-        </div>
+      <SidebarFooter className="p-3 pt-6">
+        <AccountMenu />
       </SidebarFooter>
     </Sidebar>
   );

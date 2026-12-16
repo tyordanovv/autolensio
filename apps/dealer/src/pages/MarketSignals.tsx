@@ -386,7 +386,7 @@ const MarketSignals = () => {
         <div className="max-w-7xl mx-auto space-y-5">
           <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-2 animate-fade-in">
             <div>
-              <h1 className="text-2xl sm:text-3xl font-bold text-foreground">{t('marketSignals.title')}</h1>
+              <h1 className="page-title">{t('marketSignals.title')}</h1>
               <p className="text-muted-foreground mt-1 text-sm sm:text-base max-w-3xl">{t('marketSignals.subtitle')}</p>
             </div>
             {data?.asOf && (

@@ -48,14 +48,14 @@ Every link in our emails lands here, so a few URLs are contracts with the backen
 
 ### Pages & layout
 
-Authenticated pages are wrapped in `DashboardLayout` which renders `AppSidebar`. The sidebar handles navigation, language toggle, and logout.
+Authenticated pages are wrapped in `DashboardLayout`: the ink `AppSidebar` (words, no icons; a signal-blue rule on the current page; the count of open loads next to Превоз; the account card at the bottom, whose menu holds theme, language, the tours and logout) is always open from `md`, and below `md` it opens as a sheet from the ink top bar's "Меню". There is no page header: each page starts with its own `.page-title`.
 
 Page routes:
 - `/` → Dashboard (KPI cards + sold performance table)
 - `/analytics` → Analytics (CarSearch picker → navigates to AnalyticsDetail)
 - `/analytics/:make/:model/:generation` → AnalyticsDetail (filtered charts for one generation)
 - `/details/:id` → Details
-- `/transport` → Transport (Превоз на коли): post a load (a car to move: city and country at both ends, a pickup window, the car, an optional price per car) and manage them (Активна / Изтекла / Затворена, how many carriers revealed the contact, "Намерих превоз" closes, Изтрий deletes). Every carrier sees it in the carrier app, those whose trips fit it first (`.claude/rules/transport.md`). Dealers cannot search carriers' trips yet: nothing here may suggest they can. Form logic and the country list are in `src/lib/transportLoads.ts`; `TRANSPORT_COUNTRIES` must equal the API's `SupportedCountries`, and `transportLoads.test.ts` reads the Java file to check it.
+- `/transport` → Transport (Превоз на коли, "Моите заявки"), laid out like the carrier app's trips: loads as cards (date block, the way as a route line, the price; on the right the cars drawn one per car with the lines listed; a footer with how many carriers revealed the contact, "Намерих превоз", Копирай, Изтрий), an Активни / Приключили switch, expired loads dimmed with "Нови дати". A load holds up to 20 cars as lines (model, optional year, how many: V47, `.claude/rules/transport.md`). The editor is a side panel named in the address: `?new=1`, `?edit=:id` (an expired load gets new days; a closed one opens as a copy), `?copy=:id`; closing goes back if it was opened from the list. Inside it: the route rail with country selects and city suggestions, a 21-day strip (two taps make a window, `pickPickupDay`) plus date inputs, the car lines with steppers, the price. Every carrier sees a load in the carrier app, those whose trips fit it first. Dealers cannot search carriers' trips yet: nothing here may suggest they can. Form logic, the country list and city suggestions are in `src/lib/transportLoads.ts`, dates in `src/lib/transportDates.ts` (ported from the carrier app); `TRANSPORT_COUNTRIES`, `MAX_CAR_COUNT` and the description limit must equal the API's, and `transportLoads.test.ts` reads the Java files to check them. Components are in `src/components/transport/`.
 
 ### i18n
 
@@ -66,6 +66,10 @@ Two locales: `bg` (default) and `en`, defined in `src/i18n/bg.ts` and `src/i18n/
 Terms and Privacy Policy live in `src/content/legal/` as structured data (one `LegalDocument` per language), rendered by `LegalDocumentPage` at the public routes `/terms` and `/privacy`. Text still awaiting a lawyer is written as `{{TODO: ...}}` inside the content and rendered highlighted; `isDraft: true` puts a "pending legal review" banner on the page.
 
 `TERMS_VERSION` (`src/lib/legal.ts`) is sent as `acceptedTermsVersion` when a user registers, and the backend stores it as the record of acceptance. Bump it whenever the Terms change materially, and keep it in sync with the `version` field in `src/content/legal/terms.ts`, the API's `app.legal-terms-version` and the carrier app's `TERMS_VERSION` (`apps/carrier/src/lib/legal.ts`), in the same commit. The carrier app links to this app's `/terms` and `/privacy`.
+
+### Design
+
+The dealer app follows the carrier app's design language ([apps/carrier/DESIGN.md](../carrier/DESIGN.md)): warm paper and white hairline cards with no shadows, the ink band for the sidebar and the phone top bar, signal blue as the one accent, Sofia Sans for text and Sofia Sans Condensed for titles and figures (`index.html`), tabular figures. The tokens (shadcn's names, the carrier's values) and the shared component classes (`.page-title`, `.figure`, `.card`, `.btn` and its variants, `.btn-small`, `.btn-quiet`, `.input`, `.select-wrap`, `.field-*`, `.tag`, `.segmented`, `.day-chip`, `.stepper-btn`, `.sheet`, motion with reduced-motion fallbacks) live in `src/index.css`; Tailwind keeps only class names it finds written out, so never build one at runtime. The copy keeps the formal "Вие" voice (the carrier app says "ти"). The theme follows the device until the dealer picks one in the account menu (`app-theme`). Side panels are native modal `<dialog>`s (`components/transport/Sheet.tsx`): everything outside is inert while one is open, Radix portals and toasts included, so use native controls inside and show errors in the panel.
 
 ### UI components
 

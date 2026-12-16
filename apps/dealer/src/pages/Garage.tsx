@@ -624,7 +624,7 @@ const Garage = () => {
 
         <div className="flex items-start justify-between gap-4">
           <div>
-            <h1 className="text-2xl sm:text-3xl font-bold text-foreground">{t('garage.title')}</h1>
+            <h1 className="page-title">{t('garage.title')}</h1>
             <p className="text-muted-foreground mt-1 text-sm">{t('garage.subtitle')}</p>
           </div>
           <div className="flex items-center gap-2 flex-shrink-0">

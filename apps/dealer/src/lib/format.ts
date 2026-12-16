@@ -21,7 +21,16 @@ export const formatEur = (value: number | null | undefined, lang?: string) =>
         maximumFractionDigits: 0,
       }).format(Math.round(value));
 
-export const formatKm = (value: number, lang?: string) => `${formatNumber(value, lang)} km`;
+/** Like formatEur, but keeps cents when there are any: "450 €", "450,50 €" (a transport price per car). */
+export const formatEurCents = (value: number, lang?: string) =>
+  new Intl.NumberFormat(localeOf(lang), {
+    style: 'currency',
+    currency: 'EUR',
+    minimumFractionDigits: Number.isInteger(value) ? 0 : 2,
+    maximumFractionDigits: 2,
+  }).format(value);
+
+export const formatKm =(value: number, lang?: string) => `${formatNumber(value, lang)} km`;
 
 /** "20 юли" / "20 Jul" — for chart ticks, where the year only adds noise. */
 export const formatShortDate = (iso: string, lang?: string) =>

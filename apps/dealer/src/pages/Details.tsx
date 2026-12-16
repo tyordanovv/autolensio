@@ -74,7 +74,7 @@ const Details = () => {
         <div className="card-glass p-6 mb-6 animate-fade-in">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
-              <h1 className="text-2xl font-bold text-foreground">{vehicle.name}</h1>
+              <h1 className="page-title">{vehicle.name}</h1>
               <p className="text-muted-foreground">{vehicle.model}</p>
             </div>
             <div className="flex items-center gap-2">

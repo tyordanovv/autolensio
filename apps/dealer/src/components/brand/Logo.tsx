@@ -11,7 +11,18 @@ const RING = 'M8 32a22 22 0 1 1 44 0a22 22 0 1 1-44 0ZM17 32a13 13 0 1 0 26 0a13
  *
  * Decorative by default; pass `title` where nothing next to it names the product.
  */
-export const LogoMark = ({ tile = false, title, className }: { tile?: boolean; title?: string; className?: string }) => (
+export const LogoMark = ({
+  tile = false,
+  title,
+  className,
+  irisClassName = 'fill-primary',
+}: {
+  tile?: boolean;
+  title?: string;
+  className?: string;
+  /** The iris colour; on the ink sidebar it is the band's lighter signal blue. */
+  irisClassName?: string;
+}) => (
   <svg
     viewBox="0 0 64 64"
     className={className}
@@ -22,7 +33,7 @@ export const LogoMark = ({ tile = false, title, className }: { tile?: boolean; t
     <g transform={tile ? 'translate(10 10) scale(0.6875)' : undefined}>
       <path fill={tile ? '#FFFFFF' : 'currentColor'} d={RING} />
       <rect fill={tile ? '#FFFFFF' : 'currentColor'} x="47" y="10" width="9" height="44" rx="2" />
-      <circle className={tile ? undefined : 'fill-primary'} fill={tile ? '#FFFFFF' : undefined} cx="30" cy="32" r="5.5" />
+      <circle className={tile ? undefined : irisClassName} fill={tile ? '#FFFFFF' : undefined} cx="30" cy="32" r="5.5" />
     </g>
   </svg>
 );
@@ -31,7 +42,7 @@ export const LogoMark = ({ tile = false, title, className }: { tile?: boolean; t
 export const Wordmark = ({ className }: { className?: string }) => (
   <span
     className={cn('font-extrabold leading-none tracking-[-0.03em]', className)}
-    style={{ fontFamily: 'Manrope, Inter, system-ui, sans-serif' }}
+    style={{ fontFamily: 'Manrope, var(--font-sans)' }}
   >
     autolensio
   </span>

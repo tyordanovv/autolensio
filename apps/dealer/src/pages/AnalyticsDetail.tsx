@@ -483,7 +483,7 @@ const AnalyticsDetail = () => {
                 <ChevronRight className="w-3.5 h-3.5" aria-hidden />
                 <span className="text-foreground" aria-current="page">{decodeURIComponent(generation)}</span>
               </nav>
-              <h1 className="text-2xl sm:text-3xl font-bold text-foreground">{title}</h1>
+              <h1 className="page-title">{title}</h1>
               {data && (
                 <p className="text-muted-foreground mt-1">
                   {data.startYear}–{data.endYear ?? t('common.present')}

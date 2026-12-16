@@ -1,68 +1,58 @@
 import { Menu } from 'lucide-react';
-import { matchPath, useLocation } from 'react-router-dom';
+import { Link } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import { SidebarProvider, useSidebar } from '@/components/ui/sidebar';
-import { Button } from '@/components/ui/button';
+import { LogoMark, Wordmark } from '@/components/brand/Logo';
 import { AppSidebar } from './AppSidebar';
 import { DashboardFooter } from './DashboardFooter';
 import { OnboardingProvider } from '@/contexts/OnboardingContext';
-import { useTranslation } from 'react-i18next';
 
 interface DashboardLayoutProps {
   children: React.ReactNode;
 }
 
-// The header names the page you are actually on, reusing the sidebar's own
-// labels so the top bar and the highlighted nav entry always read the same.
-const PAGE_TITLES: [pattern: string, key: string][] = [
-  ['/', 'nav.overview'],
-  ['/analytics', 'nav.advancedAnalytics'],
-  ['/analytics/:make/:model/:generation', 'nav.analyticsDetail'],
-  ['/details/:id', 'nav.carDetails'],
-  ['/saved-configs', 'nav.savedConfigs'],
-  ['/garage', 'nav.garage'],
-  ['/market-signals', 'nav.marketSignals'],
-  ['/profile', 'nav.profile'],
-];
-
-const DashboardHeader = () => {
+/**
+ * Phones and small tablets: the ink bar on top, as in the carrier app, with the brand and the
+ * menu that opens the sidebar as a sheet. From md up the sidebar stays in place and there is no
+ * bar: each page's own title says where you are.
+ */
+const PhoneTopBar = () => {
   const { t } = useTranslation();
   const { toggleSidebar } = useSidebar();
-  const { pathname } = useLocation();
-
-  const match = PAGE_TITLES.find(([pattern]) => matchPath(pattern, pathname));
 
   return (
-    <header className="h-14 border-b border-border bg-card/50 backdrop-blur-sm sticky top-0 z-10 flex items-center px-3 sm:px-4">
-      <Button
-        variant="ghost"
-        size="icon"
-        onClick={toggleSidebar}
-        aria-label={t('nav.toggleMenu')}
-        className="mr-3 h-9 w-9 shrink-0 sm:mr-4"
-      >
-        <Menu className="h-5 w-5" />
-      </Button>
-      <h1 className="text-base sm:text-lg font-semibold text-foreground truncate">
-        {t(match ? match[1] : 'nav.appName')}
-      </h1>
+    <header className="sticky top-0 z-20 bg-band text-band-foreground md:hidden">
+      <div className="flex h-14 items-center justify-between gap-3 px-5 sm:px-8">
+        <Link to="/" aria-label={`Autolensio ${t('nav.tagline')}`} className="-ml-1 flex items-center gap-2.5 rounded-[var(--radius-control)] px-1 py-2 focus-ring">
+          <LogoMark className="h-7 w-7 shrink-0" irisClassName="fill-band-signal" />
+          <Wordmark className="text-[1.3125rem]" />
+        </Link>
+        <button
+          type="button"
+          onClick={toggleSidebar}
+          className="-mr-2 inline-flex h-10 items-center gap-2 rounded-[var(--radius-control)] px-3 font-display text-[1.0625rem] font-semibold text-band-foreground transition-colors duration-fast hover:bg-band-foreground/[0.08] focus-ring"
+        >
+          <Menu className="h-5 w-5" aria-hidden />
+          {t('nav.toggleMenu')}
+        </button>
+      </div>
     </header>
   );
 };
 
+// The desktop sidebar is part of the frame, not a panel to fold away: it is always open. Phones
+// open it as a sheet (openMobile), which this does not touch.
+const alwaysOpen = () => {};
+
 const DashboardLayout = ({ children }: DashboardLayoutProps) => {
   return (
     <OnboardingProvider>
-      <SidebarProvider>
-        <div className="min-h-screen flex w-full bg-background">
+      <SidebarProvider open onOpenChange={alwaysOpen}>
+        <div className="flex min-h-screen w-full bg-background">
           <AppSidebar />
-          <div className="flex-1 flex flex-col min-w-0">
-            <DashboardHeader />
-
-            {/* Main content */}
-            <main className="flex-1 p-3 sm:p-6">
-              {children}
-            </main>
-
+          <div className="flex min-w-0 flex-1 flex-col">
+            <PhoneTopBar />
+            <main className="flex-1 px-5 pb-12 pt-7 sm:px-8 sm:pt-9 lg:px-10 lg:pt-10">{children}</main>
             <DashboardFooter />
           </div>
         </div>
