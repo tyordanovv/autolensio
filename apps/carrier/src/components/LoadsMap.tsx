@@ -3,7 +3,7 @@ import { cn } from "@/lib/cn";
 import { formatDayShort } from "@/lib/dates";
 import { arcPath, fitView, LAND_DOTS, locate, sampleArc, type Located, type Point } from "@/lib/geo";
 import { useI18n } from "@/lib/i18n";
-import { isOnMyRoutes, type Load } from "@/lib/loads";
+import { isOnMyRoutes, loadModels, type Load } from "@/lib/loads";
 import { formatPrice } from "@/lib/price";
 import { sortedStops, tripTitle } from "@/lib/route";
 import type { Trip } from "@/lib/trips";
@@ -258,7 +258,7 @@ export function LoadsMap({
             transform: card.top > 45 ? "translateY(calc(-100% - 14px))" : "translateY(14px)",
           }}
         >
-          <p className="truncate font-display text-[0.9375rem] font-semibold leading-tight">{active.load.carDescription}</p>
+          <p className="truncate font-display text-[0.9375rem] font-semibold leading-tight">{loadModels(active.load)}</p>
           <p className="mt-1 flex items-baseline gap-2 text-[0.8125rem] text-band-muted">
             <span className="truncate">
               {active.load.fromCity} → {active.load.toCity}

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { formatDayRange } from "@/lib/dates";
-import { carsWaitingByTrip, isOnMyRoutes, loadCountByTrip, type Load } from "@/lib/loads";
+import { carsWaitingByTrip, isOnMyRoutes, loadCountByTrip, loadModels, loadTitle, type Load } from "@/lib/loads";
 
 const load = (id: number, matchingTripIds: number[], carCount = 1): Load => ({
   id,
@@ -12,8 +12,7 @@ const load = (id: number, matchingTripIds: number[], carCount = 1): Load => ({
   toCity: "София",
   pickupFrom: "2026-12-17",
   pickupTo: "2026-12-19",
-  carDescription: "BMW 320d",
-  carYear: 2019,
+  cars: [{ description: "BMW 320d", year: 2019, count: carCount }],
   carCount,
   pricePerCar: null,
   matchingTripIds,
@@ -57,5 +56,22 @@ describe("carsWaitingByTrip", () => {
   it("calls a load on the carrier's routes when any trip fits it", () => {
     expect(isOnMyRoutes(load(1, [10]))).toBe(true);
     expect(isOnMyRoutes(load(2, []))).toBe(false);
+  });
+});
+
+describe("a load's cars in words", () => {
+  it("names the one car with its year, or every model", () => {
+    const one = load(1, []);
+    expect(loadTitle(one)).toBe("BMW 320d 2019");
+    expect(loadModels(one)).toBe("BMW 320d");
+    const several: Load = {
+      ...one,
+      cars: [
+        { description: "VW Golf 8", year: 2021, count: 3 },
+        { description: "BMW X5", year: null, count: 2 },
+      ],
+      carCount: 5,
+    };
+    expect(loadTitle(several)).toBe("VW Golf 8, BMW X5");
   });
 });

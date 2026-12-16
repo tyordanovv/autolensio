@@ -5,7 +5,7 @@ import { ApiError, errorMessage, SessionExpiredError } from "@/lib/api";
 import { countryName } from "@/lib/countries";
 import { formatDayRange, formatDayShort } from "@/lib/dates";
 import { useI18n } from "@/lib/i18n";
-import { useLoadContact, useRevealLoadContact, type Load } from "@/lib/loads";
+import { loadTitle, useLoadContact, useRevealLoadContact, type Load } from "@/lib/loads";
 import { formatPrice } from "@/lib/price";
 import { tripTitle } from "@/lib/route";
 import type { Trip } from "@/lib/trips";
@@ -86,7 +86,7 @@ function LoadDetails({ load, tripsById, onClose }: { load: Load; tripsById: Map<
   const contact = useLoadContact(load.id).data;
   const reveal = useReveal(load);
   const trips = load.matchingTripIds.map((id) => tripsById.get(id)).filter((trip): trip is Trip => trip !== undefined);
-  const title = load.carYear ? `${load.carDescription} ${load.carYear}` : load.carDescription;
+  const title = loadTitle(load);
   const tel = contact?.phone ? `tel:${contact.phone.replace(/[^\d+]/g, "")}` : null;
 
   return (
@@ -122,6 +122,20 @@ function LoadDetails({ load, tripsById, onClose }: { load: Load; tripsById: Map<
             </div>
           </div>
         </div>
+
+        {load.cars.length > 1 && (
+          <ul aria-label={t.loads.carLines} className="mt-4 divide-y divide-border rounded-control border border-border">
+            {load.cars.map((car, i) => (
+              <li key={i} className="flex items-baseline justify-between gap-3 px-3.5 py-2.5">
+                <span className="min-w-0 truncate font-semibold">
+                  {car.description}
+                  {car.year !== null && <span className="font-normal text-muted-foreground"> · {car.year}</span>}
+                </span>
+                <span className="shrink-0 font-display font-semibold tabular-nums text-muted-foreground">× {car.count}</span>
+              </li>
+            ))}
+          </ul>
+        )}
 
         <dl className="mt-4 grid grid-cols-3 divide-x divide-border rounded-control border border-border">
           <Fact label={t.loads.countLabel}>{t.loads.cars(load.carCount)}</Fact>

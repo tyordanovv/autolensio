@@ -22,8 +22,7 @@ const load = (id: number, overrides: Partial<Load> = {}): Load => ({
   toCity: "София",
   pickupFrom: "2026-12-17",
   pickupTo: "2026-12-19",
-  carDescription: "BMW 320d",
-  carYear: 2019,
+  cars: [{ description: "BMW 320d", year: 2019, count: 1 }],
   carCount: 1,
   pricePerCar: null,
   matchingTripIds: [],
@@ -36,9 +35,9 @@ const ids = (loads: Load[]) => loads.map((l) => l.id);
 
 const board = [
   load(1, { matchingTripIds: [10], pricePerCar: 450, createdAt: "2026-12-09T08:00:00Z", pickupFrom: "2026-12-20" }),
-  load(2, { fromCountry: "IT", fromCity: "Milano", carDescription: "Škoda Octavia", pricePerCar: 700, createdAt: "2026-12-10T09:00:00Z" }),
+  load(2, { fromCountry: "IT", fromCity: "Milano", cars: [{ description: "Škoda Octavia", year: 2019, count: 1 }], pricePerCar: 700, createdAt: "2026-12-10T09:00:00Z" }),
   load(3, { matchingTripIds: [10, 11], toCountry: "RO", toCity: "Букурещ", createdAt: "2026-12-08T08:00:00Z", pickupFrom: "2026-12-15", pickupTo: "2026-12-15" }),
-  load(4, { fromCountry: "NL", fromCity: "Rotterdam", dealerName: "Car Point", carYear: 2021, createdAt: "2026-12-10T10:00:00Z" }),
+  load(4, { fromCountry: "NL", fromCity: "Rotterdam", dealerName: "Car Point", cars: [{ description: "BMW 320d", year: 2021, count: 1 }], createdAt: "2026-12-10T10:00:00Z" }),
 ];
 
 describe("applyFilters", () => {
@@ -71,6 +70,20 @@ describe("applyFilters", () => {
     expect(all("букурещ")).toEqual([3]);
     expect(all("италия", (code) => (code === "IT" ? ["Италия", "Italy"] : []))).toEqual([2]);
     expect(all("milano bmw")).toEqual([]);
+  });
+
+  it("finds a load by any of its models and years", () => {
+    const mixed = load(5, {
+      cars: [
+        { description: "VW Golf 8", year: 2021, count: 3 },
+        { description: "BMW X5 xDrive30d", year: null, count: 2 },
+      ],
+      carCount: 5,
+    });
+    const find = (q: string) => ids(applyFilters([mixed, board[1]], filters({ scope: "all", q })));
+    expect(find("golf")).toEqual([5]);
+    expect(find("x5")).toEqual([5]);
+    expect(find("2021")).toEqual([5]);
   });
 
   it("puts the best price first and loads without a price last", () => {

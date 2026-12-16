@@ -97,14 +97,14 @@ export function applyFilters(
         [
           ...cityNames(load.fromCountry, load.fromCity),
           ...cityNames(load.toCountry, load.toCity),
-          load.carDescription,
+          ...load.cars.map((car) => car.description),
           load.dealerName ?? "",
           load.dealerCity ?? "",
           load.fromCountry,
           load.toCountry,
           ...countryNames(load.fromCountry),
           ...countryNames(load.toCountry),
-          load.carYear ? String(load.carYear) : "",
+          ...load.cars.map((car) => (car.year ? String(car.year) : "")),
         ].join(" "),
       );
       if (!words.every((word) => haystack.includes(word))) return false;

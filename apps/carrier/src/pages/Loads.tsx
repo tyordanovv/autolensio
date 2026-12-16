@@ -18,7 +18,7 @@ import {
   type LoadFilters,
   type LoadSort,
 } from "@/lib/loadFilters";
-import { isOnMyRoutes, useLoads, type Load } from "@/lib/loads";
+import { isOnMyRoutes, loadModels, useLoads, type Load } from "@/lib/loads";
 import { formatPrice } from "@/lib/price";
 import { tripTitle } from "@/lib/route";
 import { useTrips, type Trip } from "@/lib/trips";
@@ -54,7 +54,9 @@ function LoadRow({
 }) {
   const { t, locale } = useI18n();
   const age = useLoadAge();
-  const meta = [load.carYear, load.carCount > 1 ? t.loads.cars(load.carCount) : null].filter(Boolean).join(" · ");
+  // One model: its year and how many. Several: the models are the title, and the meta says how many cars in all.
+  const year = load.cars.length === 1 ? load.cars[0].year : null;
+  const meta = [year, load.carCount > 1 ? t.loads.cars(load.carCount) : null].filter(Boolean).join(" · ");
   const mine = isOnMyRoutes(load);
 
   return (
@@ -81,7 +83,7 @@ function LoadRow({
             onBlur={() => onPoint(null)}
             className="rounded-[0.25rem] text-left decoration-primary/40 underline-offset-4 after:absolute after:inset-0 hover:underline"
           >
-            {load.carDescription}
+            {loadModels(load)}
           </button>
           {meta && <span className="font-sans text-sm font-normal text-muted-foreground"> · {meta}</span>}
         </h3>

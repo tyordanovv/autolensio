@@ -13,7 +13,7 @@ import { ApiError, errorMessage, SessionExpiredError } from "@/lib/api";
 import { cn } from "@/lib/cn";
 import { addDaysIso, dateParts, formatDayShort, formatTripDate, isPast, isValidIsoDate, relativeDay, todayIso } from "@/lib/dates";
 import { useI18n } from "@/lib/i18n";
-import { useLoads, type Load } from "@/lib/loads";
+import { loadModels, useLoads, type Load } from "@/lib/loads";
 import { routeText, sortedStops, tripTitle } from "@/lib/route";
 import {
   DEFAULT_CAPACITY,
@@ -347,7 +347,7 @@ function TripForm({
           <div className="space-y-6">
             {!editing && (
               <p className="text-[0.9375rem] text-muted-foreground">
-                {fromLoad ? t.editor.fromLoad(fromLoad.carDescription) : t.editor.newIntro}
+                {fromLoad ? t.editor.fromLoad(loadModels(fromLoad)) : t.editor.newIntro}
               </p>
             )}
 

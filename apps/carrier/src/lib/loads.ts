@@ -1,8 +1,15 @@
 import { skipToken, useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { api } from "./api";
 
+/** One line of a load: a model as the dealer wrote it, its year (null when left out), how many of it. */
+export interface LoadCar {
+  description: string;
+  year: number | null;
+  count: number;
+}
+
 /**
- * LoadResponse from /api/carrier/loads?scope=all: a car a dealer wants moved. `matchingTripIds`
+ * LoadResponse from /api/carrier/loads?scope=all: the cars a dealer wants moved. `matchingTripIds`
  * names this carrier's upcoming, active trips with free spots that it fits (pickup country before
  * delivery country on the route, departure from three days before the pickup window to its last
  * day); empty for a load off the carrier's routes.
@@ -18,8 +25,9 @@ export interface Load {
   /** yyyy-MM-dd: the pickup window. */
   pickupFrom: string;
   pickupTo: string;
-  carDescription: string;
-  carYear: number | null;
+  /** The car lines in the dealer's order: one model each, up to 20 cars in all. */
+  cars: LoadCar[];
+  /** Every line's count added up. */
   carCount: number;
   /** Euro per car; null means the dealer stated no price. */
   pricePerCar: number | null;
@@ -49,6 +57,16 @@ export function useLoads() {
     queryFn: ({ signal }) => api<Load[]>("/carrier/loads?scope=all", { signal }),
   });
 }
+
+/** "BMW 320d Touring 2019": one car line as a phrase. */
+export const carText = (car: LoadCar): string => (car.year ? `${car.description} ${car.year}` : car.description);
+
+/** What a load carries, in a line: its model, or every model, comma separated ("VW Golf 8, BMW X5"). */
+export const loadModels = (load: Pick<Load, "cars">): string => load.cars.map((car) => car.description).join(", ");
+
+/** The load panel's title: the one car with its year, or every model. */
+export const loadTitle = (load: Pick<Load, "cars">): string =>
+  load.cars.length === 1 ? carText(load.cars[0]) : loadModels(load);
 
 /** The load fits one of the carrier's own trips: what the board leads with and counts. */
 export const isOnMyRoutes = (load: Load) => load.matchingTripIds.length > 0;
