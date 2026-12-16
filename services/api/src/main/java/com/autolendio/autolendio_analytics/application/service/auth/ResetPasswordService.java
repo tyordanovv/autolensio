@@ -31,6 +31,7 @@ public class ResetPasswordService implements ResetPasswordUseCase {
     private final PasswordEncoder passwordEncoder;
     private final EmailNotificationPort emailNotificationPort;
     private final EmailTemplates emailTemplates;
+    private final AuthSessionService authSessions;
 
     @Override
     public void resetPassword(ResetPasswordCommand command) {
@@ -44,6 +45,8 @@ public class ResetPasswordService implements ResetPasswordUseCase {
 
         String newHash = passwordEncoder.encode(command.newPassword());
         userQueryPort.save(user.withNewPassword(newHash));
+        // A reset means the old password can't be trusted: every device signs in again.
+        authSessions.endAllSessions(user.getId().value());
 
         tokenCommandPort.save(token.markUsed());
 

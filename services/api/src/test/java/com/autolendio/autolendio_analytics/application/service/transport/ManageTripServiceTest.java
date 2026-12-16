@@ -62,7 +62,7 @@ class ManageTripServiceTest {
     private static SaveTripCommand command(String carrierId) {
         return new SaveTripCommand(carrierId,
                 List.of(new SaveTripCommand.TripStopInput("DE", "Мюнхен"), new SaveTripCommand.TripStopInput("BG", "София")),
-                LocalDate.now().plusDays(3), 5, new BigDecimal("450"));
+                LocalDate.now().plusDays(3), 5, 8, new BigDecimal("450"));
     }
 
     @Test
@@ -121,6 +121,30 @@ class ManageTripServiceTest {
         verify(commandPort).save(saved.capture());
         assertEquals(1, saved.getValue().getFreeSpots());
         assertEquals(2L, view.contactRevealCount());
+    }
+
+    @Test
+    void setActivePausesTheOwnedTripAndKeepsEverythingElse() {
+        TransportTrip existing = trip(5L, CARRIER);
+        when(queryPort.findById(5L)).thenReturn(Optional.of(existing));
+        when(commandPort.save(org.mockito.ArgumentMatchers.any())).thenAnswer(inv -> inv.getArgument(0));
+        when(userQueryPort.findById(CARRIER)).thenReturn(Optional.of(carrier(CARRIER)));
+
+        TripView view = service.setActive(5L, CARRIER, false);
+
+        ArgumentCaptor<TransportTrip> saved = ArgumentCaptor.forClass(TransportTrip.class);
+        verify(commandPort).save(saved.capture());
+        assertFalse(saved.getValue().isActive());
+        assertEquals(existing.getFreeSpots(), saved.getValue().getFreeSpots());
+        assertFalse(view.active());
+    }
+
+    @Test
+    void setActiveRejectsAnotherCarriersTrip() {
+        when(queryPort.findById(5L)).thenReturn(Optional.of(trip(5L, OTHER_CARRIER)));
+
+        assertThrows(UnauthorizedAccessException.class, () -> service.setActive(5L, CARRIER, false));
+        verify(commandPort, never()).save(org.mockito.ArgumentMatchers.any());
     }
 
     @Test

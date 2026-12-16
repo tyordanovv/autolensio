@@ -11,7 +11,6 @@ import com.autolendio.autolendio_analytics.domain.port.in.auth.VerifyEmailUseCas
 import com.autolendio.autolendio_analytics.domain.port.out.auth.EmailVerificationTokenCommandPort;
 import com.autolendio.autolendio_analytics.domain.port.out.auth.EmailVerificationTokenQueryPort;
 import com.autolendio.autolendio_analytics.domain.port.out.auth.UserQueryPort;
-import com.autolendio.autolendio_analytics.infrastructure.security.JwtTokenProvider;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -26,7 +25,7 @@ public class VerifyEmailService implements VerifyEmailUseCase {
     private final EmailVerificationTokenQueryPort tokenQueryPort;
     private final EmailVerificationTokenCommandPort tokenCommandPort;
     private final UserQueryPort userQueryPort;
-    private final JwtTokenProvider jwtTokenProvider;
+    private final AuthSessionService authSessions;
     private final RegistrationImportStarter registrationImportStarter;
 
     @Override
@@ -59,15 +58,7 @@ public class VerifyEmailService implements VerifyEmailUseCase {
             registrationImportStarter.startAfterCommit(verifiedUser.getId().value(), pendingStorefrontUrl);
         }
 
-        String jwtToken = jwtTokenProvider.generateToken(verifiedUser);
-        return new AuthResult(
-                jwtToken,
-                jwtTokenProvider.getExpirationTime(),
-                verifiedUser.getId().value(),
-                verifiedUser.getEmail().value(),
-                verifiedUser.getAccountType(),
-                nextPath(verifiedUser, pendingStorefrontUrl)
-        );
+        return authSessions.start(verifiedUser, nextPath(verifiedUser, pendingStorefrontUrl));
     }
 
     /**

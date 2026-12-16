@@ -53,7 +53,7 @@ class JwtAuthenticationFilterTest {
         SecurityContextHolder.clearContext();
     }
 
-    private void tokenIsValid() {
+    private Claims tokenIsValid() {
         Claims claims = mock(Claims.class);
         when(claims.getSubject()).thenReturn("dealer@example.com");
         when(jwtTokenProvider.validateAndGetClaims("some-token")).thenReturn(claims);
@@ -63,6 +63,7 @@ class JwtAuthenticationFilterTest {
                 .authorities(List.of())
                 .subscriptionPlan(mock(UserSubscriptionPlan.class))
                 .build());
+        return claims;
     }
 
     @Test
@@ -73,6 +74,31 @@ class JwtAuthenticationFilterTest {
 
         assertEquals("user-1", request.getAttribute(RequestLoggingFilter.USER_ID_ATTRIBUTE));
         verify(chain).doFilter(any(), any());
+    }
+
+    @Test
+    void passesTheAccessTokensSessionIdOn() throws Exception {
+        when(tokenIsValid().get(JwtTokenProvider.SESSION_ID_CLAIM, String.class)).thenReturn("session-1");
+
+        filter.doFilter(request, response, chain);
+
+        assertEquals("session-1", request.getAttribute(JwtAuthenticationFilter.SESSION_ID_ATTRIBUTE));
+    }
+
+    /** The app refreshes because its access token expired; the filter must not answer that with a 401. */
+    @Test
+    void leavesRefreshAndSignOutToTheirController() throws Exception {
+        for (String path : List.of("/api/auth/refresh", "/api/auth/logout")) {
+            MockHttpServletRequest sessionRequest = new MockHttpServletRequest("POST", path);
+            sessionRequest.addHeader("Authorization", "Bearer expired-token");
+            MockHttpServletResponse sessionResponse = new MockHttpServletResponse();
+
+            filter.doFilter(sessionRequest, sessionResponse, chain);
+
+            assertEquals(200, sessionResponse.getStatus(), path);
+            verify(chain).doFilter(sessionRequest, sessionResponse);
+        }
+        verify(jwtTokenProvider, never()).validateAndGetClaims(any());
     }
 
     @Test

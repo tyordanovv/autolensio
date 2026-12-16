@@ -10,7 +10,6 @@ import com.autolendio.autolendio_analytics.domain.model.auth.AuthResult;
 import com.autolendio.autolendio_analytics.domain.port.in.auth.AuthenticateUserUseCase;
 import com.autolendio.autolendio_analytics.domain.port.out.auth.EmailVerificationTokenQueryPort;
 import com.autolendio.autolendio_analytics.domain.port.out.auth.UserQueryPort;
-import com.autolendio.autolendio_analytics.infrastructure.security.JwtTokenProvider;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -25,7 +24,7 @@ public class AuthenticateUserService implements AuthenticateUserUseCase {
 
     private final UserQueryPort userRepository;
     private final PasswordEncoder passwordEncoder;
-    private final JwtTokenProvider jwtTokenProvider;
+    private final AuthSessionService authSessions;
     private final EmailVerificationTokenQueryPort tokenQueryPort;
     private final VerificationEmailSender verificationEmailSender;
 
@@ -51,15 +50,7 @@ public class AuthenticateUserService implements AuthenticateUserUseCase {
 
         user = userRepository.save(user.withLastLogin());
 
-        String token = jwtTokenProvider.generateToken(user);
-
-        return new AuthResult(
-                token,
-                jwtTokenProvider.getExpirationTime(),
-                user.getId().value(),
-                user.getEmail().value(),
-                user.getAccountType()
-        );
+        return authSessions.start(user, null);
     }
 
     private void resendVerificationEmailIfNeeded(User user) {

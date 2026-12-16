@@ -18,4 +18,7 @@ public interface ManageTripUseCase {
     void deleteTrip(Long tripId, String carrierId);
 
     TripView updateFreeSpots(Long tripId, String carrierId, int freeSpots);
+
+    /** Pauses ({@code false}) or resumes a trip; every other detail stays as it was. */
+    TripView setActive(Long tripId, String carrierId, boolean active);
 }

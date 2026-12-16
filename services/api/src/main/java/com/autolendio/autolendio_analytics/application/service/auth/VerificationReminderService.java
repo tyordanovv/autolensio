@@ -75,7 +75,7 @@ public class VerificationReminderService implements SendVerificationRemindersUse
     private boolean send(User user, int reminderNumber) {
         EmailVerificationToken token = EmailVerificationToken.create(user.getId().value());
         tokenCommandPort.save(token);
-        String link = appProperties.frontendUrl() + "/verify-email?token=" + token.getToken();
+        String link = appProperties.frontendUrlFor(user) + "/verify-email?token=" + token.getToken();
         return trackedEmailSender.send(user, LifecycleEmail.Type.VERIFICATION_REMINDER, String.valueOf(reminderNumber),
                 emailTemplates.verificationReminder(user, link, reminderNumber));
     }

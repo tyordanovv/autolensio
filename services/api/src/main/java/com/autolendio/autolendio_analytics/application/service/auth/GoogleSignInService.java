@@ -13,7 +13,6 @@ import com.autolendio.autolendio_analytics.domain.port.out.auth.GoogleIdTokenVer
 import com.autolendio.autolendio_analytics.domain.port.out.auth.GoogleSignupTokenPort;
 import com.autolendio.autolendio_analytics.domain.port.out.auth.UserQueryPort;
 import com.autolendio.autolendio_analytics.infrastructure.app.AppProperties;
-import com.autolendio.autolendio_analytics.infrastructure.security.JwtTokenProvider;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -39,7 +38,7 @@ public class GoogleSignInService implements GoogleSignInUseCase {
     private final GoogleIdTokenVerifierPort googleIdTokenVerifier;
     private final GoogleSignupTokenPort signupTokens;
     private final UserQueryPort userQueryPort;
-    private final JwtTokenProvider jwtTokenProvider;
+    private final AuthSessionService authSessions;
     private final RegistrationImportStarter registrationImportStarter;
     private final RegistrationNotificationSender registrationNotificationSender;
     private final AppProperties appProperties;
@@ -137,12 +136,6 @@ public class GoogleSignInService implements GoogleSignInUseCase {
     }
 
     private AuthResult authResult(User user, String nextPath) {
-        return new AuthResult(
-                jwtTokenProvider.generateToken(user),
-                jwtTokenProvider.getExpirationTime(),
-                user.getId().value(),
-                user.getEmail().value(),
-                user.getAccountType(),
-                nextPath);
+        return authSessions.start(user, nextPath);
     }
 }

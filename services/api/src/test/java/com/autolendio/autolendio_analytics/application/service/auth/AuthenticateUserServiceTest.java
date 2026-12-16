@@ -6,7 +6,7 @@ import com.autolendio.autolendio_analytics.domain.exception.auth.GoogleSignInReq
 import com.autolendio.autolendio_analytics.domain.model.auth.User;
 import com.autolendio.autolendio_analytics.domain.port.out.auth.EmailVerificationTokenQueryPort;
 import com.autolendio.autolendio_analytics.domain.port.out.auth.UserQueryPort;
-import com.autolendio.autolendio_analytics.infrastructure.security.JwtTokenProvider;
+import com.autolendio.autolendio_analytics.domain.model.auth.AuthResult;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -28,7 +28,7 @@ class AuthenticateUserServiceTest {
 
     @Mock private UserQueryPort userRepository;
     @Mock private PasswordEncoder passwordEncoder;
-    @Mock private JwtTokenProvider jwtTokenProvider;
+    @Mock private AuthSessionService authSessions;
     @Mock private EmailVerificationTokenQueryPort tokenQueryPort;
     @Mock private VerificationEmailSender verificationEmailSender;
 
@@ -72,7 +72,8 @@ class AuthenticateUserServiceTest {
                 .thenReturn(Optional.of(activeUser().passwordHash(new User.PasswordHash(HASH)).googleSubject("google-sub-1").build()));
         when(passwordEncoder.matches("right", HASH)).thenReturn(true);
         when(userRepository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
-        when(jwtTokenProvider.generateToken(any())).thenReturn("jwt");
+        when(authSessions.start(any(), any()))
+                .thenReturn(new AuthResult("jwt", 86400, "user-1", "ivan@gmail.com", User.AccountType.DEALER));
 
         assertEquals("jwt", service.authenticate(new AuthenticateUserCommand("ivan@gmail.com", "right")).token());
     }

@@ -26,6 +26,7 @@ public class ChangePasswordService implements ChangePasswordUseCase {
     private final PasswordEncoder passwordEncoder;
     private final EmailNotificationPort emailNotificationPort;
     private final EmailTemplates emailTemplates;
+    private final AuthSessionService authSessions;
 
     @Override
     public void changePassword(ChangePasswordCommand command) {
@@ -38,6 +39,8 @@ public class ChangePasswordService implements ChangePasswordUseCase {
 
         String newHash = passwordEncoder.encode(command.newPassword());
         User updated = userQueryPort.save(user.withNewPassword(newHash));
+        // Whoever else is signed in may know the old password: they sign in again. This device stays.
+        authSessions.endOtherSessions(updated.getId().value(), command.currentSessionId());
 
         notifyPasswordChanged(updated);
     }

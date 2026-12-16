@@ -8,7 +8,7 @@ import com.autolendio.autolendio_analytics.domain.port.in.car.DealerOfferImportU
 import com.autolendio.autolendio_analytics.domain.port.out.auth.EmailVerificationTokenCommandPort;
 import com.autolendio.autolendio_analytics.domain.port.out.auth.EmailVerificationTokenQueryPort;
 import com.autolendio.autolendio_analytics.domain.port.out.auth.UserQueryPort;
-import com.autolendio.autolendio_analytics.infrastructure.security.JwtTokenProvider;
+import com.autolendio.autolendio_analytics.domain.model.auth.AuthResult;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -38,7 +38,7 @@ class VerifyEmailServiceTest {
     @Mock private EmailVerificationTokenQueryPort tokenQueryPort;
     @Mock private EmailVerificationTokenCommandPort tokenCommandPort;
     @Mock private UserQueryPort userQueryPort;
-    @Mock private JwtTokenProvider jwtTokenProvider;
+    @Mock private AuthSessionService authSessions;
     @Mock private DealerOfferImportUseCase dealerOfferImportUseCase;
 
     private VerifyEmailService service;
@@ -47,8 +47,10 @@ class VerifyEmailServiceTest {
     // after-commit hook can be registered and then fired by hand.
     @BeforeEach
     void startSynchronization() {
-        service = new VerifyEmailService(tokenQueryPort, tokenCommandPort, userQueryPort, jwtTokenProvider,
+        service = new VerifyEmailService(tokenQueryPort, tokenCommandPort, userQueryPort, authSessions,
                 new RegistrationImportStarter(dealerOfferImportUseCase));
+        lenient().when(authSessions.start(any(), any())).thenAnswer(invocation -> new AuthResult("jwt", 86400,
+                "user-1", "ivan@gmail.com", User.AccountType.DEALER, invocation.getArgument(1), "refresh-token"));
         TransactionSynchronizationManager.initSynchronization();
     }
 
@@ -111,7 +113,7 @@ class VerifyEmailServiceTest {
         when(userQueryPort.findById("user-1")).thenReturn(Optional.of(unverifiedUser(null).withEmailVerified()));
 
         assertThrows(EmailAlreadyVerifiedException.class, () -> service.verifyEmail(new VerifyEmailCommand("tok")));
-        verify(jwtTokenProvider, never()).generateToken(any());
+        verify(authSessions, never()).start(any(), any());
     }
 
     @Test

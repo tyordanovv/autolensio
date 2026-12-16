@@ -2,6 +2,7 @@ package com.autolendio.autolendio_analytics.adapter.in.web.controller;
 
 import com.autolendio.autolendio_analytics.adapter.in.web.dto.request.transport.SaveTripRequest;
 import com.autolendio.autolendio_analytics.adapter.in.web.dto.request.transport.UpdateFreeSpotsRequest;
+import com.autolendio.autolendio_analytics.adapter.in.web.dto.request.transport.UpdateTripActiveRequest;
 import com.autolendio.autolendio_analytics.adapter.in.web.dto.response.transport.TripResponse;
 import com.autolendio.autolendio_analytics.adapter.in.web.security.CustomUserDetails;
 import com.autolendio.autolendio_analytics.application.dto.transport.SaveTripCommand;
@@ -85,6 +86,18 @@ public class CarrierTripController {
                 manageTripUseCase.updateFreeSpots(id, principal.getUserId(), request.freeSpots())));
     }
 
+    @PatchMapping("/{id}/active")
+    public ResponseEntity<TripResponse> setActive(
+            @PathVariable Long id,
+            @Valid @RequestBody UpdateTripActiveRequest request,
+            @AuthenticationPrincipal CustomUserDetails principal
+    ) {
+        log.info("Carrier '{}' setting trip {} active={}", principal.getUserId(), id, request.active());
+
+        return ResponseEntity.ok(TripResponse.from(
+                manageTripUseCase.setActive(id, principal.getUserId(), request.active())));
+    }
+
     private SaveTripCommand toCommand(String carrierId, SaveTripRequest request) {
         return new SaveTripCommand(
                 carrierId,
@@ -93,6 +106,7 @@ public class CarrierTripController {
                         .toList(),
                 request.departureDate(),
                 request.freeSpots(),
+                request.capacity(),
                 request.pricePerCar()
         );
     }

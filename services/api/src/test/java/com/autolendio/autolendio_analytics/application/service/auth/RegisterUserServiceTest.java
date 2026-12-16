@@ -36,7 +36,7 @@ class RegisterUserServiceTest {
     @BeforeEach
     void setUp() {
         service = new RegisterUserService(userQueryPort, passwordEncoder, verificationEmailSender,
-                registrationNotificationSender, new AppProperties("https://d.example", "https://api.example", TERMS));
+                registrationNotificationSender, new AppProperties("https://d.example", "https://api.example", TERMS, "https://c.example"));
     }
 
     private static RegisterUserCommand command(String email) {

@@ -12,7 +12,6 @@ import com.autolendio.autolendio_analytics.domain.port.out.auth.GoogleIdTokenVer
 import com.autolendio.autolendio_analytics.domain.port.out.auth.GoogleSignupTokenPort;
 import com.autolendio.autolendio_analytics.domain.port.out.auth.UserQueryPort;
 import com.autolendio.autolendio_analytics.infrastructure.app.AppProperties;
-import com.autolendio.autolendio_analytics.infrastructure.security.JwtTokenProvider;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -41,7 +40,7 @@ class GoogleSignInServiceTest {
     @Mock private GoogleIdTokenVerifierPort verifier;
     @Mock private GoogleSignupTokenPort signupTokens;
     @Mock private UserQueryPort userQueryPort;
-    @Mock private JwtTokenProvider jwtTokenProvider;
+    @Mock private AuthSessionService authSessions;
     @Mock private DealerOfferImportUseCase dealerOfferImportUseCase;
     @Mock private RegistrationNotificationSender registrationNotificationSender;
 
@@ -49,9 +48,11 @@ class GoogleSignInServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new GoogleSignInService(verifier, signupTokens, userQueryPort, jwtTokenProvider,
+        lenient().when(authSessions.start(any(), any())).thenAnswer(invocation -> new AuthResult("jwt", 86400,
+                "user-1", "ivan@gmail.com", User.AccountType.DEALER, invocation.getArgument(1), "refresh-token"));
+        service = new GoogleSignInService(verifier, signupTokens, userQueryPort, authSessions,
                 new RegistrationImportStarter(dealerOfferImportUseCase), registrationNotificationSender,
-                new AppProperties("https://dashboard.example.com", "https://api.example.com", TERMS));
+                new AppProperties("https://dashboard.example.com", "https://api.example.com", TERMS, "https://carrier.example.com"));
         TransactionSynchronizationManager.initSynchronization();
     }
 
@@ -102,7 +103,6 @@ class GoogleSignInServiceTest {
         when(userQueryPort.findByGoogleSubject("google-sub-1"))
                 .thenReturn(Optional.of(account().emailVerified(true).isActive(true).googleSubject("google-sub-1").build()));
         saveReturnsItsArgument();
-        when(jwtTokenProvider.generateToken(any())).thenReturn("jwt");
 
         GoogleSignInResult result = service.signIn("id-token");
 
@@ -205,7 +205,6 @@ class GoogleSignInServiceTest {
     void registersAVerifiedGoogleAccountWithoutAPassword() {
         givenAValidSignupTokenForANewAccount();
         saveReturnsItsArgument();
-        when(jwtTokenProvider.generateToken(any())).thenReturn("jwt");
 
         AuthResult auth = service.register(dealerCommand(null));
 

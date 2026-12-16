@@ -37,6 +37,7 @@ class ResetPasswordServiceTest {
     @Mock private PasswordEncoder passwordEncoder;
     @Mock private EmailNotificationPort emailNotificationPort;
     @Mock private EmailTemplates emailTemplates;
+    @Mock private AuthSessionService authSessions;
 
     @InjectMocks private ResetPasswordService service;
 
@@ -79,6 +80,17 @@ class ResetPasswordServiceTest {
         verify(userQueryPort).save(any());
         verify(tokenCommandPort).save(argThat(PasswordResetToken::isUsed));
         verify(emailNotificationPort).send(any());
+        verify(authSessions).endAllSessions("u-1");
+    }
+
+    @Test
+    void anInvalidLinkEndsNoSession() {
+        when(tokenQueryPort.findByToken("bad-token")).thenReturn(Optional.empty());
+
+        assertThrows(InvalidOrExpiredTokenException.class,
+                () -> service.resetPassword(new ResetPasswordCommand("bad-token", "newpassword")));
+
+        verifyNoInteractions(authSessions);
     }
 
     @Test

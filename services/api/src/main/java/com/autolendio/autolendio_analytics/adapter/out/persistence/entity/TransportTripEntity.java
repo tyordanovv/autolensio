@@ -35,6 +35,12 @@ public class TransportTripEntity {
     @Column(name = "free_spots", nullable = false)
     private int freeSpots;
 
+    @Column(name = "capacity", nullable = false)
+    private int capacity;
+
+    @Column(name = "active", nullable = false)
+    private boolean active;
+
     @Column(name = "price_per_car", precision = 10, scale = 2)
     private BigDecimal pricePerCar;
 

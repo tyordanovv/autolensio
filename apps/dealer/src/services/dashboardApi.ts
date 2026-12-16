@@ -2,6 +2,7 @@ import { DashboardOverviewItem, CarGenerationsResponse, CarDetailResponse, Confi
 import type { MarketDepth, MarketSignals } from '@/types/market';
 import { getAuthHeaders, authFetch } from '@/contexts/AuthContext';
 import { API_ROOT } from '@/lib/config';
+import type { SaveLoadRequest, TransportLoad } from '@/lib/transportLoads';
 
 const API_BASE = `${API_ROOT}/dashboard`;
 
@@ -524,4 +525,43 @@ export const fetchMarketDepth = async (): Promise<MarketDepth> => {
     throw new Error('Failed to fetch market depth');
   }
   return response.json();
+};
+
+// Loads ("заявки за превоз"): the dealer's own cars to move, seen by every carrier, those whose trips pass by first.
+const LOADS_BASE = `${API_ROOT}/transport/loads`;
+
+export const fetchTransportLoads = async (): Promise<TransportLoad[]> => {
+  const response = await authFetch(LOADS_BASE, {
+    headers: { ...getAuthHeaders(), 'ngrok-skip-browser-warning': 'true' },
+  });
+  if (!response.ok) throw new Error('Failed to fetch transport loads');
+  return response.json();
+};
+
+export const createTransportLoad = async (data: SaveLoadRequest): Promise<TransportLoad> => {
+  const response = await authFetch(LOADS_BASE, {
+    method: 'POST',
+    headers: { ...getAuthHeaders(), 'ngrok-skip-browser-warning': 'true' },
+    body: JSON.stringify(data),
+  });
+  if (!response.ok) throw new Error(await extractApiError(response));
+  return response.json();
+};
+
+/** "Намерих превоз": carriers stop seeing it; it stays in the dealer's list. */
+export const closeTransportLoad = async (id: number): Promise<TransportLoad> => {
+  const response = await authFetch(`${LOADS_BASE}/${id}/close`, {
+    method: 'POST',
+    headers: { ...getAuthHeaders(), 'ngrok-skip-browser-warning': 'true' },
+  });
+  if (!response.ok) throw new Error(await extractApiError(response));
+  return response.json();
+};
+
+export const deleteTransportLoad = async (id: number): Promise<void> => {
+  const response = await authFetch(`${LOADS_BASE}/${id}`, {
+    method: 'DELETE',
+    headers: { ...getAuthHeaders(), 'ngrok-skip-browser-warning': 'true' },
+  });
+  if (!response.ok) throw new Error(await extractApiError(response));
 };

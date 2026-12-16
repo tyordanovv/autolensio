@@ -4,6 +4,8 @@ export interface AuthResponse {
   token_type: string;
   user_id: string;
   email: string;
+  /** Carriers sign in at the carriers' app, not here. */
+  account_type?: 'DEALER' | 'CARRIER';
   created_at: string;
   /** Set only by email verification: where onboarding continues (e.g. "/garage?import=1"). */
   next_path?: string;

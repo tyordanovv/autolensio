@@ -30,9 +30,23 @@ import java.util.List;
 @Slf4j
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
+    /** Request attribute holding the access token's session id (null for tokens from before sessions). */
+    public static final String SESSION_ID_ATTRIBUTE = JwtAuthenticationFilter.class.getName() + ".sessionId";
+
     private final JwtTokenProvider jwtTokenProvider;
     private final CustomUserDetailsService userDetailsService;
     private final RecordUserActivityUseCase recordUserActivityUseCase;
+
+    /**
+     * Refresh and sign-out authenticate with the refresh token in their body. An access token sent
+     * along (usually an expired one: that is why the app is refreshing) must not answer them with a
+     * 401 before they run.
+     */
+    @Override
+    protected boolean shouldNotFilter(HttpServletRequest request) {
+        String path = request.getRequestURI();
+        return "/api/auth/refresh".equals(path) || "/api/auth/logout".equals(path);
+    }
 
     @Override
     protected void doFilterInternal(
@@ -72,6 +86,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             SecurityContextHolder.getContext().setAuthentication(authentication);
             recordUserActivityUseCase.recordActivity(userDetails.getUserId());
             request.setAttribute(RequestLoggingFilter.USER_ID_ATTRIBUTE, userDetails.getUserId());
+            request.setAttribute(SESSION_ID_ATTRIBUTE, claims.get(JwtTokenProvider.SESSION_ID_CLAIM, String.class));
 
             log.debug("JWT authenticated: email={}, plan={}, ip={}, method={}, path={}",
                     userDetails.getEmail(), userDetails.getPlanType(), ip, method, path);

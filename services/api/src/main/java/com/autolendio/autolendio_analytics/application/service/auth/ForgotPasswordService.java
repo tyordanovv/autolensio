@@ -38,7 +38,7 @@ public class ForgotPasswordService implements ForgotPasswordUseCase {
 
     private void sendResetEmail(User user, String rawToken) {
         try {
-            String link = appProperties.frontendUrl() + "/reset-password?token=" + rawToken;
+            String link = appProperties.frontendUrlFor(user) + "/reset-password?token=" + rawToken;
             EmailMessage message = emailTemplates.passwordResetRequest(
                     user.getEmail().value(), user.getFirstName(), link);
             emailNotificationPort.send(message);

@@ -16,6 +16,10 @@ import com.autolendio.autolendio_analytics.domain.exception.auth.InvalidGoogleTo
 import com.autolendio.autolendio_analytics.domain.model.auth.GoogleSignInResult;
 import com.autolendio.autolendio_analytics.domain.port.in.auth.GoogleSignInUseCase;
 import com.autolendio.autolendio_analytics.adapter.in.web.dto.request.auth.LoginRequest;
+import com.autolendio.autolendio_analytics.adapter.in.web.dto.request.auth.RefreshTokenRequest;
+import com.autolendio.autolendio_analytics.domain.exception.auth.InvalidRefreshTokenException;
+import com.autolendio.autolendio_analytics.domain.port.in.auth.AuthSessionUseCase;
+import com.autolendio.autolendio_analytics.infrastructure.security.JwtAuthenticationFilter;
 import com.autolendio.autolendio_analytics.adapter.in.web.dto.request.auth.RegisterRequest;
 import com.autolendio.autolendio_analytics.adapter.in.web.dto.request.auth.ResetPasswordRequest;
 import com.autolendio.autolendio_analytics.adapter.in.web.dto.response.auth.AuthResponse;
@@ -63,6 +67,7 @@ public class AuthController {
     private final ResetPasswordService resetPasswordUseCase;
     private final VerifyEmailService verifyEmailUseCase;
     private final GoogleSignInUseCase googleSignInUseCase;
+    private final AuthSessionUseCase authSessionUseCase;
 
     @PostMapping("/register")
     public ResponseEntity<?> register(@Valid @RequestBody RegisterRequest request, HttpServletRequest httpRequest) {
@@ -108,9 +113,7 @@ public class AuthController {
         try {
             AuthResult result = verifyEmailUseCase.verifyEmail(new VerifyEmailCommand(token));
             log.info("Email verified: userId={}, ip={}", result.userId(), ip);
-            return ResponseEntity.ok(AuthResponse.from(
-                    result.token(), result.expiresIn(), result.userId(), result.email(), result.accountType())
-                    .withNextPath(result.nextPath()));
+            return ResponseEntity.ok(AuthResponse.of(result));
         } catch (EmailAlreadyVerifiedException e) {
             log.info("Email verification link reused for an already verified account: ip={}", ip);
             return ResponseEntity.status(HttpStatus.CONFLICT)
@@ -132,8 +135,7 @@ public class AuthController {
 
             log.info("Login successful: email={}, userId={}, ip={}", authResult.email(), authResult.userId(), ip);
 
-            return ResponseEntity.ok(AuthResponse.from(
-                    authResult.token(), authResult.expiresIn(), authResult.userId(), authResult.email(), authResult.accountType()));
+            return ResponseEntity.ok(AuthResponse.of(authResult));
 
         } catch (EmailNotVerifiedException e) {
             log.warn("Login failed - email not verified: email={}, ip={}", request.email(), ip);
@@ -222,8 +224,33 @@ public class AuthController {
     }
 
     private static AuthResponse toResponse(AuthResult result) {
-        return AuthResponse.from(result.token(), result.expiresIn(), result.userId(), result.email(), result.accountType())
-                .withNextPath(result.nextPath());
+        return AuthResponse.of(result);
+    }
+
+    /**
+     * Swaps a refresh token for a new access token and a new refresh token. The apps call it when
+     * the access token runs out, so a session lasts as long as it is used. 401
+     * INVALID_REFRESH_TOKEN means the session is over: sign in again.
+     */
+    @PostMapping("/refresh")
+    public ResponseEntity<?> refresh(@Valid @RequestBody RefreshTokenRequest request, HttpServletRequest httpRequest) {
+        String ip = resolveClientIp(httpRequest);
+        try {
+            AuthResult result = authSessionUseCase.refresh(request.refreshToken());
+            log.info("Session refreshed: userId={}, ip={}", result.userId(), ip);
+            return ResponseEntity.ok(AuthResponse.of(result));
+        } catch (InvalidRefreshTokenException e) {
+            log.warn("Session refresh refused: reason={}, ip={}", e.getMessage(), ip);
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                    .body(ErrorResponse.of("INVALID_REFRESH_TOKEN", "The session has ended, sign in again"));
+        }
+    }
+
+    /** Ends the session the refresh token belongs to. Always 204: an unknown token is already signed out. */
+    @PostMapping("/logout")
+    public ResponseEntity<Void> logout(@Valid @RequestBody RefreshTokenRequest request) {
+        authSessionUseCase.signOut(request.refreshToken());
+        return ResponseEntity.noContent().build();
     }
 
     @PostMapping("/change-password")
@@ -238,7 +265,8 @@ public class AuthController {
             changePasswordUseCase.changePassword(new ChangePasswordCommand(
                     principal.getUserId(),
                     request.currentPassword(),
-                    request.newPassword()
+                    request.newPassword(),
+                    (String) httpRequest.getAttribute(JwtAuthenticationFilter.SESSION_ID_ATTRIBUTE)
             ));
             log.info("Change-password successful: email={}, ip={}", principal.getEmail(), ip);
             return ResponseEntity.ok().build();

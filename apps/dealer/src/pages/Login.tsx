@@ -8,12 +8,12 @@ import { Label } from '@/components/ui/label';
 import { Checkbox } from '@/components/ui/checkbox';
 import {
   Loader2, AlertCircle, Mail, Lock, User, Phone, Eye, EyeOff,
-  Building2, MapPin, Globe, ArrowLeft, MailCheck, Store,
+  Building2, MapPin, Globe, ArrowLeft, MailCheck, Store, Truck,
 } from 'lucide-react';
 import { useTranslation, Trans } from 'react-i18next';
 import { normalizeStorefrontUrl } from '@/lib/storefront';
 import { TERMS_VERSION, TERMS_PATH, PRIVACY_PATH } from '@/lib/legal';
-import { GOOGLE_CLIENT_ID } from '@/lib/config';
+import { CARRIER_APP_URL, GOOGLE_CLIENT_ID } from '@/lib/config';
 import GoogleSignInButton from '@/components/auth/GoogleSignInButton';
 import AuthFooter from '@/components/auth/AuthFooter';
 import { toast } from 'sonner';
@@ -50,6 +50,7 @@ const Login = ({ initialRegister = false }: { initialRegister?: boolean }) => {
   const [error, setError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string> | null>(null);
   const [emailNotVerified, setEmailNotVerified] = useState(false);
+  const [carrierAccount, setCarrierAccount] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [googleSignup, setGoogleSignup] = useState<GoogleSignup | null>(null);
 
@@ -74,6 +75,7 @@ const Login = ({ initialRegister = false }: { initialRegister?: boolean }) => {
     setError(null);
     setFieldErrors(null);
     setEmailNotVerified(false);
+    setCarrierAccount(false);
   };
 
   // Human-readable label for a backend validation field key
@@ -126,7 +128,10 @@ const Login = ({ initialRegister = false }: { initialRegister?: boolean }) => {
   const EMAIL_ERROR_CODES = ['EMAIL_ALREADY_EXISTS', 'EMAIL_REGISTERED_WITH_GOOGLE'];
 
   const handleAuthError = (err: unknown, registering: boolean) => {
-    if (err instanceof AuthApiError && err.code === 'EMAIL_NOT_VERIFIED') {
+    if (err instanceof AuthApiError && err.code === 'CARRIER_ACCOUNT') {
+      // Signed in correctly, just in the wrong app: point to the carriers' one instead.
+      setCarrierAccount(true);
+    } else if (err instanceof AuthApiError && err.code === 'EMAIL_NOT_VERIFIED') {
       setEmailNotVerified(true);
     } else if (err instanceof AuthApiError && err.code === 'GOOGLE_SIGNUP_EXPIRED') {
       // The signup token lived 30 minutes; the dealer has to go through Google once more.
@@ -365,6 +370,21 @@ const Login = ({ initialRegister = false }: { initialRegister?: boolean }) => {
                   <div className="flex items-start gap-3 p-4 rounded-lg bg-primary/10 border border-primary/20 text-foreground animate-fade-in">
                     <Mail className="w-5 h-5 flex-shrink-0 mt-0.5 text-primary" />
                     <div className="text-sm">{t('login.emailNotVerifiedNotice')}</div>
+                  </div>
+                )}
+
+                {carrierAccount && (
+                  <div role="status" className="flex items-start gap-3 p-4 rounded-lg bg-primary/10 border border-primary/20 text-foreground animate-fade-in">
+                    <Truck className="w-5 h-5 flex-shrink-0 mt-0.5 text-primary" aria-hidden="true" />
+                    <div className="text-sm">
+                      <div>{t('login.carrierAccount')}</div>
+                      <a
+                        href={`${CARRIER_APP_URL}/login`}
+                        className="mt-1 inline-block font-medium underline underline-offset-2 hover:opacity-80 text-primary"
+                      >
+                        {t('login.carrierAccountLink')}
+                      </a>
+                    </div>
                   </div>
                 )}
 

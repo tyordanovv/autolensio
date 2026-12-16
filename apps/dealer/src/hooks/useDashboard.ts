@@ -1,7 +1,8 @@
 import { useMemo } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import type { DashboardOverviewItem } from '@/types/dashboard';
-import { fetchDashboardOverview, fetchCarGenerations, fetchCarDetail, fetchUserProfile, completeOnboardingTour, CarDetailFilters, fetchAnalyticsConfigurations, createAnalyticsConfiguration, updateAnalyticsConfiguration, deleteAnalyticsConfiguration, CreateAnalyticsConfigurationRequest, fetchDealerCars, createDealerCar, updateDealerCar, SaveDealerCarRequest, startDealerImport, fetchImportStatus, fetchDealerImports, updateImportedOfferPurchasePrice, refreshImportedOffer, updateEmailPreferences, EmailPreferencesUpdate, fetchGarageBenchmarks, fetchMarketSignals, fetchMarketDepth } from '@/services/dashboardApi';
+import { fetchDashboardOverview, fetchCarGenerations, fetchCarDetail, fetchUserProfile, completeOnboardingTour, CarDetailFilters, fetchAnalyticsConfigurations, createAnalyticsConfiguration, updateAnalyticsConfiguration, deleteAnalyticsConfiguration, CreateAnalyticsConfigurationRequest, fetchDealerCars, createDealerCar, updateDealerCar, SaveDealerCarRequest, startDealerImport, fetchImportStatus, fetchDealerImports, updateImportedOfferPurchasePrice, refreshImportedOffer, updateEmailPreferences, EmailPreferencesUpdate, fetchGarageBenchmarks, fetchMarketSignals, fetchMarketDepth, fetchTransportLoads, createTransportLoad, closeTransportLoad, deleteTransportLoad } from '@/services/dashboardApi';
+import type { SaveLoadRequest } from '@/lib/transportLoads';
 
 export const useDashboardOverview = () => {
   return useQuery({
@@ -223,5 +224,38 @@ export const useMarketDepth = () => {
     queryKey: ['marketDepth'],
     queryFn: fetchMarketDepth,
     staleTime: 60 * 60 * 1000,
+  });
+};
+
+/** The dealer's own loads, open and closed. Short staleTime: the reveal count is the news here. */
+export const useTransportLoads = () => {
+  return useQuery({
+    queryKey: ['transportLoads'],
+    queryFn: fetchTransportLoads,
+    staleTime: 30 * 1000,
+  });
+};
+
+export const useCreateTransportLoad = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (data: SaveLoadRequest) => createTransportLoad(data),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['transportLoads'] }),
+  });
+};
+
+export const useCloseTransportLoad = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (id: number) => closeTransportLoad(id),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['transportLoads'] }),
+  });
+};
+
+export const useDeleteTransportLoad = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (id: number) => deleteTransportLoad(id),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['transportLoads'] }),
   });
 };

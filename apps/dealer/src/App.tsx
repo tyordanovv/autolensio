@@ -21,6 +21,7 @@ import Profile from "./pages/Profile";
 import SavedConfigs from "./pages/SavedConfigs";
 import MarketSignals from "./pages/MarketSignals";
 import Garage from "./pages/Garage";
+import Transport from "./pages/Transport";
 import NotFound from "./pages/NotFound";
 
 const queryClient = new QueryClient({
@@ -108,6 +109,14 @@ const App = () => (
               element={
                 <ProtectedRoute>
                   <Garage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/transport"
+              element={
+                <ProtectedRoute>
+                  <Transport />
                 </ProtectedRoute>
               }
             />

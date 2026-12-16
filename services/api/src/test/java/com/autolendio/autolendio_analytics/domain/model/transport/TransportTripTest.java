@@ -101,12 +101,61 @@ class TransportTripTest {
     }
 
     @Test
-    void isSearchableOnlyWithFreeSpotsAndAFutureOrTodayDeparture() {
+    void isSearchableOnlyWhenActiveWithFreeSpotsAndAFutureOrTodayDeparture() {
         TransportTrip trip = munichViennaSofia();
         LocalDate today = LocalDate.now();
 
         assertTrue(trip.isSearchable(today));
         assertFalse(trip.withFreeSpots(0).isSearchable(today));
         assertFalse(trip.isSearchable(trip.getDepartureDate().plusDays(1)));
+        assertFalse(trip.withActive(false).isSearchable(today));
+        assertTrue(trip.withActive(false).withActive(true).isSearchable(today));
+    }
+
+    @Test
+    void aNewTripIsActiveWithTheUsualTransporterUnlessToldOtherwise() {
+        TransportTrip trip = munichViennaSofia();
+
+        assertTrue(trip.isActive());
+        assertEquals(TransportTrip.DEFAULT_CAPACITY, trip.getCapacity());
+        assertEquals(10, create(10, null).getCapacity(), "more free spots than 8 means a bigger truck");
+        assertEquals(12, create(3, 12).getCapacity());
+    }
+
+    @Test
+    void rejectsACapacityOutOfRangeOrSmallerThanTheFreeSpots() {
+        assertThrows(IllegalArgumentException.class, () -> create(0, 0));
+        assertThrows(IllegalArgumentException.class, () -> create(2, TransportTrip.MAX_CAPACITY + 1));
+        assertThrows(IllegalArgumentException.class, () -> create(9, 8));
+    }
+
+    @Test
+    void freeSpotsCannotExceedTheCapacity() {
+        TransportTrip trip = create(3, 8);
+
+        assertEquals(8, trip.withFreeSpots(8).getFreeSpots());
+        assertThrows(IllegalArgumentException.class, () -> trip.withFreeSpots(9));
+    }
+
+    @Test
+    void anEditWithoutACapacityKeepsItAndGrowsItToTheFreeSpots() {
+        TransportTrip trip = create(3, 10);
+        List<TransportTrip.TripStop> stops = trip.getStops();
+
+        assertEquals(10, trip.edit(stops, trip.getDepartureDate(), 4, null).getCapacity());
+        assertEquals(12, trip.edit(stops, trip.getDepartureDate(), 12, null).getCapacity());
+        assertEquals(6, trip.edit(stops, trip.getDepartureDate(), 4, 6, null).getCapacity());
+    }
+
+    @Test
+    void anEditKeepsAPausedTripPaused() {
+        TransportTrip paused = munichViennaSofia().withActive(false);
+
+        assertFalse(paused.edit(paused.getStops(), paused.getDepartureDate(), 2, null).isActive());
+    }
+
+    private static TransportTrip create(int freeSpots, Integer capacity) {
+        return TransportTrip.create("carrier-1", List.of(stop("DE", "Мюнхен"), stop("BG", "София")),
+                LocalDate.now().plusDays(1), freeSpots, capacity, null);
     }
 }

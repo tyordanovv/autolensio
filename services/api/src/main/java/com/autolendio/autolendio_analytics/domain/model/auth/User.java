@@ -248,6 +248,34 @@ public class User {
                 .build();
     }
 
+    /**
+     * A carrier editing the company details dealers see on its trips. The "Проверена фирма" label
+     * vouches for one specific company, so a new name or ЕИК drops it until an admin checks again;
+     * a new city or phone keeps it. Spelling-only edits (case, spacing) count as the same company.
+     */
+    public User withCarrierCompany(String companyName, String companyCity, String companyEik, String phone) {
+        if (!isCarrier()) {
+            throw new IllegalStateException("Only carrier accounts have company details");
+        }
+        boolean sameCompany = sameText(this.companyName, companyName) && sameText(this.companyEik, companyEik);
+        return toBuilder()
+                .companyName(companyName)
+                .companyCity(companyCity)
+                .companyEik(companyEik)
+                .phone(phone)
+                .carrierVerified(carrierVerified && sameCompany)
+                .updatedAt(Instant.now())
+                .build();
+    }
+
+    private static boolean sameText(String a, String b) {
+        return normalizeText(a).equals(normalizeText(b));
+    }
+
+    private static String normalizeText(String value) {
+        return value == null ? "" : value.trim().replaceAll("\\s+", " ").toLowerCase(java.util.Locale.ROOT);
+    }
+
     public boolean isCarrier() {
         return accountType == AccountType.CARRIER;
     }

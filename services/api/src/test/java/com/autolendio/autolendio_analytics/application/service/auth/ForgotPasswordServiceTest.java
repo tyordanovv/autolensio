@@ -14,6 +14,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.time.Instant;
@@ -31,7 +32,9 @@ class ForgotPasswordServiceTest {
     @Mock private UserQueryPort userQueryPort;
     @Mock private PasswordResetTokenCommandPort tokenCommandPort;
     @Mock private EmailNotificationPort emailNotificationPort;
-    @Mock private AppProperties appProperties;
+    // Real values, so the tests see which app (dealer or carrier) a link opens.
+    @Spy private AppProperties appProperties =
+            new AppProperties("http://localhost:3000", "https://api.example.com", "v1", "http://localhost:8082");
     @Mock private EmailTemplates emailTemplates;
 
     @InjectMocks private ForgotPasswordService service;
@@ -53,7 +56,6 @@ class ForgotPasswordServiceTest {
         User u = user("u-1", "alice@example.com", "Alice");
         when(userQueryPort.findByEmail("alice@example.com")).thenReturn(Optional.of(u));
         when(tokenCommandPort.save(any())).thenAnswer(inv -> inv.getArgument(0));
-        when(appProperties.frontendUrl()).thenReturn("http://localhost:3000");
         when(emailTemplates.passwordResetRequest(anyString(), anyString(), anyString()))
                 .thenAnswer(inv -> new EmailMessage(inv.getArgument(0), "subj", "link: " + inv.getArgument(2)));
 
@@ -65,6 +67,21 @@ class ForgotPasswordServiceTest {
         EmailMessage sent = captor.getValue();
         assertEquals("alice@example.com", sent.to());
         assertTrue(sent.htmlBody().contains("http://localhost:3000"));
+    }
+
+    @Test
+    void carrierResetLinkOpensTheCarrierApp() {
+        User carrier = user("c-1", "bob@example.com", "Bob").toBuilder().accountType(User.AccountType.CARRIER).build();
+        when(userQueryPort.findByEmail("bob@example.com")).thenReturn(Optional.of(carrier));
+        when(tokenCommandPort.save(any())).thenAnswer(inv -> inv.getArgument(0));
+        when(emailTemplates.passwordResetRequest(anyString(), anyString(), anyString()))
+                .thenAnswer(inv -> new EmailMessage(inv.getArgument(0), "subj", "link: " + inv.getArgument(2)));
+
+        service.forgotPassword(new ForgotPasswordCommand("bob@example.com"));
+
+        ArgumentCaptor<EmailMessage> captor = ArgumentCaptor.forClass(EmailMessage.class);
+        verify(emailNotificationPort).send(captor.capture());
+        assertTrue(captor.getValue().htmlBody().contains("link: http://localhost:8082/reset-password?token="));
     }
 
     @Test
@@ -81,7 +98,6 @@ class ForgotPasswordServiceTest {
         User u = user("u-1", "alice@example.com", "Alice");
         when(userQueryPort.findByEmail("alice@example.com")).thenReturn(Optional.of(u));
         when(tokenCommandPort.save(any())).thenAnswer(inv -> inv.getArgument(0));
-        when(appProperties.frontendUrl()).thenReturn("http://localhost:3000");
         doThrow(new RuntimeException("SMTP down")).when(emailNotificationPort).send(any());
 
         assertDoesNotThrow(() -> service.forgotPassword(new ForgotPasswordCommand("alice@example.com")));

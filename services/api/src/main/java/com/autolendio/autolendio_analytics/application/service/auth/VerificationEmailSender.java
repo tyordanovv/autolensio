@@ -25,7 +25,7 @@ public class VerificationEmailSender {
         tokenCommandPort.save(token);
 
         try {
-            String link = appProperties.frontendUrl() + "/verify-email?token=" + token.getToken();
+            String link = appProperties.frontendUrlFor(user) + "/verify-email?token=" + token.getToken();
             emailNotificationPort.send(
                     emailTemplates.emailVerification(user, link));
             log.info("Verification email dispatched: userId={}", user.getId().value());

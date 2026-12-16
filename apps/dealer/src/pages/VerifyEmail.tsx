@@ -5,8 +5,9 @@ import { useAuth, AuthApiError } from '@/contexts/AuthContext';
 import { Button } from '@/components/ui/button';
 import { Loader2, CheckCircle2, AlertCircle } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { CARRIER_APP_URL } from '@/lib/config';
 
-type Status = 'verifying' | 'success' | 'already' | 'error';
+type Status = 'verifying' | 'success' | 'already' | 'carrier' | 'error';
 
 const VerifyEmail = () => {
   const { t } = useTranslation();
@@ -30,6 +31,11 @@ const VerifyEmail = () => {
       })
       .catch((err) => {
         if (cancelled) return;
+        if (err instanceof AuthApiError && err.code === 'CARRIER_ACCOUNT') {
+          // Verified all the same; the account just belongs in the carriers' app.
+          setStatus('carrier');
+          return;
+        }
         // A second click on the same link (or opening it on another device) is not a failure.
         setStatus(err instanceof AuthApiError && err.code === 'EMAIL_ALREADY_VERIFIED' ? 'already' : 'error');
       });
@@ -82,6 +88,17 @@ const VerifyEmail = () => {
                 <Link to={isAuthenticated ? '/' : '/login'}>
                   {isAuthenticated ? t('verifyEmail.continue') : t('verifyEmail.signIn')}
                 </Link>
+              </Button>
+            </>
+          )}
+
+          {status === 'carrier' && (
+            <>
+              <CheckCircle2 className="w-10 h-10 mx-auto text-green-500" />
+              <p className="text-foreground font-medium">{t('verifyEmail.success')}</p>
+              <p className="text-sm text-muted-foreground">{t('verifyEmail.carrier')}</p>
+              <Button asChild className="w-full h-11 mt-2">
+                <a href={`${CARRIER_APP_URL}/login`}>{t('verifyEmail.toCarrierApp')}</a>
               </Button>
             </>
           )}

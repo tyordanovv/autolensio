@@ -132,6 +132,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, [queryClient]);
 
   const startSession = useCallback((authResponse: AuthResponse) => {
+    // A carrier's token would only meet 403s from the dealer API: their trips live in the
+    // carriers' app, which the login and verify pages link to on this code.
+    if (authResponse.account_type === 'CARRIER') {
+      throw new AuthApiError('This is a carrier account', 'CARRIER_ACCOUNT');
+    }
     const { token, user } = persistAuth(authResponse);
     sessionExpiryHandled = false;
     setToken(token);

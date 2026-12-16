@@ -249,6 +249,25 @@ transporters → per-lead referral fee. ~2 weeks of build, no logistics operatio
 generate real volume, *then* consider carrier-side empty-leg capacity as a separate product
 or spin-out. Do not build it on faith.
 
+**Decision, 2026-12:** the carrier side is being built after all, as a board and nothing
+more. Carriers get their own app, `apps/carrier` at tovar.autolensio.com: they post trips
+(route as ordered stops, date, free spots, optional price per car) and keep the free spots
+current. Dealers will search those trips by country pair and reveal a carrier's contact
+(`/api/transport/trips`, already in the API); the deal itself happens off-platform. No
+booking, payments, tracking or ratings. Not live for dealers yet: the dealer-side search
+screen and the loads board ("Товари") come next, and the landing page keeps labelling
+transport "Скоро" until dealers can search. Judge it the way this section asks, on evidence:
+`transport_contact_reveals` counts every contact a dealer asks for.
+
+**Update, 2026-12-15:** the loads board came before the dealer search. Dealers post a car to
+move from the dealer app (`/transport`: city and country at both ends, a pickup window, the
+car, an optional price per car) and close it with "Намерих превоз"; carriers see under
+Заявки only the loads that fit one of their own upcoming trips with free spots (pickup country
+before delivery country on the route, departure from three days before the window to its last
+day) and reveal the dealer's contact. Still no booking or payments, and no alerts yet. Dealers
+still cannot search trips. The evidence now has two counters: `transport_contact_reveals`
+(dealers asking carriers) and `transport_load_contact_reveals` (carriers asking dealers).
+
 ---
 
 ## 5. Phased build plan

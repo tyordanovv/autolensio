@@ -23,7 +23,7 @@ docker-compose up -d
 ./mvnw clean package -DskipTests && docker build -t autolendio-analytics .
 ```
 
-Tests use Testcontainers for integration tests (`CarOfferRepositoryIT`) — no manual DB setup needed for those.
+Integration tests (`*IT`, e.g. `CarOfferRepositoryIT`, `TransportTripPersistenceIT`) use Testcontainers, so they need Docker but no manual DB setup. **`./mvnw test` does not run them**: there is no failsafe plugin, and surefire's defaults only pick up `*Test`/`*Tests`. Run them by name: `./mvnw test -Dtest='*IT' -Dsurefire.failIfNoSpecifiedTests=false`. The deploy workflow builds with `-DskipTests`, so nothing runs them in CI either.
 
 ## Architecture
 
@@ -43,12 +43,14 @@ HTTP → adapter/in/web/controller → application/service → domain → adapte
 
 ### Security
 
-- Stateless JWT auth, HMAC-SHA. Token has a 24-hour expiry by default (`app.jwt.expiration`, 86400000 ms).
+- Stateless JWT auth, HMAC-SHA. The access token has a 24-hour expiry by default (`app.jwt.expiration`, 86400000 ms); a refresh token renews it (next point).
+- **Sessions and refresh tokens** (`AuthSessionService`): every sign-in (password, Google, email verification) starts a session. The access token carries its id in the `sid` claim and the response adds an opaque `refresh_token`. `POST /api/auth/refresh {refreshToken}` swaps it for a new pair (401 `INVALID_REFRESH_TOKEN` once the session is over), `POST /api/auth/logout {refreshToken}` ends the session (always 204). `JwtAuthenticationFilter` skips both, so the expired access token an app sends along can't 401 them. Only the SHA-256 of a refresh token is stored (`auth_refresh_tokens`, V44). Each one works once: a rotated token is still honoured for `app.jwt.refresh.reuse-grace-seconds` (60: two tabs renewing together), and reusing it after that revokes the whole session, because a copy was replayed. A session lives `idle-days` past its last renewal (60, env `JWT_REFRESH_IDLE_DAYS`) and never longer than `max-days` from sign-in (365, env `JWT_REFRESH_MAX_DAYS`). Changing the password ends the account's other sessions (this one is the request's `sid`), a password reset ends all of them, and `AuthSessionCleanupJob` deletes expired rows nightly (04:40 Sofia). The carrier app renews silently; the dealer app ignores `refresh_token` for now.
 - Public endpoints: `/api/auth/**`, `GET /api/public/email-tracking/**` (email open-tracking pixel), `POST /api/public/email-tracking/*/click` (email click beacon), `/api/public/email-preferences` + `POST .../unsubscribe` (token-based preferences and RFC 8058 one-click unsubscribe), `POST /api/public/consumer-reports/**`, `GET /api/v1/car-generations`, `/actuator/health`, `OPTIONS /**`.
 - Every authenticated request also touches `users.last_seen_at` through `UserActivityService` (in-memory throttle, at most one targeted UPDATE per user per hour). That is the activity field; `last_login_at` only moves on an explicit login.
 - Every request validates JWT and reloads `CustomUserDetails` (user + plan from DB).
 - **Google sign-in** (`GoogleSignInService`): `POST /api/auth/google` takes a Google Identity Services ID token, verified locally by `GoogleIdTokenVerifierAdapter` (Google's JWKS through `OutboundHttpClients`, audience = `app.google.client-id`, env `GOOGLE_CLIENT_ID`; empty = off, 503). It matches `users.google_subject` first, then email case-insensitively (linking on first use), else returns `REGISTRATION_REQUIRED` with a 30-minute signup token; `POST /api/auth/google/register` completes it with the normal profile fields and creates a verified account with **no password** (`password_hash` is nullable since V43; `User.hasPassword()`). Linking an *unverified* account drops its password, because nobody proved the inbox it was registered with (pre-hijack defence). The signup token is signed with a key derived from the JWT secret, never the session key, so it can't pass as a session. Google-only accounts get 401 `GOOGLE_SIGN_IN_REQUIRED` on password login and set a password through forgot-password.
-- Authorities: `ROLE_USER`, `PLAN_<type>` (FREE/BASIC/PREMIUM/ENTERPRISE), `ROLE_ADMIN` (for emails in `security.admin-emails`).
+- Authorities: `ROLE_USER`, `ROLE_DEALER` or `ROLE_CARRIER` (from `users.account_type`), `PLAN_<type>` (FREE/BASIC/PREMIUM/ENTERPRISE), `ROLE_ADMIN` (for emails in `security.admin-emails`).
+- **Dealer product gate:** `SecurityConfig.DEALER_API` (`/api/dashboard`, `/api/cars`, `/api/analytics-configurations`, `/api/dealer`, `/api/market`, `/api/system`) needs `DEALER` or `ADMIN`, so carrier tokens get 403 there. `/api/carrier/**` is carrier only and `/api/transport/**` dealer only (method security). Details in `transport.md`.
 - CORS allows all origins; credentials disabled.
 
 ### Database
@@ -70,7 +72,8 @@ In-memory `ConcurrentMapCacheManager` (no TTL) with 2 caches on the raw-offer qu
 Each is detailed in its rule file; these are the ones that bite from anywhere in the codebase.
 
 - **Every `users` column goes through the `User` domain model and both `UserEntityMapper` directions**, or ordinary saves (every login) write it back as NULL (`users.md`).
-- **Contracts with other apps — change both sides together:** `StorefrontUrls.normalize` ↔ scraper `normalize_storefront_url` (parsers.py, still in the `autolensio-scraper` repo); `StorefrontUrls.isStorefront` ↔ scraper `STOREFRONT_URL_PATTERN`; `app.legal-terms-version` ↔ dealer app `TERMS_VERSION` (`apps/dealer/src/lib/legal.ts`); `app.google.client-id` ↔ dealer app `VITE_GOOGLE_CLIENT_ID` (`apps/dealer/.env`, same OAuth client id).
+- **Contracts with other apps — change both sides together:** `StorefrontUrls.normalize` ↔ scraper `normalize_storefront_url` (parsers.py, still in the `autolensio-scraper` repo); `StorefrontUrls.isStorefront` ↔ scraper `STOREFRONT_URL_PATTERN`; `app.legal-terms-version` ↔ dealer app `TERMS_VERSION` (`apps/dealer/src/lib/legal.ts`) ↔ carrier app `TERMS_VERSION` (`apps/carrier/src/lib/legal.ts`); `app.google.client-id` ↔ dealer app `VITE_GOOGLE_CLIENT_ID` (`apps/dealer/.env`, same OAuth client id); `SupportedCountries` ↔ carrier app `SUPPORTED_COUNTRIES` ↔ dealer app `TRANSPORT_COUNTRIES` (`apps/dealer/src/lib/transportLoads.ts`, pinned by its test); `app.carrier-frontend-url` + `/verify-email`, `/reset-password` ↔ the carrier app's routes. `apps/carrier/src/test/contracts.test.ts` checks the carrier side of these.
+- **A new dealer-product path goes into `SecurityConfig.DEALER_API`**, or carrier accounts can call it (`transport.md`).
 - **One statistics path.** The consumer report and the garage benchmark both use `ComparableSliceResolver` / `MarketPriceBandResolver` / `MarketAgingResolver`; never compute a second band or aging verdict elsewhere (`comparables.md`).
 - **`trackQuery()` is only for user-initiated model queries.** Garage benchmarks, МВР registrations and market signals are not metered (`analytics-stats.md`).
 - **МВР first registrations are never "sales"**, and are model level only — never mixed into a generation's scraped stats (`govdata.md`).
@@ -80,7 +83,7 @@ Each is detailed in its rule file; these are the ones that bite from anywhere in
 
 ## Key configuration
 
-All runtime knobs in `src/main/resources/application.yml`. Environment variable overrides: `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USERNAME`, `DB_PASSWORD`. JWT secret via `app.jwt.secret` (must be ≥32 chars in production). Admin emails via `security.admin-emails` list. `app.notifications.new-registration-recipients` (env `NEW_REGISTRATION_RECIPIENTS`, comma-separated) is the internal team list alerted on every registration by `RegistrationNotificationSender` — separate from `security.admin-emails`, which grants `ROLE_ADMIN`.
+All runtime knobs in `src/main/resources/application.yml`. Environment variable overrides: `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USERNAME`, `DB_PASSWORD`. JWT secret via `app.jwt.secret` (must be ≥32 chars in production). `app.frontend-url` is the dealer app and `app.carrier-frontend-url` (env `APP_CARRIER_FRONTEND_URL`, default `https://tovar.autolensio.com`) the carrier app; `AppProperties.frontendUrlFor(user)` picks the one an email link should open. Admin emails via `security.admin-emails` list. `app.notifications.new-registration-recipients` (env `NEW_REGISTRATION_RECIPIENTS`, comma-separated) is the internal team list alerted on every registration by `RegistrationNotificationSender` — separate from `security.admin-emails`, which grants `ROLE_ADMIN`.
 
 Subsystem knobs are documented with their subsystem: `app.scraper.*` (`scraper.md`), `app.mail.*` / `app.lifecycle.*` (`email.md`), `app.govdata.*` (`govdata.md`), `app.market-signals.*` / `analytics.market-signals.*` (`market-signals.md`), `analytics.usage.*` (`analytics-stats.md`), `analytics.garage.*` / `analytics.aging.*` (`dealer-garage.md`, `comparables.md`).
 
@@ -114,6 +117,12 @@ Production overrides in `application-prod.yml` — the placeholder `<HOST>/<PORT
 | `EmailTrackingController` | `/api/public/email-tracking` | Public (tracking pixel) |
 | `ConsumerReportController` | `/api/public/consumer-reports` | Public (landing-page lead form) |
 | `EmailPreferencesController` | `/api/public/email-preferences` | Public (unsubscribe-token link) |
+| `CarrierTripController` | `/api/carrier/trips` | Carrier only (own trips; `PATCH /{id}/free-spots`, `PATCH /{id}/active` pauses) |
+| `CarrierProfileController` | `/api/carrier/profile` | Carrier only |
+| `TransportSearchController` | `/api/transport/trips` | Dealer only (search, `POST /{id}/contact`) |
+| `DealerLoadController` | `/api/transport/loads` | Dealer only (own loads; `POST /{id}/close`) |
+| `CarrierLoadController` | `/api/carrier/loads` | Carrier only (`?scope=routes`, the default: loads that fit the carrier's trips; `?scope=all`: every open load; `POST /{id}/contact`) |
+| `AdminCarrierController` | `/api/admin/carriers` | Admin only (`PATCH /{userId}/verified`) |
 
 ## Subsystem rules (`.claude/rules/`)
 
@@ -130,4 +139,5 @@ Production overrides in `application-prod.yml` — the placeholder `<HOST>/<PORT
 | `crm.md` | Admin CRM notes and "last contacted" |
 | `email.md` | Consent and terms, campaigns, unsubscribe, email layout/voice/categories, lifecycle emails |
 | `users.md` | `users` ↔ `User` model mapping invariant |
+| `transport.md` | Carrier accounts and the role gate, trips and stops, loads and trip matching, dealer route search, contact reveals, carrier email links |
 | `observability.md` | Trace ids, request log, job and outbound-call logging, keeping the trace across threads |

@@ -52,7 +52,7 @@ public class ManageTripService implements ManageTripUseCase {
     public TripView createTrip(SaveTripCommand command) {
         TransportTrip saved = commandPort.save(TransportTrip.create(
                 command.carrierId(), toStops(command.stops()), command.departureDate(),
-                command.freeSpots(), command.pricePerCar()));
+                command.freeSpots(), command.capacity(), command.pricePerCar()));
 
         log.info("Carrier '{}' created trip {} ({} stops, departs {})",
                 command.carrierId(), saved.getId(), saved.getStops().size(), saved.getDepartureDate());
@@ -66,7 +66,8 @@ public class ManageTripService implements ManageTripUseCase {
         TransportTrip existing = loadOwned(tripId, command.carrierId());
 
         TransportTrip saved = commandPort.save(existing.edit(
-                toStops(command.stops()), command.departureDate(), command.freeSpots(), command.pricePerCar()));
+                toStops(command.stops()), command.departureDate(), command.freeSpots(), command.capacity(),
+                command.pricePerCar()));
 
         log.info("Carrier '{}' updated trip {}", command.carrierId(), tripId);
 
@@ -91,6 +92,17 @@ public class ManageTripService implements ManageTripUseCase {
         TransportTrip saved = commandPort.save(existing.withFreeSpots(freeSpots));
 
         log.info("Carrier '{}' set trip {} free spots to {}", carrierId, tripId, freeSpots);
+
+        return toView(saved, userQueryPort.findById(carrierId).orElse(null),
+                contactRevealPort.countByTripId(tripId), false);
+    }
+
+    @Transactional
+    @Override
+    public TripView setActive(Long tripId, String carrierId, boolean active) {
+        TransportTrip saved = commandPort.save(loadOwned(tripId, carrierId).withActive(active));
+
+        log.info("Carrier '{}' {} trip {}", carrierId, active ? "resumed" : "paused", tripId);
 
         return toView(saved, userQueryPort.findById(carrierId).orElse(null),
                 contactRevealPort.countByTripId(tripId), false);
@@ -129,6 +141,8 @@ public class ManageTripService implements ManageTripUseCase {
                 stops,
                 trip.getDepartureDate(),
                 trip.getFreeSpots(),
+                trip.getCapacity(),
+                trip.isActive(),
                 trip.getPricePerCar(),
                 contactRevealCount,
                 trip.getCreatedAt(),

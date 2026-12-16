@@ -33,6 +33,7 @@ class ChangePasswordServiceTest {
     @Mock private PasswordEncoder passwordEncoder;
     @Mock private EmailNotificationPort emailNotificationPort;
     @Mock private EmailTemplates emailTemplates;
+    @Mock private AuthSessionService authSessions;
 
     @InjectMocks private ChangePasswordService service;
 
@@ -79,6 +80,29 @@ class ChangePasswordServiceTest {
 
         verify(userQueryPort, never()).save(any());
         verifyNoInteractions(emailNotificationPort);
+    }
+
+    @Test
+    void endsEveryOtherSessionButKeepsTheDeviceThatChangedIt() {
+        when(userQueryPort.findById("u-1")).thenReturn(Optional.of(user("u-1", "john@example.com", "John")));
+        when(passwordEncoder.matches(eq("old"), anyString())).thenReturn(true);
+        when(passwordEncoder.encode("new")).thenReturn(NEW_HASH);
+        when(userQueryPort.save(any())).thenAnswer(inv -> inv.getArgument(0));
+
+        service.changePassword(new ChangePasswordCommand("u-1", "old", "new", "session-1"));
+
+        verify(authSessions).endOtherSessions("u-1", "session-1");
+    }
+
+    @Test
+    void aWrongCurrentPasswordEndsNoSession() {
+        when(userQueryPort.findById("u-1")).thenReturn(Optional.of(user("u-1", "john@example.com", "John")));
+        when(passwordEncoder.matches(eq("wrong"), anyString())).thenReturn(false);
+
+        assertThrows(InvalidCurrentPasswordException.class,
+                () -> service.changePassword(new ChangePasswordCommand("u-1", "wrong", "new", "session-1")));
+
+        verifyNoInteractions(authSessions);
     }
 
     @Test

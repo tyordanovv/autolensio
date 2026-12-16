@@ -18,6 +18,11 @@ import java.util.List;
 @Builder(toBuilder = true)
 public class TransportTrip {
 
+    /** The usual two-deck car transporter: what a trip carries when the carrier did not say. */
+    public static final int DEFAULT_CAPACITY = 8;
+    /** The largest rigs (a truck with a trailer) carry 10 to 12; this leaves room for a pair. */
+    public static final int MAX_CAPACITY = 20;
+
     Long id;
     /** The carrier (a CARRIER-account user id) who posted this trip. */
     String carrierId;
@@ -25,6 +30,13 @@ public class TransportTrip {
     List<TripStop> stops;
     LocalDate departureDate;
     int freeSpots;
+    /** Cars the transporter carries in all; {@code freeSpots} never exceeds it. */
+    int capacity;
+    /**
+     * False while the carrier has paused the trip: it stays theirs, but matches no loads and is
+     * left out of dealer search ({@link #isSearchable}).
+     */
+    boolean active;
     /** Null means the carrier did not state a price ("по договаряне" / negotiable in the UI). */
     BigDecimal pricePerCar;
     Instant createdAt;
@@ -32,9 +44,20 @@ public class TransportTrip {
 
     public record TripStop(int position, String countryCode, String city) {}
 
+    /** A trip whose truck size was not given: {@link #DEFAULT_CAPACITY}, or its free spots if more. */
     public static TransportTrip create(String carrierId, List<TripStop> stops, LocalDate departureDate,
                                         int freeSpots, BigDecimal pricePerCar) {
-        validate(stops, departureDate, freeSpots, pricePerCar);
+        return create(carrierId, stops, departureDate, freeSpots, null, pricePerCar);
+    }
+
+    /**
+     * @param capacity the transporter's size; null when the client did not send one (an app from
+     *                 before V46), which means {@link #DEFAULT_CAPACITY} or the free spots if more
+     */
+    public static TransportTrip create(String carrierId, List<TripStop> stops, LocalDate departureDate,
+                                        int freeSpots, Integer capacity, BigDecimal pricePerCar) {
+        int resolvedCapacity = capacity != null ? capacity : Math.max(DEFAULT_CAPACITY, freeSpots);
+        validate(stops, departureDate, freeSpots, resolvedCapacity, pricePerCar);
 
         Instant now = Instant.now();
         return TransportTrip.builder()
@@ -42,19 +65,30 @@ public class TransportTrip {
                 .stops(normalize(stops))
                 .departureDate(departureDate)
                 .freeSpots(freeSpots)
+                .capacity(resolvedCapacity)
+                .active(true)
                 .pricePerCar(pricePerCar)
                 .createdAt(now)
                 .updatedAt(now)
                 .build();
     }
 
+    /** An edit that leaves the truck size as it was (grown to the free spots if they are more). */
     public TransportTrip edit(List<TripStop> stops, LocalDate departureDate, int freeSpots, BigDecimal pricePerCar) {
-        validate(stops, departureDate, freeSpots, pricePerCar);
+        return edit(stops, departureDate, freeSpots, null, pricePerCar);
+    }
+
+    /** {@code capacity} null keeps the current one, grown to {@code freeSpots} if that is more. Keeps {@link #active}. */
+    public TransportTrip edit(List<TripStop> stops, LocalDate departureDate, int freeSpots, Integer capacity,
+                              BigDecimal pricePerCar) {
+        int resolvedCapacity = capacity != null ? capacity : Math.max(this.capacity, freeSpots);
+        validate(stops, departureDate, freeSpots, resolvedCapacity, pricePerCar);
 
         return toBuilder()
                 .stops(normalize(stops))
                 .departureDate(departureDate)
                 .freeSpots(freeSpots)
+                .capacity(resolvedCapacity)
                 .pricePerCar(pricePerCar)
                 .updatedAt(Instant.now())
                 .build();
@@ -65,8 +99,22 @@ public class TransportTrip {
         if (freeSpots < 0) {
             throw new IllegalArgumentException("Free spots cannot be negative");
         }
+        if (freeSpots > capacity) {
+            throw new IllegalArgumentException("Free spots cannot exceed the transporter's " + capacity + " places");
+        }
         return toBuilder()
                 .freeSpots(freeSpots)
+                .updatedAt(Instant.now())
+                .build();
+    }
+
+    /** "Активен" on the trip card: pausing keeps every detail, it only takes the trip off the board. */
+    public TransportTrip withActive(boolean active) {
+        if (this.active == active) {
+            return this;
+        }
+        return toBuilder()
+                .active(active)
                 .updatedAt(Instant.now())
                 .build();
     }
@@ -93,11 +141,13 @@ public class TransportTrip {
         return false;
     }
 
+    /** Active, a free spot left and not yet departed: dealer search and load matching both start here. */
     public boolean isSearchable(LocalDate today) {
-        return freeSpots > 0 && !departureDate.isBefore(today);
+        return active && freeSpots > 0 && !departureDate.isBefore(today);
     }
 
-    private static void validate(List<TripStop> stops, LocalDate departureDate, int freeSpots, BigDecimal pricePerCar) {
+    private static void validate(List<TripStop> stops, LocalDate departureDate, int freeSpots, int capacity,
+                                 BigDecimal pricePerCar) {
         if (stops == null || stops.size() < 2) {
             throw new IllegalArgumentException("A trip needs at least a departure and a destination stop");
         }
@@ -114,6 +164,12 @@ public class TransportTrip {
         }
         if (freeSpots < 0) {
             throw new IllegalArgumentException("Free spots cannot be negative");
+        }
+        if (capacity < 1 || capacity > MAX_CAPACITY) {
+            throw new IllegalArgumentException("A transporter carries between 1 and " + MAX_CAPACITY + " cars");
+        }
+        if (freeSpots > capacity) {
+            throw new IllegalArgumentException("Free spots cannot exceed the transporter's " + capacity + " places");
         }
         if (pricePerCar != null && pricePerCar.signum() < 0) {
             throw new IllegalArgumentException("Price per car cannot be negative");

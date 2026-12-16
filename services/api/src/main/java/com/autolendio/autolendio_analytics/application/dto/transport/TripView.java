@@ -23,6 +23,8 @@ public record TripView(
         List<TripStopView> stops,
         LocalDate departureDate,
         int freeSpots,
+        int capacity,
+        boolean active,
         BigDecimal pricePerCar,
         Long contactRevealCount,
         Instant createdAt,

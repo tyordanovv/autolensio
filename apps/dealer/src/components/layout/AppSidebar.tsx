@@ -1,4 +1,4 @@
-import { LayoutDashboard, BarChart3, LogOut, Globe, Bookmark, UserCircle, Car, Radar, Sun, Moon, HelpCircle, ChevronsUpDown } from 'lucide-react';
+import { LayoutDashboard, BarChart3, LogOut, Globe, Bookmark, UserCircle, Car, Radar, Sun, Moon, HelpCircle, ChevronsUpDown, Truck } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { NavLink } from '@/components/NavLink';
 import { useAuth } from '@/contexts/AuthContext';
@@ -49,6 +49,7 @@ export function AppSidebar() {
     { title: t('nav.advancedAnalytics'), url: '/analytics', icon: BarChart3 },
     { title: t('nav.savedConfigs'), url: '/saved-configs', icon: Bookmark },
     { title: t('nav.garage'), url: '/garage', icon: Car },
+    { title: t('nav.transport'), url: '/transport', icon: Truck },
     { title: t('nav.marketSignals'), url: '/market-signals', icon: Radar },
     { title: t('nav.profile'), url: '/profile', icon: UserCircle },
   ];

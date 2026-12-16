@@ -39,7 +39,7 @@ class VerificationReminderServiceTest {
     private final EmailTemplates templates = mock(EmailTemplates.class);
 
     private final VerificationReminderService service = new VerificationReminderService(userQueryPort,
-            tokenCommandPort, logPort, sender, templates, new AppProperties("https://app", "https://api", "v1"));
+            tokenCommandPort, logPort, sender, templates, new AppProperties("https://app", "https://api", "v1", "https://carrier"));
 
     private static User registered(Duration ago, boolean verified) {
         return User.builder()
@@ -65,6 +65,16 @@ class VerificationReminderServiceTest {
         verify(tokenCommandPort).save(any());
         verify(templates).verificationReminder(any(), startsWith("https://app/verify-email?token="), eq(1));
         verify(sender).send(any(), eq(LifecycleEmail.Type.VERIFICATION_REMINDER), eq("1"), eq(MSG));
+    }
+
+    @Test
+    void carrierRemindersLinkToTheCarrierApp() {
+        User carrier = registered(Duration.ofHours(26), false).toBuilder().accountType(User.AccountType.CARRIER).build();
+        when(userQueryPort.findAll()).thenReturn(List.of(carrier));
+
+        service.sendVerificationReminders();
+
+        verify(templates).verificationReminder(any(), startsWith("https://carrier/verify-email?token="), eq(1));
     }
 
     @Test

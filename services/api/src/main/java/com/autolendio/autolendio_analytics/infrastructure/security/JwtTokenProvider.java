@@ -32,17 +32,26 @@ public class JwtTokenProvider {
         return Keys.hmacShaKeyFor(jwtSecret.getBytes(StandardCharsets.UTF_8));
     }
 
+    /** The session (AuthSessionService) an access token belongs to, so a password change can keep it. */
+    public static final String SESSION_ID_CLAIM = "sid";
+
     public String generateToken(User user) {
-        return Jwts.builder()
+        return generateToken(user, null);
+    }
+
+    public String generateToken(User user, String sessionId) {
+        JwtBuilder builder = Jwts.builder()
                 .subject(user.getEmail().value())
                 .issuer(jwtIssuer)
                 .issuedAt(new Date())
                 .expiration(new Date(System.currentTimeMillis() + jwtExpirationMs))
                 .claim("userId", user.getId().value())
                 .claim("email", user.getEmail().value())
-                .claim("role", "DEALER")
-                .signWith(getSigningKey())
-                .compact();
+                .claim("role", "DEALER");
+        if (sessionId != null) {
+            builder.claim(SESSION_ID_CLAIM, sessionId);
+        }
+        return builder.signWith(getSigningKey()).compact();
     }
 
     public long getExpirationTime() {

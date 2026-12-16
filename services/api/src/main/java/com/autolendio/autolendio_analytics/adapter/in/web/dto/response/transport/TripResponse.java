@@ -17,6 +17,10 @@ public record TripResponse(
         @JsonFormat(pattern = "yyyy-MM-dd", shape = JsonFormat.Shape.STRING)
         LocalDate departureDate,
         int freeSpots,
+        /** Cars the transporter carries in all; freeSpots never exceeds it. */
+        int capacity,
+        /** False while the carrier has paused the trip (no loads match it, dealers don't find it). */
+        boolean active,
         /** Null means the carrier did not state a price ("по договаряне" / negotiable). */
         BigDecimal pricePerCar,
         /** How many dealers revealed this trip's contact. Only populated on the carrier's own list. */
@@ -35,6 +39,8 @@ public record TripResponse(
                 view.stops().stream().map(TripStopResponse::from).toList(),
                 view.departureDate(),
                 view.freeSpots(),
+                view.capacity(),
+                view.active(),
                 view.pricePerCar(),
                 view.contactRevealCount(),
                 view.createdAt(),

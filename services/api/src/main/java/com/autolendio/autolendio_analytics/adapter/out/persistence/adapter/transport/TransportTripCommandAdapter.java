@@ -21,7 +21,9 @@ public class TransportTripCommandAdapter implements TransportTripCommandPort {
     /**
      * Stops are replaced wholesale rather than diffed: a trip is edited as one form (the whole
      * route at once), there is no partial-stop-edit use case, and at a handful of stops per
-     * trip delete-then-reinsert is simpler than a diff with no measurable cost.
+     * trip delete-then-reinsert is simpler than a diff with no measurable cost. The delete must
+     * be the repository's bulk statement, which runs before the inserts; see deleteByTripId and
+     * TransportTripPersistenceIT.
      */
     @Override
     @Transactional

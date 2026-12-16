@@ -27,6 +27,21 @@ import org.springframework.security.web.authentication.UsernamePasswordAuthentic
 @RequiredArgsConstructor
 public class SecurityConfig {
 
+    /**
+     * The dealer product: analytics, the garage, market data and the data-freshness state behind
+     * them. Carrier accounts (the transport app on tovar.autolensio.com) share the login, the
+     * profile under /api/users and the transport endpoints, but none of this; their queries would
+     * otherwise also count as analytics usage. Admins keep access whatever their own account type.
+     */
+    static final String[] DEALER_API = {
+            "/api/dashboard/**",
+            "/api/cars/**",
+            "/api/analytics-configurations/**",
+            "/api/dealer/**",
+            "/api/market/**",
+            "/api/system/**",
+    };
+
     private final JwtAuthenticationFilter jwtAuthenticationFilter;
     private final RateLimitFilter rateLimitFilter;
     private final CustomUserDetailsService userDetailsService;
@@ -56,6 +71,7 @@ public class SecurityConfig {
                         .requestMatchers("/actuator/health").permitAll()
                         .requestMatchers("/ws/**").permitAll()
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
+                        .requestMatchers(DEALER_API).hasAnyRole("DEALER", "ADMIN")
                         .anyRequest().authenticated()
                 )
                 .authenticationProvider(authenticationProvider())

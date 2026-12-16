@@ -133,3 +133,61 @@ describe('expired session handling', () => {
     expect(localStorage.getItem(TOKEN_KEY)).not.toBeNull();
   });
 });
+
+describe('carrier accounts', () => {
+  beforeEach(async () => {
+    localStorage.clear();
+    vi.resetModules();
+    auth = await import('./AuthContext');
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  /** Signs in through the real provider and reports what login() threw, or null. */
+  const LoginProbe = ({ onResult }: { onResult: (error: unknown) => void }) => {
+    const { login } = auth.useAuth();
+    useEffect(() => {
+      login({ email: 'firma@example.com', password: 'secret123' }).then(() => onResult(null), onResult);
+    }, [login, onResult]);
+    return null;
+  };
+
+  const signInAs = async (accountType: 'DEALER' | 'CARRIER') => {
+    stubFetch(jsonResponse(200, {
+      access_token: `${accountType.toLowerCase()}.jwt.token`,
+      expires_in: 86400,
+      token_type: 'Bearer',
+      user_id: '7',
+      email: 'firma@example.com',
+      account_type: accountType,
+      created_at: '',
+    }));
+    const onResult = vi.fn();
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <auth.AuthProvider>
+          <LoginProbe onResult={onResult} />
+        </auth.AuthProvider>
+      </QueryClientProvider>,
+    );
+    await waitFor(() => expect(onResult).toHaveBeenCalled());
+    return onResult.mock.calls[0][0] as unknown;
+  };
+
+  it('turns a carrier away without keeping its token', async () => {
+    const error = await signInAs('CARRIER');
+
+    expect(error).toBeInstanceOf(auth.AuthApiError);
+    expect((error as InstanceType<AuthModule['AuthApiError']>).code).toBe('CARRIER_ACCOUNT');
+    expect(localStorage.getItem(TOKEN_KEY)).toBeNull();
+  });
+
+  it('still signs a dealer in', async () => {
+    const error = await signInAs('DEALER');
+
+    expect(error).toBeNull();
+    expect(localStorage.getItem(TOKEN_KEY)).toBe('dealer.jwt.token');
+  });
+});

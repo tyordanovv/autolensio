@@ -4,6 +4,7 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.FutureOrPresent;
+import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
@@ -21,6 +22,12 @@ public record SaveTripRequest(
         LocalDate departureDate,
 
         @Min(0) int freeSpots,
+
+        /**
+         * Cars the transporter carries in all. Optional so an app from before V46 still saves:
+         * null keeps an edited trip's size and gives a new one 8 (or its free spots if more).
+         */
+        @Min(1) @Max(20) Integer capacity,
 
         /** Null means the carrier did not state a price ("по договаряне" / negotiable in the UI). */
         @DecimalMin(value = "0", message = "Price per car cannot be negative")
