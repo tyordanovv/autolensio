@@ -90,6 +90,22 @@ class OutboundCallLoggerTest {
         assertTrue(onlyEvent().getFormattedMessage().startsWith("service=eurostat method=POST path=/data status=200"));
     }
 
+    @Test
+    void aPathMaskKeepsASecretInThePathOutOfTheLog() {
+        RestClient.Builder builder = new OutboundHttpClients(ObservationRegistry.create())
+                .builder("telegram", path -> path.replaceFirst("^/bot[^/]*", "/bot***"))
+                .baseUrl("http://telegram");
+        MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
+        server.expect(requestTo("http://telegram/bot123:SECRET/sendMessage")).andRespond(withStatus(HttpStatus.OK));
+
+        builder.build().post().uri("/bot123:SECRET/sendMessage").retrieve().toBodilessEntity();
+
+        server.verify();
+        String line = onlyEvent().getFormattedMessage();
+        assertTrue(line.startsWith("service=telegram method=POST path=/bot***/sendMessage status=200"), line);
+        assertFalse(line.contains("SECRET"), line);
+    }
+
     private ILoggingEvent onlyEvent() {
         assertEquals(1, logs.events().size(), () -> "logged: " + logs.events());
         return logs.events().getFirst();

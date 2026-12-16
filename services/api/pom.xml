@@ -28,6 +28,9 @@
 	</scm>
 	<properties>
 		<java.version>25</java.version>
+		<!-- The deploy workflow passes the real commit (-Dcommit.sha, -Dcommit.subject); the bot's /version reads them. -->
+		<commit.sha>local</commit.sha>
+		<commit.subject>local build</commit.subject>
 	</properties>
 	<dependencies>
 		<dependency>
@@ -208,6 +211,20 @@
 			<plugin>
 				<groupId>org.springframework.boot</groupId>
 				<artifactId>spring-boot-maven-plugin</artifactId>
+				<executions>
+					<!-- META-INF/build-info.properties → the BuildProperties bean: build time plus the commit below. -->
+					<execution>
+						<goals>
+							<goal>build-info</goal>
+						</goals>
+						<configuration>
+							<additionalProperties>
+								<commit>${commit.sha}</commit>
+								<commit-subject>${commit.subject}</commit-subject>
+							</additionalProperties>
+						</configuration>
+					</execution>
+				</executions>
 				<configuration>
 					<excludes>
 						<exclude>

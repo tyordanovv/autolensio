@@ -6,6 +6,8 @@ import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 
 public interface UserJpaRepository extends JpaRepository<UserEntity, String> {
@@ -14,6 +16,7 @@ public interface UserJpaRepository extends JpaRepository<UserEntity, String> {
     boolean existsByEmail(String email);
     Optional<UserEntity> findByGoogleSubject(String googleSubject);
     Optional<UserEntity> findFirstByEmailIgnoreCaseOrderByCreatedAtAsc(String email);
+    List<UserEntity> findByCreatedAtGreaterThanEqualAndCreatedAtLessThanOrderByCreatedAtAsc(Instant from, Instant to);
 
     /**
      * Targeted single-column write instead of load-map-save, so the dealer import flow

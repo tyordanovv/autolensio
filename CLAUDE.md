@@ -15,6 +15,7 @@ Still in their own repos, to be moved in later: `autolensio-scraper` (Python, â†
 
 - Run commands from the app's or service's folder, not the repo root. There is no root `package.json` yet; JS workspaces (pnpm) come with the first shared package.
 - Every app and service deploys to the same server with the same `DEPLOY_*` secrets. Each workflow has a `paths:` filter so a change only redeploys what it touched; a workflow can also be started by hand (`workflow_dispatch`).
+- Every deploy workflow ends by posting its outcome to the team's Telegram channel through `.github/actions/telegram-deploy-notice` (secrets `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`); a new app's workflow does the same. The API posts a morning digest to the same channel (`.claude/rules/team-chat.md`).
 - Contracts between apps (terms version, Google client id, email deep links, transport countries, storefront URL normalisation with the scraper) are listed in `services/api/CLAUDE.md`. Inside this repo, change both sides in the same commit. The terms version lives in three places (API, dealer app, carrier app); `apps/carrier/src/test/contracts.test.ts` fails when they differ.
 - Dealer and carrier accounts share one login API but not one app: each app refuses the other's accounts at sign-in and links to the right one (`.claude/rules/transport.md`).
 - Schema changes: deploy the API (Flyway) before anything that depends on the new columns.

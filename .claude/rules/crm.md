@@ -10,6 +10,7 @@ paths:
 
 - `GET /contacts` is the roll-up the admin user list joins client-side: one row per customer that has notes, from a single `GROUP BY` (`summarizeGroupedByUserId`), so the list stays one extra query however many customers exist.
 - `GET/POST /users/{userId}/notes`, `PATCH/DELETE /notes/{noteId}` are the log itself.
+- The Telegram morning digest (`team-chat.md`) reads the same roll-up: a new account stays on its "to contact" list until one of its notes carries a contact date.
 
 **There is no `users.last_contacted_at` column.** "Last contacted" is `MAX(contacted_on)` over the customer's notes (`user_crm_notes`, V35), so it cannot drift from the history that produced it — deleting the note that recorded a call also un-records the call, which is the honest outcome. `lastContactedOn` stays null while every note is note-only ("written about, never actually reached"), which is a different state from having no notes at all, and `lastNoteAt` is deliberately reported alongside it because writing a note is not contacting anyone.
 

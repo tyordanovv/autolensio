@@ -30,8 +30,11 @@ jobs:
           cache: maven
           cache-dependency-path: services/api/pom.xml
 
+      # The commit goes into the JAR's build-info, which the Telegram bot's /version reports.
       - name: Build JAR
-        run: ./mvnw clean package -DskipTests
+        env:
+          COMMIT_SHA: ${{ github.sha }}
+        run: ./mvnw clean package -DskipTests "-Dcommit.sha=$COMMIT_SHA" "-Dcommit.subject=$(git log -1 --format=%s)"
 
       # Runs before the copy — once scp overwrites the JAR in place, the running
       # build is gone and there is nothing left to roll back to.
@@ -104,3 +107,16 @@ jobs:
             echo "--- to roll back to the previous JAR: ---"
             echo "  cp -p /opt/autolensio-analytics/backups/previous.jar /opt/autolensio-analytics/target/autolendio-analytics-0.0.1-SNAPSHOT.jar && sudo systemctl restart javaapp"
             exit 1
+
+      # Last, and whatever happened above: a failed deploy is news too. Posting is best effort and never
+      # fails the job; without the TELEGRAM_* secrets it does nothing.
+      - name: Tell the team on Telegram
+        if: always()
+        continue-on-error: true
+        uses: ./.github/actions/telegram-deploy-notice
+        with:
+          bot-token: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          chat-id: ${{ secrets.TELEGRAM_CHAT_ID }}
+          app: API
+          url: ""
+          status: ${{ job.status }}

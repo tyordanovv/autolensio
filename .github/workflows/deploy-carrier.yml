@@ -43,6 +43,13 @@ jobs:
       - name: Verify build output
         run: test -f dist/index.html || { echo "::error::apps/carrier/dist/index.html missing"; exit 1; }
 
+      # Read by the Telegram bot's /version, at <app url>/version.json.
+      - name: Stamp the version
+        run: |
+          jq -n --arg commit "$GITHUB_SHA" --arg subject "$(git log -1 --format=%s)" \
+            --arg builtAt "$(date -u +%Y-%m-%dT%H:%M:%SZ)" '{commit: $commit, subject: $subject, builtAt: $builtAt}' \
+            > dist/version.json
+
       # Same server and secrets as the API and the dealer app. nginx serves /opt/tovar as
       # tovar.autolensio.com (apps/carrier/deploy/nginx.conf). strip_components drops
       # apps/carrier/dist, so the files land directly in /opt/tovar.
@@ -57,3 +64,16 @@ jobs:
           target: /opt/tovar/
           strip_components: 3
           rm: true
+
+      # Last, and whatever happened above: a failed deploy is news too. Posting is best effort and never
+      # fails the job; without the TELEGRAM_* secrets it does nothing.
+      - name: Tell the team on Telegram
+        if: always()
+        continue-on-error: true
+        uses: ./.github/actions/telegram-deploy-notice
+        with:
+          bot-token: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          chat-id: ${{ secrets.TELEGRAM_CHAT_ID }}
+          app: Приложение за превозвачи
+          url: https://tovar.autolensio.com
+          status: ${{ job.status }}

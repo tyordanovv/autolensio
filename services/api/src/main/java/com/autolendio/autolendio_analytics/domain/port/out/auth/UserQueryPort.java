@@ -2,6 +2,7 @@ package com.autolendio.autolendio_analytics.domain.port.out.auth;
 
 import com.autolendio.autolendio_analytics.domain.model.auth.User;
 
+import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
@@ -21,4 +22,6 @@ public interface UserQueryPort {
     User save(User user);
     List<User> findAll();
     List<User> findByIds(Collection<String> ids);
+    /** Accounts created in {@code [from, to)}, oldest first. */
+    List<User> findCreatedBetween(Instant from, Instant to);
 }

@@ -1,0 +1,93 @@
+name: Telegram deploy notice
+description: >
+  Posts the outcome of a deploy to the team's Telegram channel: the app, what went out (the commit subjects of
+  the push) and links to the commit and the run. Does nothing when the Telegram secrets are not set, and a
+  failure to post never fails the deploy (callers add continue-on-error).
+
+inputs:
+  bot-token:
+    description: secrets.TELEGRAM_BOT_TOKEN (the bot from @BotFather, an administrator of the channel)
+    required: false
+    default: ""
+  chat-id:
+    description: secrets.TELEGRAM_CHAT_ID (the channel's id, -100..., or its @username)
+    required: false
+    default: ""
+  app:
+    description: The app's name as the message shows it
+    required: true
+  url:
+    description: Where the app lives, linked on success (optional)
+    required: false
+    default: ""
+  status:
+    description: job.status of the deploy job (success, failure or cancelled)
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - name: Post to Telegram
+      shell: bash
+      # Everything reaches the script through env, never spliced into it: commit messages are free text.
+      env:
+        TELEGRAM_BOT_TOKEN: ${{ inputs.bot-token }}
+        TELEGRAM_CHAT_ID: ${{ inputs.chat-id }}
+        APP_NAME: ${{ inputs.app }}
+        APP_URL: ${{ inputs.url }}
+        STATUS: ${{ inputs.status }}
+        SHA: ${{ github.sha }}
+        ACTOR: ${{ github.actor }}
+        EVENT_NAME: ${{ github.event_name }}
+        COMMIT_URL: ${{ github.server_url }}/${{ github.repository }}/commit/${{ github.sha }}
+        RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+      run: |
+        set -euo pipefail
+        if [ -z "$TELEGRAM_BOT_TOKEN" ] || [ -z "$TELEGRAM_CHAT_ID" ]; then
+          echo "::notice::TELEGRAM_BOT_TOKEN or TELEGRAM_CHAT_ID is not set, so no Telegram notice was sent"
+          exit 0
+        fi
+
+        # What went out: the subjects of the pushed commits, or the checked-out commit for a manual run.
+        SUBJECTS=""
+        COUNT=0
+        if [ "$EVENT_NAME" = "push" ]; then
+          SUBJECTS=$(jq -r '[.commits[]?.message | split("\n")[0]] | .[-5:] | .[]' "$GITHUB_EVENT_PATH")
+          COUNT=$(jq '.commits | length' "$GITHUB_EVENT_PATH")
+        fi
+        if [ -z "$SUBJECTS" ]; then
+          SUBJECTS=$(git log -1 --format=%s 2>/dev/null || true)
+          COUNT=1
+        fi
+
+        # esc, not jq's @html: Telegram's HTML mode knows only &lt; &gt; &amp; &quot; and @html also writes &apos;.
+        PAYLOAD="$RUNNER_TEMP/telegram-deploy-notice.json"
+        jq -n \
+          --arg chat "$TELEGRAM_CHAT_ID" --arg app "$APP_NAME" --arg url "$APP_URL" --arg status "$STATUS" \
+          --arg subjects "$SUBJECTS" --argjson count "$COUNT" --arg sha "${SHA:0:7}" --arg actor "$ACTOR" \
+          --arg commit_url "$COMMIT_URL" --arg run_url "$RUN_URL" '
+          def esc: gsub("&"; "&amp;") | gsub("<"; "&lt;") | gsub(">"; "&gt;");
+          ({success: "✅", failure: "❌", cancelled: "⚪"}[$status] // "⚠️") as $icon
+          | ({success: "нова версия е качена", failure: "качването не успя",
+              cancelled: "качването беше спряно"}[$status] // $status) as $what
+          | {
+              chat_id: $chat,
+              parse_mode: "HTML",
+              link_preview_options: {is_disabled: true},
+              text: ([
+                "\($icon) <b>\($app | esc)</b>: \($what)",
+                ($subjects | split("\n") | map(select(length > 0) | "• " + (. | esc)) | join("\n")),
+                (if $count > 5 then "…и още \($count - 5)" else "" end),
+                ("<a href=\"\($commit_url)\">\($sha)</a> · \($actor | esc) · <a href=\"\($run_url)\">билд</a>"
+                  + (if $status == "success" and $url != ""
+                     then " · <a href=\"\($url)\">\($url | sub("^https?://"; "") | esc)</a>" else "" end))
+              ] | map(select(length > 0)) | join("\n"))
+            }' > "$PAYLOAD"
+
+        RESPONSE="$RUNNER_TEMP/telegram-deploy-notice-response.json"
+        if ! curl -sS --max-time 20 --fail-with-body -o "$RESPONSE" \
+            -H 'Content-Type: application/json' --data @"$PAYLOAD" \
+            "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage"; then
+          echo "::warning::Telegram refused the deploy notice: $(jq -r '.description // empty' "$RESPONSE" 2>/dev/null)"
+          exit 1
+        fi
