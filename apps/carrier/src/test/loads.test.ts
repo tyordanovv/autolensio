@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { formatDayRange } from "@/lib/dates";
-import { carsWaitingByTrip, isOnMyRoutes, loadCountByTrip, loadModels, loadTitle, type Load } from "@/lib/loads";
+import { carsWaitingByTrip, isOnMyRoutes, loadCountByTrip, loadModels, loadTitle, notDrivableCount, type Load } from "@/lib/loads";
+import { bg, en } from "@/lib/messages";
 
 const load = (id: number, matchingTripIds: number[], carCount = 1): Load => ({
   id,
@@ -12,7 +13,7 @@ const load = (id: number, matchingTripIds: number[], carCount = 1): Load => ({
   toCity: "София",
   pickupFrom: "2026-12-17",
   pickupTo: "2026-12-19",
-  cars: [{ description: "BMW 320d", year: 2019, count: carCount }],
+  cars: [{ description: "BMW 320d", year: 2019, count: carCount, drivable: true }],
   carCount,
   pricePerCar: null,
   matchingTripIds,
@@ -67,11 +68,33 @@ describe("a load's cars in words", () => {
     const several: Load = {
       ...one,
       cars: [
-        { description: "VW Golf 8", year: 2021, count: 3 },
-        { description: "BMW X5", year: null, count: 2 },
+        { description: "VW Golf 8", year: 2021, count: 3, drivable: true },
+        { description: "BMW X5", year: null, count: 2, drivable: true },
       ],
       carCount: 5,
     };
     expect(loadTitle(several)).toBe("VW Golf 8, BMW X5");
+  });
+});
+
+describe("cars that don't run", () => {
+  const withCars = (cars: Load["cars"]): Load => ({ ...load(1, []), cars, carCount: cars.reduce((sum, car) => sum + car.count, 0) });
+
+  it("counts the cars the dealer said aren't drivable, and nothing the dealer wasn't asked", () => {
+    expect(notDrivableCount(load(1, []))).toBe(0);
+    expect(notDrivableCount(withCars([
+      { description: "VW Golf 8", year: 2021, count: 3, drivable: true },
+      { description: "BMW X5", year: null, count: 2, drivable: false },
+    ]))).toBe(2);
+    expect(notDrivableCount(withCars([{ description: "BMW 320d", year: 2019, count: 1, drivable: null }]))).toBe(0);
+  });
+
+  it("says whether all of them or how many", () => {
+    const { notDrivable } = bg.loads;
+    expect(notDrivable(1, 1)).toBe("Не е в движение");
+    expect(notDrivable(3, 3)).toBe("Не са в движение");
+    expect(notDrivable(1, 4)).toBe("1 не е в движение");
+    expect(notDrivable(2, 5)).toBe("2 не са в движение");
+    expect(en.loads.notDrivable(2, 5)).toBe("2 not drivable");
   });
 });

@@ -339,6 +339,10 @@
   .tag-plain {
     @apply border-border bg-muted text-muted-foreground;
   }
+  /* A fact a carrier must not miss ("Не е в движение"): an ink outline, no second colour. */
+  .tag-ink {
+    @apply border-foreground bg-card text-foreground;
+  }
   /* "Скоро": an outlined annotation, never a coloured badge. */
   .tag-soon {
     @apply border-current bg-transparent text-muted-foreground;

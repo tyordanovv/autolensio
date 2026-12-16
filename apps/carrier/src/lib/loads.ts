@@ -6,6 +6,11 @@ export interface LoadCar {
   description: string;
   year: number | null;
   count: number;
+  /**
+   * Whether these cars can be driven onto the transporter; false means they have to be winched.
+   * Dealers must answer it; null only on lines posted before they were asked.
+   */
+  drivable: boolean | null;
 }
 
 /**
@@ -63,6 +68,10 @@ export const carText = (car: LoadCar): string => (car.year ? `${car.description}
 
 /** What a load carries, in a line: its model, or every model, comma separated ("VW Golf 8, BMW X5"). */
 export const loadModels = (load: Pick<Load, "cars">): string => load.cars.map((car) => car.description).join(", ");
+
+/** How many of a load's cars don't run and have to be winched on: 0 when none, or when the dealer wasn't asked. */
+export const notDrivableCount = (load: Pick<Load, "cars">): number =>
+  load.cars.reduce((sum, car) => sum + (car.drivable === false ? car.count : 0), 0);
 
 /** The load panel's title: the one car with its year, or every model. */
 export const loadTitle = (load: Pick<Load, "cars">): string =>

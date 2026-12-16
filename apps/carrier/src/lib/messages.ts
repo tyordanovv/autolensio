@@ -226,6 +226,10 @@ export const bg = {
     dealerTag: "Автокъща",
     newTag: "нова",
     cars: (n: number) => `${n} ${one(n, "кола", "коли")}`,
+    /** "Не е в движение" when it is all of them (a car line: pass its count twice), else how many. */
+    notDrivable: (n: number, total: number) =>
+      n === total ? (n === 1 ? "Не е в движение" : "Не са в движение") : `${n} ${one(n, "не е", "не са")} в движение`,
+    drivable: "в движение",
     offers: "предлага",
     noPrice: "без цена",
     noPriceHint: "Предложи цена по телефона",
@@ -603,6 +607,8 @@ export const en: Messages = {
     dealerTag: "Dealer",
     newTag: "new",
     cars: (n: number) => `${n} ${one(n, "car", "cars")}`,
+    notDrivable: (n: number, total: number) => (n === total ? "Not drivable" : `${n} not drivable`),
+    drivable: "drivable",
     offers: "offered",
     noPrice: "no price",
     noPriceHint: "Make an offer by phone",

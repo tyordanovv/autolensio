@@ -22,7 +22,7 @@ const load = (id: number, overrides: Partial<Load> = {}): Load => ({
   toCity: "София",
   pickupFrom: "2026-12-17",
   pickupTo: "2026-12-19",
-  cars: [{ description: "BMW 320d", year: 2019, count: 1 }],
+  cars: [{ description: "BMW 320d", year: 2019, count: 1, drivable: true }],
   carCount: 1,
   pricePerCar: null,
   matchingTripIds: [],
@@ -35,9 +35,9 @@ const ids = (loads: Load[]) => loads.map((l) => l.id);
 
 const board = [
   load(1, { matchingTripIds: [10], pricePerCar: 450, createdAt: "2026-12-09T08:00:00Z", pickupFrom: "2026-12-20" }),
-  load(2, { fromCountry: "IT", fromCity: "Milano", cars: [{ description: "Škoda Octavia", year: 2019, count: 1 }], pricePerCar: 700, createdAt: "2026-12-10T09:00:00Z" }),
+  load(2, { fromCountry: "IT", fromCity: "Milano", cars: [{ description: "Škoda Octavia", year: 2019, count: 1, drivable: true }], pricePerCar: 700, createdAt: "2026-12-10T09:00:00Z" }),
   load(3, { matchingTripIds: [10, 11], toCountry: "RO", toCity: "Букурещ", createdAt: "2026-12-08T08:00:00Z", pickupFrom: "2026-12-15", pickupTo: "2026-12-15" }),
-  load(4, { fromCountry: "NL", fromCity: "Rotterdam", dealerName: "Car Point", cars: [{ description: "BMW 320d", year: 2021, count: 1 }], createdAt: "2026-12-10T10:00:00Z" }),
+  load(4, { fromCountry: "NL", fromCity: "Rotterdam", dealerName: "Car Point", cars: [{ description: "BMW 320d", year: 2021, count: 1, drivable: true }], createdAt: "2026-12-10T10:00:00Z" }),
 ];
 
 describe("applyFilters", () => {
@@ -75,8 +75,8 @@ describe("applyFilters", () => {
   it("finds a load by any of its models and years", () => {
     const mixed = load(5, {
       cars: [
-        { description: "VW Golf 8", year: 2021, count: 3 },
-        { description: "BMW X5 xDrive30d", year: null, count: 2 },
+        { description: "VW Golf 8", year: 2021, count: 3, drivable: true },
+        { description: "BMW X5 xDrive30d", year: null, count: 2, drivable: true },
       ],
       carCount: 5,
     });

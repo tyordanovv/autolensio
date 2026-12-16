@@ -18,7 +18,7 @@ import {
   type LoadFilters,
   type LoadSort,
 } from "@/lib/loadFilters";
-import { isOnMyRoutes, loadModels, useLoads, type Load } from "@/lib/loads";
+import { isOnMyRoutes, loadModels, notDrivableCount, useLoads, type Load } from "@/lib/loads";
 import { formatPrice } from "@/lib/price";
 import { tripTitle } from "@/lib/route";
 import { useTrips, type Trip } from "@/lib/trips";
@@ -58,6 +58,8 @@ function LoadRow({
   const year = load.cars.length === 1 ? load.cars[0].year : null;
   const meta = [year, load.carCount > 1 ? t.loads.cars(load.carCount) : null].filter(Boolean).join(" · ");
   const mine = isOnMyRoutes(load);
+  // Cars that don't run need a winch: a carrier must see that before calling.
+  const notDrivable = notDrivableCount(load);
 
   return (
     <article
@@ -74,6 +76,7 @@ function LoadRow({
           <span className="tag tag-plain shrink-0">{t.loads.dealerTag}</span>
           <span className="truncate font-semibold">{load.dealerName}</span>
           {isNew(load) && <span className="tag tag-blue shrink-0">{t.loads.newTag}</span>}
+          {notDrivable > 0 && <span className="tag tag-ink shrink-0">{t.loads.notDrivable(notDrivable, load.carCount)}</span>}
         </p>
         <h3 className="mt-1.5 truncate text-[1.0625rem] leading-tight">
           <button

@@ -123,7 +123,8 @@ function LoadDetails({ load, tripsById, onClose }: { load: Load; tripsById: Map<
           </div>
         </div>
 
-        {load.cars.length > 1 && (
+        {/* Every line, with whether it runs; a single line from before dealers were asked adds nothing to the title. */}
+        {(load.cars.length > 1 || load.cars.some((car) => car.drivable !== null)) && (
           <ul aria-label={t.loads.carLines} className="mt-4 divide-y divide-border rounded-control border border-border">
             {load.cars.map((car, i) => (
               <li key={i} className="flex items-baseline justify-between gap-3 px-3.5 py-2.5">
@@ -131,7 +132,11 @@ function LoadDetails({ load, tripsById, onClose }: { load: Load; tripsById: Map<
                   {car.description}
                   {car.year !== null && <span className="font-normal text-muted-foreground"> · {car.year}</span>}
                 </span>
-                <span className="shrink-0 font-display font-semibold tabular-nums text-muted-foreground">× {car.count}</span>
+                <span className="flex shrink-0 items-baseline gap-2.5">
+                  {car.drivable === false && <span className="tag tag-ink">{t.loads.notDrivable(car.count, car.count)}</span>}
+                  {car.drivable === true && <span className="text-sm text-muted-foreground">{t.loads.drivable}</span>}
+                  <span className="font-display font-semibold tabular-nums text-muted-foreground">× {car.count}</span>
+                </span>
               </li>
             ))}
           </ul>

@@ -164,7 +164,7 @@ describe("draftFromLoad", () => {
     toCity: "Пловдив",
     pickupFrom: "2026-12-14",
     pickupTo: "2026-12-16",
-    cars: [{ description: "BMW 320d", year: 2019, count: 3 }],
+    cars: [{ description: "BMW 320d", year: 2019, count: 3, drivable: true }],
     carCount: 3,
     pricePerCar: 600,
     matchingTripIds: [],
