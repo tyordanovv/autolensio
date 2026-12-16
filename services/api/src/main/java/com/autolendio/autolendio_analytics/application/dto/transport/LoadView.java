@@ -10,6 +10,7 @@ import java.util.List;
  * {@code users}). The two audiences fill different parts:
  * {@code contactRevealCount} only on the dealer's own list (how many carriers asked);
  * {@code matchingTripIds} only on a carrier's list (which of their trips it fits, soonest first).
+ * {@code carCount} is every line's count added up.
  */
 public record LoadView(
         Long id,
@@ -21,8 +22,7 @@ public record LoadView(
         String toCity,
         LocalDate pickupFrom,
         LocalDate pickupTo,
-        String carDescription,
-        Integer carYear,
+        List<CarView> cars,
         int carCount,
         BigDecimal pricePerCar,
         boolean open,
@@ -31,4 +31,6 @@ public record LoadView(
         List<Long> matchingTripIds,
         Instant createdAt,
         Instant updatedAt
-) {}
+) {
+    public record CarView(String description, Integer year, int count) {}
+}

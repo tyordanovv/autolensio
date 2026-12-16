@@ -20,8 +20,9 @@ public record LoadResponse(
         LocalDate pickupFrom,
         @JsonFormat(pattern = "yyyy-MM-dd", shape = JsonFormat.Shape.STRING)
         LocalDate pickupTo,
-        String carDescription,
-        Integer carYear,
+        /** The car lines in the dealer's order. */
+        List<Car> cars,
+        /** Every line's count added up. */
         int carCount,
         /** Null means no price stated. */
         BigDecimal pricePerCar,
@@ -37,12 +38,16 @@ public record LoadResponse(
         @JsonFormat(pattern = "yyyy-MM-dd'T'HH:mm:ss'Z'", timezone = "UTC")
         Instant updatedAt
 ) {
+    /** A model as the dealer wrote it, its year (null when left out) and how many of it. */
+    public record Car(String description, Integer year, int count) {}
+
     public static LoadResponse from(LoadView v) {
         return new LoadResponse(
                 v.id(), v.dealerName(), v.dealerCity(),
                 v.fromCountry(), v.fromCity(), v.toCountry(), v.toCity(),
                 v.pickupFrom(), v.pickupTo(),
-                v.carDescription(), v.carYear(), v.carCount(), v.pricePerCar(),
+                v.cars().stream().map(car -> new Car(car.description(), car.year(), car.count())).toList(),
+                v.carCount(), v.pricePerCar(),
                 v.open(), v.closedAt(), v.contactRevealCount(), v.matchingTripIds(),
                 v.createdAt(), v.updatedAt());
     }

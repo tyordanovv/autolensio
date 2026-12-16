@@ -2,10 +2,12 @@ package com.autolendio.autolendio_analytics.application.dto.transport;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.List;
 
 /**
  * @param dealerId the dealer posting or editing the load (on edit only checked as the owner:
  *                 a load never moves between dealers; see ManageLoadService.loadOwned)
+ * @param cars     the car lines in the dealer's order
  */
 public record SaveLoadCommand(
         String dealerId,
@@ -15,8 +17,9 @@ public record SaveLoadCommand(
         String toCity,
         LocalDate pickupFrom,
         LocalDate pickupTo,
-        String carDescription,
-        Integer carYear,
-        int carCount,
+        List<CarInput> cars,
         BigDecimal pricePerCar
-) {}
+) {
+    /** A model as the dealer writes it, its year (null when left out) and how many of it. */
+    public record CarInput(String description, Integer year, int count) {}
+}

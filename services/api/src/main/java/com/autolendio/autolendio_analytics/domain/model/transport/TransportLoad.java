@@ -6,11 +6,14 @@ import lombok.Value;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.List;
 
 /**
- * A load ("товар"): a car, or several of the same, that a dealer wants moved from one city to
- * another, to be picked up within a window of days. Carriers see the open loads that fit one of
- * their trips ({@link #fitsTrip}) and call the dealer; nothing is booked here.
+ * A load ("товар"): the cars a dealer wants moved from one city to another, to be picked up
+ * within a window of days. The cars are lines ({@link LoadCar}): a model, an optional year and
+ * how many of it, so one load can be three different cars from an auction or five of the same.
+ * Carriers see the open loads that fit one of their trips ({@link #fitsTrip}) and call the
+ * dealer; nothing is booked here.
  */
 @Value
 @Builder(toBuilder = true)
@@ -23,6 +26,7 @@ public class TransportLoad {
      * Balkans run without matching trips that leave a week early.
      */
     public static final int PICKUP_LEAD_DAYS = 3;
+    /** Cars in one load, every line together: about two full transporters. */
     public static final int MAX_CAR_COUNT = 20;
     public static final int DESCRIPTION_MAX_LENGTH = 120;
     public static final int CITY_MAX_LENGTH = 100;
@@ -36,11 +40,8 @@ public class TransportLoad {
     String toCity;
     LocalDate pickupFrom;
     LocalDate pickupTo;
-    /** Free text as the dealer writes it: "BMW 320d Touring". */
-    String carDescription;
-    /** Null when the dealer left it out. */
-    Integer carYear;
-    int carCount;
+    /** The cars, in the order the dealer listed them: at least one line, {@link #MAX_CAR_COUNT} cars in all. */
+    List<LoadCar> cars;
     /** What the dealer offers per car; null means no price stated (carriers make an offer). */
     BigDecimal pricePerCar;
     /** Set once the dealer found transport; a closed load is hidden from carriers. */
@@ -48,9 +49,15 @@ public class TransportLoad {
     Instant createdAt;
     Instant updatedAt;
 
+    /**
+     * One line of a load: a model as the dealer writes it ("BMW 320d Touring"), its year (null
+     * when left out) and how many of it.
+     */
+    public record LoadCar(String description, Integer year, int count) {}
+
     public record Details(String fromCountry, String fromCity, String toCountry, String toCity,
-                          LocalDate pickupFrom, LocalDate pickupTo, String carDescription,
-                          Integer carYear, int carCount, BigDecimal pricePerCar) {}
+                          LocalDate pickupFrom, LocalDate pickupTo, List<LoadCar> cars,
+                          BigDecimal pricePerCar) {}
 
     public static TransportLoad create(String dealerId, Details details) {
         validate(details);
@@ -76,6 +83,11 @@ public class TransportLoad {
         }
         Instant now = Instant.now();
         return toBuilder().closedAt(now).updatedAt(now).build();
+    }
+
+    /** Every car of the load: the lines' counts added up. */
+    public int getCarCount() {
+        return cars.stream().mapToInt(LoadCar::count).sum();
     }
 
     public boolean isOpen() {
@@ -109,9 +121,9 @@ public class TransportLoad {
                 .toCity(d.toCity().trim())
                 .pickupFrom(d.pickupFrom())
                 .pickupTo(d.pickupTo())
-                .carDescription(d.carDescription().trim())
-                .carYear(d.carYear())
-                .carCount(d.carCount())
+                .cars(d.cars().stream()
+                        .map(car -> new LoadCar(car.description().trim(), car.year(), car.count()))
+                        .toList())
                 .pricePerCar(d.pricePerCar());
     }
 
@@ -126,21 +138,38 @@ public class TransportLoad {
         }
         requireText(d.fromCity(), CITY_MAX_LENGTH, "pickup city");
         requireText(d.toCity(), CITY_MAX_LENGTH, "delivery city");
-        requireText(d.carDescription(), DESCRIPTION_MAX_LENGTH, "car description");
         if (d.pickupFrom() == null || d.pickupTo() == null) {
             throw new IllegalArgumentException("The pickup window needs a first and a last day");
         }
         if (d.pickupTo().isBefore(d.pickupFrom())) {
             throw new IllegalArgumentException("The pickup window ends before it starts");
         }
-        if (d.carCount() < 1 || d.carCount() > MAX_CAR_COUNT) {
-            throw new IllegalArgumentException("Car count must be between 1 and " + MAX_CAR_COUNT);
-        }
-        if (d.carYear() != null && (d.carYear() < 1950 || d.carYear() > LocalDate.now().getYear() + 1)) {
-            throw new IllegalArgumentException("Unlikely car year: " + d.carYear());
-        }
+        validateCars(d.cars());
         if (d.pricePerCar() != null && d.pricePerCar().signum() < 0) {
             throw new IllegalArgumentException("Price per car cannot be negative");
+        }
+    }
+
+    private static void validateCars(List<LoadCar> cars) {
+        if (cars == null || cars.isEmpty()) {
+            throw new IllegalArgumentException("A load needs at least one car");
+        }
+        int total = 0;
+        for (LoadCar car : cars) {
+            if (car == null) {
+                throw new IllegalArgumentException("A load's car line is missing");
+            }
+            requireText(car.description(), DESCRIPTION_MAX_LENGTH, "car description");
+            if (car.year() != null && (car.year() < 1950 || car.year() > LocalDate.now().getYear() + 1)) {
+                throw new IllegalArgumentException("Unlikely car year: " + car.year());
+            }
+            if (car.count() < 1) {
+                throw new IllegalArgumentException("Each car line needs a count of at least 1");
+            }
+            total += car.count();
+        }
+        if (total > MAX_CAR_COUNT) {
+            throw new IllegalArgumentException("A load holds at most " + MAX_CAR_COUNT + " cars");
         }
     }
 

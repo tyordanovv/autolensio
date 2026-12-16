@@ -1,20 +1,24 @@
 package com.autolendio.autolendio_analytics.adapter.in.web.dto.request.transport;
 
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.FutureOrPresent;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import org.springframework.format.annotation.DateTimeFormat;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.List;
 
 /**
- * A dealer's load, as posted or edited. Country codes and the rest of the rules are checked
- * again by {@code TransportLoad.validate}; this record only catches what is missing or malformed.
+ * A dealer's load, as posted or edited. Country codes, the 20-car total and the rest of the rules
+ * are checked again by {@code TransportLoad.validate}; this record only catches what is missing or
+ * malformed.
  */
 public record SaveLoadRequest(
         @NotBlank String fromCountry,
@@ -29,14 +33,17 @@ public record SaveLoadRequest(
         @NotNull @FutureOrPresent @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
         LocalDate pickupTo,
 
-        @NotBlank @Size(max = 120) String carDescription,
-
-        /** Null when the dealer leaves it out. */
-        Integer carYear,
-
-        @Min(1) @Max(20) int carCount,
+        /** The cars in the dealer's order: one line per model, each with how many of it. */
+        @NotEmpty @Size(max = 20) @Valid List<@NotNull CarRequest> cars,
 
         /** Null means no price stated: carriers make an offer by phone. */
         @DecimalMin(value = "0", message = "Price per car cannot be negative")
         BigDecimal pricePerCar
-) {}
+) {
+    public record CarRequest(
+            @NotBlank @Size(max = 120) String description,
+            /** Null when the dealer leaves it out. */
+            Integer year,
+            @Min(1) @Max(20) int count
+    ) {}
+}

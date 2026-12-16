@@ -106,8 +106,12 @@ public class ManageLoadService implements ManageLoadUseCase {
     }
 
     private static TransportLoad.Details toDetails(SaveLoadCommand c) {
+        // Null stays null so the domain answers "needs at least one car" (a 400), not an NPE here.
+        List<TransportLoad.LoadCar> cars = c.cars() == null ? null : c.cars().stream()
+                .map(car -> car == null ? null : new TransportLoad.LoadCar(car.description(), car.year(), car.count()))
+                .toList();
         return new TransportLoad.Details(c.fromCountry(), c.fromCity(), c.toCountry(), c.toCity(),
-                c.pickupFrom(), c.pickupTo(), c.carDescription(), c.carYear(), c.carCount(), c.pricePerCar());
+                c.pickupFrom(), c.pickupTo(), cars, c.pricePerCar());
     }
 
     /** The dealership's name as carriers see it; a dealer who never filled it in shows their own name. */
@@ -140,8 +144,9 @@ public class ManageLoadService implements ManageLoadUseCase {
                 load.getToCity(),
                 load.getPickupFrom(),
                 load.getPickupTo(),
-                load.getCarDescription(),
-                load.getCarYear(),
+                load.getCars().stream()
+                        .map(car -> new LoadView.CarView(car.description(), car.year(), car.count()))
+                        .toList(),
                 load.getCarCount(),
                 load.getPricePerCar(),
                 load.isOpen(),

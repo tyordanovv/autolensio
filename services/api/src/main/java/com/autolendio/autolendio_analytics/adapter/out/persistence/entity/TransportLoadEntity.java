@@ -41,14 +41,7 @@ public class TransportLoadEntity {
     @Column(name = "pickup_to", nullable = false)
     private LocalDate pickupTo;
 
-    @Column(name = "car_description", nullable = false, length = 120)
-    private String carDescription;
-
-    @Column(name = "car_year")
-    private Integer carYear;
-
-    @Column(name = "car_count", nullable = false)
-    private int carCount;
+    // The cars are rows of transport_load_cars (V47): TransportLoadCarEntity.
 
     @Column(name = "price_per_car", precision = 10, scale = 2)
     private BigDecimal pricePerCar;

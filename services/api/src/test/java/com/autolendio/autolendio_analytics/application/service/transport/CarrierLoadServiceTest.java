@@ -60,7 +60,7 @@ class CarrierLoadServiceTest {
 
     private static TransportLoad load(long id, String from, String to, LocalDate pickupFrom) {
         return TransportLoad.create(DEALER, new TransportLoad.Details(from, "Мюнхен", to, "София",
-                        pickupFrom, pickupFrom.plusDays(2), "BMW 320d", 2019, 1, null))
+                        pickupFrom, pickupFrom.plusDays(2), List.of(new TransportLoad.LoadCar("BMW 320d", 2019, 1)), null))
                 .toBuilder().id(id).build();
     }
 

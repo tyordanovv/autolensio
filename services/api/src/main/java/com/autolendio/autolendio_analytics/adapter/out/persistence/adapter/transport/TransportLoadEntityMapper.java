@@ -1,13 +1,21 @@
 package com.autolendio.autolendio_analytics.adapter.out.persistence.adapter.transport;
 
+import com.autolendio.autolendio_analytics.adapter.out.persistence.entity.TransportLoadCarEntity;
 import com.autolendio.autolendio_analytics.adapter.out.persistence.entity.TransportLoadEntity;
 import com.autolendio.autolendio_analytics.domain.model.transport.TransportLoad;
+
+import java.util.List;
+import java.util.stream.IntStream;
 
 final class TransportLoadEntityMapper {
 
     private TransportLoadEntityMapper() {}
 
-    static TransportLoad toDomain(TransportLoadEntity e) {
+    static TransportLoad toDomain(TransportLoadEntity e, List<TransportLoadCarEntity> carEntities) {
+        List<TransportLoad.LoadCar> cars = carEntities.stream()
+                .map(c -> new TransportLoad.LoadCar(c.getDescription(), c.getYear(), c.getCount()))
+                .toList();
+
         return TransportLoad.builder()
                 .id(e.getId())
                 .dealerId(e.getDealerId())
@@ -17,9 +25,7 @@ final class TransportLoadEntityMapper {
                 .toCity(e.getToCity())
                 .pickupFrom(e.getPickupFrom())
                 .pickupTo(e.getPickupTo())
-                .carDescription(e.getCarDescription())
-                .carYear(e.getCarYear())
-                .carCount(e.getCarCount())
+                .cars(cars)
                 .pricePerCar(e.getPricePerCar())
                 .closedAt(e.getClosedAt())
                 .createdAt(e.getCreatedAt())
@@ -37,13 +43,24 @@ final class TransportLoadEntityMapper {
                 .toCity(d.getToCity())
                 .pickupFrom(d.getPickupFrom())
                 .pickupTo(d.getPickupTo())
-                .carDescription(d.getCarDescription())
-                .carYear(d.getCarYear())
-                .carCount(d.getCarCount())
                 .pricePerCar(d.getPricePerCar())
                 .closedAt(d.getClosedAt())
                 .createdAt(d.getCreatedAt())
                 .updatedAt(d.getUpdatedAt())
                 .build();
+    }
+
+    /** {@code loadId} is set by the caller once the load row has an id; position is the list order. */
+    static List<TransportLoadCarEntity> toCarEntities(TransportLoad d, Long loadId) {
+        List<TransportLoad.LoadCar> cars = d.getCars();
+        return IntStream.range(0, cars.size())
+                .mapToObj(i -> TransportLoadCarEntity.builder()
+                        .loadId(loadId)
+                        .position(i)
+                        .description(cars.get(i).description())
+                        .year(cars.get(i).year())
+                        .count(cars.get(i).count())
+                        .build())
+                .toList();
     }
 }

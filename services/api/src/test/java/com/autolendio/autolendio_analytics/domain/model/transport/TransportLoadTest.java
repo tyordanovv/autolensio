@@ -1,9 +1,11 @@
 package com.autolendio.autolendio_analytics.domain.model.transport;
 
+import com.autolendio.autolendio_analytics.domain.model.transport.TransportLoad.LoadCar;
 import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.Arrays;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -13,9 +15,13 @@ class TransportLoadTest {
     private static final LocalDate PICKUP_FROM = LocalDate.now().plusDays(10);
     private static final LocalDate PICKUP_TO = PICKUP_FROM.plusDays(2);
 
-    private static TransportLoad.Details details(String from, String to, int carCount, Integer year) {
+    private static TransportLoad.Details details(String from, String to, List<LoadCar> cars) {
         return new TransportLoad.Details(from, "  Мюнхен ", to, "София", PICKUP_FROM, PICKUP_TO,
-                " BMW 320d Touring ", year, carCount, new BigDecimal("450"));
+                cars, new BigDecimal("450"));
+    }
+
+    private static TransportLoad.Details details(String from, String to, int carCount, Integer year) {
+        return details(from, to, List.of(new LoadCar(" BMW 320d Touring ", year, carCount)));
     }
 
     private static TransportLoad load() {
@@ -39,9 +45,47 @@ class TransportLoadTest {
         assertEquals("DE", load.getFromCountry());
         assertEquals("BG", load.getToCountry());
         assertEquals("Мюнхен", load.getFromCity());
-        assertEquals("BMW 320d Touring", load.getCarDescription());
+        assertEquals(List.of(new LoadCar("BMW 320d Touring", 2019, 1)), load.getCars());
+        assertEquals(1, load.getCarCount());
         assertTrue(load.isOpen());
         assertNotNull(load.getCreatedAt());
+    }
+
+    @Test
+    void severalCarLinesKeepTheirOrderAndAddUp() {
+        TransportLoad load = TransportLoad.create("dealer-1", details("DE", "BG", List.of(
+                new LoadCar("Audi A4 Avant", 2020, 1),
+                new LoadCar(" VW Golf 8 ", null, 3),
+                new LoadCar("BMW X5", 2019, 1))));
+
+        assertEquals(List.of(
+                new LoadCar("Audi A4 Avant", 2020, 1),
+                new LoadCar("VW Golf 8", null, 3),
+                new LoadCar("BMW X5", 2019, 1)), load.getCars());
+        assertEquals(5, load.getCarCount());
+    }
+
+    @Test
+    void twentyCarsInAllIsTheMostOneLoadHolds() {
+        List<LoadCar> twenty = List.of(new LoadCar("VW Golf 8", null, 15), new LoadCar("VW Passat", null, 5));
+        List<LoadCar> twentyOne = List.of(new LoadCar("VW Golf 8", null, 15), new LoadCar("VW Passat", null, 6));
+
+        assertEquals(TransportLoad.MAX_CAR_COUNT, TransportLoad.create("d", details("DE", "BG", twenty)).getCarCount());
+        assertThrows(IllegalArgumentException.class, () -> TransportLoad.create("d", details("DE", "BG", twentyOne)));
+    }
+
+    @Test
+    void rejectsMissingOrInvalidCarLines() {
+        assertThrows(IllegalArgumentException.class, () -> TransportLoad.create("d", details("DE", "BG", List.of())));
+        assertThrows(IllegalArgumentException.class, () -> TransportLoad.create("d", details("DE", "BG", null)));
+        assertThrows(IllegalArgumentException.class, () -> TransportLoad.create("d",
+                details("DE", "BG", Arrays.asList(new LoadCar("Golf", null, 1), null))));
+        assertThrows(IllegalArgumentException.class, () -> TransportLoad.create("d",
+                details("DE", "BG", List.of(new LoadCar("Golf", null, 1), new LoadCar("  ", null, 1)))));
+        assertThrows(IllegalArgumentException.class, () -> TransportLoad.create("d",
+                details("DE", "BG", List.of(new LoadCar("Golf", null, 1), new LoadCar("Passat", null, 0)))));
+        assertThrows(IllegalArgumentException.class, () -> TransportLoad.create("d",
+                details("DE", "BG", List.of(new LoadCar("x".repeat(TransportLoad.DESCRIPTION_MAX_LENGTH + 1), null, 1)))));
     }
 
     @Test
@@ -87,6 +131,8 @@ class TransportLoadTest {
 
     @Test
     void rejectsInvalidDetails() {
+        List<LoadCar> golf = List.of(new LoadCar("Golf", null, 1));
+
         assertThrows(IllegalArgumentException.class,
                 () -> TransportLoad.create("d", details("XX", "BG", 1, null)));
         assertThrows(IllegalArgumentException.class,
@@ -96,14 +142,21 @@ class TransportLoadTest {
         assertThrows(IllegalArgumentException.class,
                 () -> TransportLoad.create("d", details("DE", "BG", 1, 1900)));
         assertThrows(IllegalArgumentException.class, () -> TransportLoad.create("d",
-                new TransportLoad.Details("DE", "Мюнхен", "BG", "София", PICKUP_TO, PICKUP_FROM,
-                        "Golf", null, 1, null)));
+                new TransportLoad.Details("DE", "Мюнхен", "BG", "София", PICKUP_TO, PICKUP_FROM, golf, null)));
         assertThrows(IllegalArgumentException.class, () -> TransportLoad.create("d",
-                new TransportLoad.Details("DE", " ", "BG", "София", PICKUP_FROM, PICKUP_TO,
-                        "Golf", null, 1, null)));
+                new TransportLoad.Details("DE", " ", "BG", "София", PICKUP_FROM, PICKUP_TO, golf, null)));
         assertThrows(IllegalArgumentException.class, () -> TransportLoad.create("d",
-                new TransportLoad.Details("DE", "Мюнхен", "BG", "София", PICKUP_FROM, PICKUP_TO,
-                        "Golf", null, 1, new BigDecimal("-1"))));
+                new TransportLoad.Details("DE", "Мюнхен", "BG", "София", PICKUP_FROM, PICKUP_TO, golf,
+                        new BigDecimal("-1"))));
+    }
+
+    @Test
+    void editReplacesTheCars() {
+        TransportLoad edited = load().edit(details("DE", "BG", List.of(
+                new LoadCar("BMW 320d Touring", 2019, 1), new LoadCar("Mini Cooper", 2021, 1))));
+
+        assertEquals(2, edited.getCars().size());
+        assertEquals(2, edited.getCarCount());
     }
 
     @Test

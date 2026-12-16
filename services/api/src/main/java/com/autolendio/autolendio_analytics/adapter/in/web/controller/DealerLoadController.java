@@ -80,7 +80,10 @@ public class DealerLoadController {
     }
 
     private SaveLoadCommand toCommand(String dealerId, SaveLoadRequest r) {
+        List<SaveLoadCommand.CarInput> cars = r.cars().stream()
+                .map(car -> new SaveLoadCommand.CarInput(car.description(), car.year(), car.count()))
+                .toList();
         return new SaveLoadCommand(dealerId, r.fromCountry(), r.fromCity(), r.toCountry(), r.toCity(),
-                r.pickupFrom(), r.pickupTo(), r.carDescription(), r.carYear(), r.carCount(), r.pricePerCar());
+                r.pickupFrom(), r.pickupTo(), cars, r.pricePerCar());
     }
 }
