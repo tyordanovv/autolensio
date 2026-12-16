@@ -39,12 +39,12 @@ class ManageLoadServiceTest {
 
     private static SaveLoadCommand command(String dealerId) {
         return new SaveLoadCommand(dealerId, "DE", "Мюнхен", "BG", "София", PICKUP, PICKUP.plusDays(2),
-                List.of(new SaveLoadCommand.CarInput("BMW 320d", 2019, 2)), null);
+                List.of(new SaveLoadCommand.CarInput("BMW 320d", 2019, 2, true)), null);
     }
 
     private static TransportLoad load(long id, LocalDate pickupFrom) {
         return TransportLoad.create(DEALER, new TransportLoad.Details("DE", "Мюнхен", "BG", "София",
-                        pickupFrom, pickupFrom.plusDays(2), List.of(new TransportLoad.LoadCar("BMW 320d", 2019, 1)), null))
+                        pickupFrom, pickupFrom.plusDays(2), List.of(new TransportLoad.LoadCar("BMW 320d", 2019, 1, true)), null))
                 .toBuilder().id(id).build();
     }
 
@@ -78,15 +78,24 @@ class ManageLoadServiceTest {
         when(commandPort.save(any())).thenAnswer(inv -> ((TransportLoad) inv.getArgument(0)).toBuilder().id(6L).build());
         when(userQueryPort.findById(DEALER)).thenReturn(Optional.of(dealer("Auto Ivan")));
         SaveLoadCommand fromAnAuction = new SaveLoadCommand(DEALER, "DE", "Мюнхен", "BG", "София", PICKUP, PICKUP.plusDays(2),
-                List.of(new SaveLoadCommand.CarInput(" Audi A4 Avant ", 2020, 1),
-                        new SaveLoadCommand.CarInput("VW Golf 8", null, 3)),
+                List.of(new SaveLoadCommand.CarInput(" Audi A4 Avant ", 2020, 1, true),
+                        new SaveLoadCommand.CarInput("VW Golf 8", null, 3, false)),
                 null);
 
         LoadView view = service.createLoad(fromAnAuction);
 
-        assertEquals(List.of(new LoadView.CarView("Audi A4 Avant", 2020, 1), new LoadView.CarView("VW Golf 8", null, 3)),
+        assertEquals(List.of(new LoadView.CarView("Audi A4 Avant", 2020, 1, true), new LoadView.CarView("VW Golf 8", null, 3, false)),
                 view.cars());
         assertEquals(4, view.carCount());
+    }
+
+    @Test
+    void aCarLineThatDoesNotSayWhetherItIsDrivableIsRejectedBeforeAnythingIsSaved() {
+        SaveLoadCommand unsaid = new SaveLoadCommand(DEALER, "DE", "Мюнхен", "BG", "София", PICKUP, PICKUP.plusDays(2),
+                List.of(new SaveLoadCommand.CarInput("VW Golf 8", null, 1, null)), null);
+
+        assertThrows(IllegalArgumentException.class, () -> service.createLoad(unsaid));
+        verifyNoInteractions(commandPort);
     }
 
     @Test

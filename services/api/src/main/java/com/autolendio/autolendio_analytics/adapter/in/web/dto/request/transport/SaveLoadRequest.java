@@ -44,6 +44,8 @@ public record SaveLoadRequest(
             @NotBlank @Size(max = 120) String description,
             /** Null when the dealer leaves it out. */
             Integer year,
-            @Min(1) @Max(20) int count
+            @Min(1) @Max(20) int count,
+            /** Whether these cars can be driven onto the transporter; false means they have to be winched. Required. */
+            @NotNull Boolean drivable
     ) {}
 }

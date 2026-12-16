@@ -32,5 +32,6 @@ public record LoadView(
         Instant createdAt,
         Instant updatedAt
 ) {
-    public record CarView(String description, Integer year, int count) {}
+    /** {@code drivable} is null only on lines saved before V48. */
+    public record CarView(String description, Integer year, int count, Boolean drivable) {}
 }

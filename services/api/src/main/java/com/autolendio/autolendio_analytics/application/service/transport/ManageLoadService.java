@@ -108,7 +108,7 @@ public class ManageLoadService implements ManageLoadUseCase {
     private static TransportLoad.Details toDetails(SaveLoadCommand c) {
         // Null stays null so the domain answers "needs at least one car" (a 400), not an NPE here.
         List<TransportLoad.LoadCar> cars = c.cars() == null ? null : c.cars().stream()
-                .map(car -> car == null ? null : new TransportLoad.LoadCar(car.description(), car.year(), car.count()))
+                .map(car -> car == null ? null : new TransportLoad.LoadCar(car.description(), car.year(), car.count(), car.drivable()))
                 .toList();
         return new TransportLoad.Details(c.fromCountry(), c.fromCity(), c.toCountry(), c.toCity(),
                 c.pickupFrom(), c.pickupTo(), cars, c.pricePerCar());
@@ -145,7 +145,7 @@ public class ManageLoadService implements ManageLoadUseCase {
                 load.getPickupFrom(),
                 load.getPickupTo(),
                 load.getCars().stream()
-                        .map(car -> new LoadView.CarView(car.description(), car.year(), car.count()))
+                        .map(car -> new LoadView.CarView(car.description(), car.year(), car.count(), car.drivable()))
                         .toList(),
                 load.getCarCount(),
                 load.getPricePerCar(),

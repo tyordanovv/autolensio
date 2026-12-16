@@ -38,15 +38,18 @@ public record LoadResponse(
         @JsonFormat(pattern = "yyyy-MM-dd'T'HH:mm:ss'Z'", timezone = "UTC")
         Instant updatedAt
 ) {
-    /** A model as the dealer wrote it, its year (null when left out) and how many of it. */
-    public record Car(String description, Integer year, int count) {}
+    /**
+     * A model as the dealer wrote it, its year (null when left out), how many of it and whether
+     * they are drivable (null only on lines saved before the dealer was asked, V48).
+     */
+    public record Car(String description, Integer year, int count, Boolean drivable) {}
 
     public static LoadResponse from(LoadView v) {
         return new LoadResponse(
                 v.id(), v.dealerName(), v.dealerCity(),
                 v.fromCountry(), v.fromCity(), v.toCountry(), v.toCity(),
                 v.pickupFrom(), v.pickupTo(),
-                v.cars().stream().map(car -> new Car(car.description(), car.year(), car.count())).toList(),
+                v.cars().stream().map(car -> new Car(car.description(), car.year(), car.count(), car.drivable())).toList(),
                 v.carCount(), v.pricePerCar(),
                 v.open(), v.closedAt(), v.contactRevealCount(), v.matchingTripIds(),
                 v.createdAt(), v.updatedAt());

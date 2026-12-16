@@ -10,8 +10,9 @@ import java.util.List;
 
 /**
  * A load ("товар"): the cars a dealer wants moved from one city to another, to be picked up
- * within a window of days. The cars are lines ({@link LoadCar}): a model, an optional year and
- * how many of it, so one load can be three different cars from an auction or five of the same.
+ * within a window of days. The cars are lines ({@link LoadCar}): a model, an optional year, how
+ * many of it and whether they run, so one load can be three different cars from an auction or
+ * five of the same.
  * Carriers see the open loads that fit one of their trips ({@link #fitsTrip}) and call the
  * dealer; nothing is booked here.
  */
@@ -51,9 +52,11 @@ public class TransportLoad {
 
     /**
      * One line of a load: a model as the dealer writes it ("BMW 320d Touring"), its year (null
-     * when left out) and how many of it.
+     * when left out), how many of it, and whether those cars are drivable. A car that isn't has to
+     * be winched onto the transporter, so the dealer must say it on every save; null only on lines
+     * saved before V48, when nobody asked.
      */
-    public record LoadCar(String description, Integer year, int count) {}
+    public record LoadCar(String description, Integer year, int count, Boolean drivable) {}
 
     public record Details(String fromCountry, String fromCity, String toCountry, String toCity,
                           LocalDate pickupFrom, LocalDate pickupTo, List<LoadCar> cars,
@@ -122,7 +125,7 @@ public class TransportLoad {
                 .pickupFrom(d.pickupFrom())
                 .pickupTo(d.pickupTo())
                 .cars(d.cars().stream()
-                        .map(car -> new LoadCar(car.description().trim(), car.year(), car.count()))
+                        .map(car -> new LoadCar(car.description().trim(), car.year(), car.count(), car.drivable()))
                         .toList())
                 .pricePerCar(d.pricePerCar());
     }
@@ -165,6 +168,9 @@ public class TransportLoad {
             }
             if (car.count() < 1) {
                 throw new IllegalArgumentException("Each car line needs a count of at least 1");
+            }
+            if (car.drivable() == null) {
+                throw new IllegalArgumentException("Each car line must say whether its cars are drivable");
             }
             total += car.count();
         }

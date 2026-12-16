@@ -51,8 +51,8 @@ class TransportLoadPersistenceIT {
 
     private static final LocalDate PICKUP = LocalDate.now().plusDays(5);
     private static final List<LoadCar> FROM_AN_AUCTION = List.of(
-            new LoadCar("Audi A4 Avant", 2020, 1),
-            new LoadCar("VW Golf 8", null, 3));
+            new LoadCar("Audi A4 Avant", 2020, 1, true),
+            new LoadCar("VW Golf 8", null, 3, false));
 
     @Autowired private TransportLoadCommandAdapter commandAdapter;
     @Autowired private TransportLoadQueryAdapter queryAdapter;
@@ -104,12 +104,22 @@ class TransportLoadPersistenceIT {
     @Test
     void editingReplacesTheCars() {
         TransportLoad existing = queryAdapter.findById(loadId).orElseThrow();
-        List<LoadCar> fewer = List.of(new LoadCar("BMW X5", 2019, 2));
+        List<LoadCar> fewer = List.of(new LoadCar("BMW X5", 2019, 2, true));
 
         TransportLoad saved = commandAdapter.save(existing.edit(details(fewer)));
 
         assertEquals(fewer, saved.getCars());
         assertEquals(fewer, reload().getCars());
+    }
+
+    @Test
+    void aLineSavedBeforeDealersWereAskedReadsBackAsNotSaid() {
+        entityManager.createNativeQuery("UPDATE transport_load_cars SET drivable = NULL WHERE load_id = :id")
+                .setParameter("id", loadId)
+                .executeUpdate();
+
+        assertEquals(List.of(new LoadCar("Audi A4 Avant", 2020, 1, null), new LoadCar("VW Golf 8", null, 3, null)),
+                reload().getCars());
     }
 
     @Test
@@ -125,7 +135,7 @@ class TransportLoadPersistenceIT {
 
     @Test
     void listsCarryEachLoadsOwnCars() {
-        List<LoadCar> mini = List.of(new LoadCar("Mini Cooper", 2021, 1));
+        List<LoadCar> mini = List.of(new LoadCar("Mini Cooper", 2021, 1, true));
         Long secondId = commandAdapter.save(TransportLoad.create(dealerId, details(mini))).getId();
         entityManager.flush();
         entityManager.clear();

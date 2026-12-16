@@ -60,7 +60,7 @@ class CarrierLoadServiceTest {
 
     private static TransportLoad load(long id, String from, String to, LocalDate pickupFrom) {
         return TransportLoad.create(DEALER, new TransportLoad.Details(from, "Мюнхен", to, "София",
-                        pickupFrom, pickupFrom.plusDays(2), List.of(new TransportLoad.LoadCar("BMW 320d", 2019, 1)), null))
+                        pickupFrom, pickupFrom.plusDays(2), List.of(new TransportLoad.LoadCar("BMW 320d", 2019, 1, false)), null))
                 .toBuilder().id(id).build();
     }
 
@@ -83,6 +83,8 @@ class CarrierLoadServiceTest {
         assertEquals(List.of(1L, 2L), view.matchingTripIds());
         assertEquals("Auto Ivan", view.dealerName());
         assertEquals("Пловдив", view.dealerCity());
+        assertEquals(List.of(new LoadView.CarView("BMW 320d", 2019, 1, false)), view.cars(),
+                "carriers see whether each line is drivable");
         assertNull(view.contactRevealCount(), "carriers never see how many others asked");
     }
 

@@ -20,6 +20,9 @@ public record SaveLoadCommand(
         List<CarInput> cars,
         BigDecimal pricePerCar
 ) {
-    /** A model as the dealer writes it, its year (null when left out) and how many of it. */
-    public record CarInput(String description, Integer year, int count) {}
+    /**
+     * A model as the dealer writes it, its year (null when left out), how many of it and whether
+     * they are drivable (required: null is refused by the domain, as a 400).
+     */
+    public record CarInput(String description, Integer year, int count, Boolean drivable) {}
 }

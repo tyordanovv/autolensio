@@ -21,7 +21,7 @@ class TransportLoadTest {
     }
 
     private static TransportLoad.Details details(String from, String to, int carCount, Integer year) {
-        return details(from, to, List.of(new LoadCar(" BMW 320d Touring ", year, carCount)));
+        return details(from, to, List.of(new LoadCar(" BMW 320d Touring ", year, carCount, true)));
     }
 
     private static TransportLoad load() {
@@ -45,7 +45,7 @@ class TransportLoadTest {
         assertEquals("DE", load.getFromCountry());
         assertEquals("BG", load.getToCountry());
         assertEquals("Мюнхен", load.getFromCity());
-        assertEquals(List.of(new LoadCar("BMW 320d Touring", 2019, 1)), load.getCars());
+        assertEquals(List.of(new LoadCar("BMW 320d Touring", 2019, 1, true)), load.getCars());
         assertEquals(1, load.getCarCount());
         assertTrue(load.isOpen());
         assertNotNull(load.getCreatedAt());
@@ -54,21 +54,41 @@ class TransportLoadTest {
     @Test
     void severalCarLinesKeepTheirOrderAndAddUp() {
         TransportLoad load = TransportLoad.create("dealer-1", details("DE", "BG", List.of(
-                new LoadCar("Audi A4 Avant", 2020, 1),
-                new LoadCar(" VW Golf 8 ", null, 3),
-                new LoadCar("BMW X5", 2019, 1))));
+                new LoadCar("Audi A4 Avant", 2020, 1, true),
+                new LoadCar(" VW Golf 8 ", null, 3, true),
+                new LoadCar("BMW X5", 2019, 1, false))));
 
         assertEquals(List.of(
-                new LoadCar("Audi A4 Avant", 2020, 1),
-                new LoadCar("VW Golf 8", null, 3),
-                new LoadCar("BMW X5", 2019, 1)), load.getCars());
+                new LoadCar("Audi A4 Avant", 2020, 1, true),
+                new LoadCar("VW Golf 8", null, 3, true),
+                new LoadCar("BMW X5", 2019, 1, false)), load.getCars());
         assertEquals(5, load.getCarCount());
     }
 
     @Test
+    void everyCarLineMustSayWhetherItIsDrivable() {
+        List<LoadCar> unsaid = List.of(new LoadCar("VW Golf 8", null, 2, true), new LoadCar("BMW X5", 2019, 1, null));
+
+        assertThrows(IllegalArgumentException.class, () -> TransportLoad.create("d", details("DE", "BG", unsaid)));
+        assertThrows(IllegalArgumentException.class, () -> load().edit(details("DE", "BG", unsaid)));
+    }
+
+    @Test
+    void aLoadSavedBeforeDealersWereAskedCanBeClosedButAnEditMustSay() {
+        TransportLoad older = load().toBuilder().id(3L)
+                .cars(List.of(new LoadCar("BMW 320d Touring", 2019, 1, null))).build();
+
+        assertFalse(older.close().isOpen());
+        assertThrows(IllegalArgumentException.class, () -> older.edit(details("DE", "BG",
+                List.of(new LoadCar("BMW 320d Touring", 2019, 1, null)))));
+        assertEquals(List.of(new LoadCar("BMW 320d Touring", 2019, 1, false)),
+                older.edit(details("DE", "BG", List.of(new LoadCar("BMW 320d Touring", 2019, 1, false)))).getCars());
+    }
+
+    @Test
     void twentyCarsInAllIsTheMostOneLoadHolds() {
-        List<LoadCar> twenty = List.of(new LoadCar("VW Golf 8", null, 15), new LoadCar("VW Passat", null, 5));
-        List<LoadCar> twentyOne = List.of(new LoadCar("VW Golf 8", null, 15), new LoadCar("VW Passat", null, 6));
+        List<LoadCar> twenty = List.of(new LoadCar("VW Golf 8", null, 15, true), new LoadCar("VW Passat", null, 5, false));
+        List<LoadCar> twentyOne = List.of(new LoadCar("VW Golf 8", null, 15, true), new LoadCar("VW Passat", null, 6, false));
 
         assertEquals(TransportLoad.MAX_CAR_COUNT, TransportLoad.create("d", details("DE", "BG", twenty)).getCarCount());
         assertThrows(IllegalArgumentException.class, () -> TransportLoad.create("d", details("DE", "BG", twentyOne)));
@@ -79,13 +99,13 @@ class TransportLoadTest {
         assertThrows(IllegalArgumentException.class, () -> TransportLoad.create("d", details("DE", "BG", List.of())));
         assertThrows(IllegalArgumentException.class, () -> TransportLoad.create("d", details("DE", "BG", null)));
         assertThrows(IllegalArgumentException.class, () -> TransportLoad.create("d",
-                details("DE", "BG", Arrays.asList(new LoadCar("Golf", null, 1), null))));
+                details("DE", "BG", Arrays.asList(new LoadCar("Golf", null, 1, true), null))));
         assertThrows(IllegalArgumentException.class, () -> TransportLoad.create("d",
-                details("DE", "BG", List.of(new LoadCar("Golf", null, 1), new LoadCar("  ", null, 1)))));
+                details("DE", "BG", List.of(new LoadCar("Golf", null, 1, true), new LoadCar("  ", null, 1, true)))));
         assertThrows(IllegalArgumentException.class, () -> TransportLoad.create("d",
-                details("DE", "BG", List.of(new LoadCar("Golf", null, 1), new LoadCar("Passat", null, 0)))));
+                details("DE", "BG", List.of(new LoadCar("Golf", null, 1, true), new LoadCar("Passat", null, 0, true)))));
         assertThrows(IllegalArgumentException.class, () -> TransportLoad.create("d",
-                details("DE", "BG", List.of(new LoadCar("x".repeat(TransportLoad.DESCRIPTION_MAX_LENGTH + 1), null, 1)))));
+                details("DE", "BG", List.of(new LoadCar("x".repeat(TransportLoad.DESCRIPTION_MAX_LENGTH + 1), null, 1, true)))));
     }
 
     @Test
@@ -131,7 +151,7 @@ class TransportLoadTest {
 
     @Test
     void rejectsInvalidDetails() {
-        List<LoadCar> golf = List.of(new LoadCar("Golf", null, 1));
+        List<LoadCar> golf = List.of(new LoadCar("Golf", null, 1, true));
 
         assertThrows(IllegalArgumentException.class,
                 () -> TransportLoad.create("d", details("XX", "BG", 1, null)));
@@ -153,7 +173,7 @@ class TransportLoadTest {
     @Test
     void editReplacesTheCars() {
         TransportLoad edited = load().edit(details("DE", "BG", List.of(
-                new LoadCar("BMW 320d Touring", 2019, 1), new LoadCar("Mini Cooper", 2021, 1))));
+                new LoadCar("BMW 320d Touring", 2019, 1, true), new LoadCar("Mini Cooper", 2021, 1, false))));
 
         assertEquals(2, edited.getCars().size());
         assertEquals(2, edited.getCarCount());

@@ -13,7 +13,7 @@ final class TransportLoadEntityMapper {
 
     static TransportLoad toDomain(TransportLoadEntity e, List<TransportLoadCarEntity> carEntities) {
         List<TransportLoad.LoadCar> cars = carEntities.stream()
-                .map(c -> new TransportLoad.LoadCar(c.getDescription(), c.getYear(), c.getCount()))
+                .map(c -> new TransportLoad.LoadCar(c.getDescription(), c.getYear(), c.getCount(), c.getDrivable()))
                 .toList();
 
         return TransportLoad.builder()
@@ -60,6 +60,7 @@ final class TransportLoadEntityMapper {
                         .description(cars.get(i).description())
                         .year(cars.get(i).year())
                         .count(cars.get(i).count())
+                        .drivable(cars.get(i).drivable())
                         .build())
                 .toList();
     }

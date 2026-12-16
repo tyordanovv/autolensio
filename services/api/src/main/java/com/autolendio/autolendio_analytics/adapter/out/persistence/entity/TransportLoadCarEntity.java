@@ -3,7 +3,7 @@ package com.autolendio.autolendio_analytics.adapter.out.persistence.entity;
 import jakarta.persistence.*;
 import lombok.*;
 
-/** One car line of a load (V47): a model, its year and how many of it, in the dealer's order. */
+/** One car line of a load (V47): a model, its year, how many of it and whether they run (V48), in the dealer's order. */
 @Entity
 @Table(name = "transport_load_cars")
 @Getter
@@ -31,4 +31,8 @@ public class TransportLoadCarEntity {
 
     @Column(name = "car_count", nullable = false)
     private int count;
+
+    /** Null only on lines saved before V48. */
+    @Column(name = "drivable")
+    private Boolean drivable;
 }
