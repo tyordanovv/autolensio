@@ -34,7 +34,7 @@ const filled = (patch: Partial<LoadForm> = {}): LoadForm => ({
   toCity: 'София',
   pickupFrom: '2026-12-17',
   pickupTo: '2026-12-19',
-  cars: [newCarLine({ description: 'BMW 320d Touring ', year: '2019' })],
+  cars: [newCarLine({ description: 'BMW 320d Touring ', year: '2019', drivable: true })],
   ...patch,
 });
 
@@ -47,8 +47,8 @@ const load = (patch: Partial<TransportLoad> = {}): TransportLoad => ({
   pickupFrom: '2026-12-17',
   pickupTo: '2026-12-19',
   cars: [
-    { description: 'BMW 320d Touring', year: 2019, count: 1 },
-    { description: 'VW Golf 8', year: null, count: 2 },
+    { description: 'BMW 320d Touring', year: 2019, count: 1, drivable: true },
+    { description: 'VW Golf 8', year: null, count: 2, drivable: false },
   ],
   carCount: 3,
   pricePerCar: 450.5,
@@ -80,13 +80,24 @@ describe('validateLoadForm', () => {
     expect(validateLoadForm(filled(), TODAY)).toEqual({});
   });
 
-  it('asks for both cities, the pickup days and what each car is', () => {
+  it('asks for both cities, the pickup days, what each car is and whether it runs', () => {
     const form = emptyLoadForm();
     expect(validateLoadForm(form, TODAY)).toEqual({
       fromCity: 'city',
       toCity: 'city',
       pickup: 'dates',
       [carErrorKey(form.cars[0].key, 'description')]: 'car',
+      [carErrorKey(form.cars[0].key, 'drivable')]: 'drivable',
+    });
+  });
+
+  it('never answers "is it drivable" for the dealer, and takes either answer', () => {
+    expect(newCarLine().drivable).toBeNull();
+    const line = (drivable: boolean | null) => newCarLine({ description: 'VW Golf 8', drivable });
+    expect(validateLoadForm(filled({ cars: [line(true), line(false)] }), TODAY)).toEqual({});
+    const unanswered = line(null);
+    expect(validateLoadForm(filled({ cars: [line(true), unanswered] }), TODAY)).toEqual({
+      [carErrorKey(unanswered.key, 'drivable')]: 'drivable',
     });
   });
 
@@ -100,17 +111,25 @@ describe('validateLoadForm', () => {
   });
 
   it('checks every car line on its own', () => {
-    const good = newCarLine({ description: 'Audi A4', year: '2020' });
-    const noName = newCarLine({ description: '  ', year: '2021' });
+    const good = newCarLine({ description: 'Audi A4', year: '2020', drivable: true });
+    const noName = newCarLine({ description: '  ', year: '2021', drivable: false });
     const badYear = newCarLine({ description: 'Škoda Octavia', year: '19' });
-    expect(validateLoadForm(filled({ cars: [good, noName, badYear] }), TODAY)).toEqual({
+    const errors = validateLoadForm(filled({ cars: [good, noName, badYear] }), TODAY);
+    expect(errors).toEqual({
       [carErrorKey(noName.key, 'description')]: 'car',
       [carErrorKey(badYear.key, 'year')]: 'year',
+      [carErrorKey(badYear.key, 'drivable')]: 'drivable',
     });
+    // In the order the form shows them: the first one gets the focus.
+    expect(Object.keys(errors)).toEqual([
+      carErrorKey(noName.key, 'description'),
+      carErrorKey(badYear.key, 'year'),
+      carErrorKey(badYear.key, 'drivable'),
+    ]);
   });
 
   it('holds twenty cars in all, however they are split into lines', () => {
-    const lines = (...counts: number[]) => counts.map((count) => newCarLine({ description: 'VW Passat', count }));
+    const lines = (...counts: number[]) => counts.map((count) => newCarLine({ description: 'VW Passat', count, drivable: true }));
     expect(validateLoadForm(filled({ cars: lines(8, 12) }), TODAY)).toEqual({});
     expect(validateLoadForm(filled({ cars: lines(8, 12, 1) }), TODAY).cars).toBe('total');
     expect(validateLoadForm(filled({ cars: [] }), TODAY).cars).toBe('total');
@@ -126,7 +145,10 @@ describe('toSaveLoadRequest', () => {
   it('trims text, keeps the car lines in order and turns empty optional fields into null', () => {
     const form = filled({
       pricePerCar: '450,50',
-      cars: [newCarLine({ description: ' BMW 320d Touring ', year: '2019' }), newCarLine({ description: 'VW Golf 8', count: 2 })],
+      cars: [
+        newCarLine({ description: ' BMW 320d Touring ', year: '2019', drivable: true }),
+        newCarLine({ description: 'VW Golf 8', count: 2, drivable: false }),
+      ],
     });
     expect(toSaveLoadRequest(form)).toEqual({
       fromCountry: 'DE',
@@ -136,8 +158,8 @@ describe('toSaveLoadRequest', () => {
       pickupFrom: '2026-12-17',
       pickupTo: '2026-12-19',
       cars: [
-        { description: 'BMW 320d Touring', year: 2019, count: 1 },
-        { description: 'VW Golf 8', year: null, count: 2 },
+        { description: 'BMW 320d Touring', year: 2019, count: 1, drivable: true },
+        { description: 'VW Golf 8', year: null, count: 2, drivable: false },
       ],
       pricePerCar: 450.5,
     });
@@ -148,11 +170,18 @@ describe('loadToForm', () => {
   it('editing keeps everything, the price written the way people type it', () => {
     const form = loadToForm(load(), 'edit');
     expect(form).toMatchObject({ fromCity: 'Мюнхен', pickupFrom: '2026-12-17', pickupTo: '2026-12-19', pricePerCar: '450,5' });
-    expect(form.cars.map(({ description, year, count }) => ({ description, year, count }))).toEqual([
-      { description: 'BMW 320d Touring', year: '2019', count: 1 },
-      { description: 'VW Golf 8', year: '', count: 2 },
+    expect(form.cars.map(({ description, year, count, drivable }) => ({ description, year, count, drivable }))).toEqual([
+      { description: 'BMW 320d Touring', year: '2019', count: 1, drivable: true },
+      { description: 'VW Golf 8', year: '', count: 2, drivable: false },
     ]);
     expect(new Set(form.cars.map((car) => car.key)).size).toBe(2);
+  });
+
+  it('a line saved before dealers were asked comes back unanswered, so the next save asks', () => {
+    const older = load({ cars: [{ description: 'BMW 320d Touring', year: 2019, count: 1, drivable: null }], carCount: 1 });
+    const form = loadToForm(older, 'edit');
+    expect(form.cars[0].drivable).toBeNull();
+    expect(validateLoadForm(form, TODAY)).toEqual({ [carErrorKey(form.cars[0].key, 'drivable')]: 'drivable' });
   });
 
   it('copying keeps the way, the cars and the price but asks for new days', () => {

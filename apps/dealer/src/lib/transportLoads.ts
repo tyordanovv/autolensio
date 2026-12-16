@@ -1,6 +1,7 @@
 /**
  * Loads ("заявки за превоз"): the cars a dealer wants moved, posted for every carrier, those whose
- * trips pass by first. One load holds several cars as lines (a model, its year, how many of it).
+ * trips pass by first. One load holds several cars as lines (a model, its year, how many of it,
+ * whether they run).
  * The form logic lives here, outside React, so it can be tested on its own.
  */
 import { todayIso } from './transportDates';
@@ -94,6 +95,11 @@ export interface LoadCar {
   description: string;
   year: number | null;
   count: number;
+  /**
+   * Whether these cars can be driven onto the transporter (false: they have to be winched). The
+   * API requires it on every save; null only on lines saved before dealers were asked (V48).
+   */
+  drivable: boolean | null;
 }
 
 /** LoadResponse from /api/transport/loads (the dealer's own list). */
@@ -119,7 +125,7 @@ export interface TransportLoad {
   createdAt: string;
 }
 
-/** SaveLoadRequest. */
+/** SaveLoadRequest. Every car line's `drivable` must be answered: the API refuses null with a 400. */
 export interface SaveLoadRequest {
   fromCountry: string;
   fromCity: string;
@@ -138,6 +144,8 @@ export interface CarLineForm {
   description: string;
   year: string;
   count: number;
+  /** Null until the dealer answers: nothing is chosen for them. */
+  drivable: boolean | null;
 }
 
 export interface LoadForm {
@@ -152,21 +160,22 @@ export interface LoadForm {
 }
 
 /** i18n keys under transport.errors. */
-export type LoadFormError = 'city' | 'car' | 'dates' | 'dateOrder' | 'past' | 'year' | 'total' | 'price';
+export type LoadFormError = 'city' | 'car' | 'dates' | 'dateOrder' | 'past' | 'year' | 'drivable' | 'total' | 'price';
 
 /**
  * Errors by field: `fromCity`, `toCity`, `pickup`, `cars` (the total), `pricePerCar`, and per car
- * line `car:<key>:description` / `car:<key>:year`, in the order the form shows them.
+ * line `car:<key>:description` / `car:<key>:year` / `car:<key>:drivable`, in the order the form
+ * shows them.
  */
 export type LoadFormErrors = Record<string, LoadFormError>;
 
-export const carErrorKey = (key: string, field: 'description' | 'year') => `car:${key}:${field}`;
+export const carErrorKey = (key: string, field: 'description' | 'year' | 'drivable') => `car:${key}:${field}`;
 
 let lineSeq = 0;
 
 export function newCarLine(patch: Partial<Omit<CarLineForm, 'key'>> = {}): CarLineForm {
   lineSeq += 1;
-  return { key: `car-${lineSeq}`, description: '', year: '', count: 1, ...patch };
+  return { key: `car-${lineSeq}`, description: '', year: '', count: 1, drivable: null, ...patch };
 }
 
 /** Most loads are cars bought abroad coming home: from Germany to Bulgaria. */
@@ -187,7 +196,8 @@ const priceText = (price: number | null): string => (price === null ? '' : Strin
 
 /**
  * A load as a form. Editing keeps everything; copying keeps the way, the cars and the price but
- * not the days, which have usually passed.
+ * not the days, which have usually passed. A line saved before dealers were asked whether it is
+ * drivable comes back unanswered, so it has to be answered before the next save.
  */
 export function loadToForm(load: TransportLoad, mode: 'edit' | 'copy'): LoadForm {
   return {
@@ -198,7 +208,12 @@ export function loadToForm(load: TransportLoad, mode: 'edit' | 'copy'): LoadForm
     pickupFrom: mode === 'edit' ? load.pickupFrom : '',
     pickupTo: mode === 'edit' ? load.pickupTo : '',
     cars: load.cars.map((car) =>
-      newCarLine({ description: car.description, year: car.year === null ? '' : String(car.year), count: car.count }),
+      newCarLine({
+        description: car.description,
+        year: car.year === null ? '' : String(car.year),
+        count: car.count,
+        drivable: car.drivable,
+      }),
     ),
     pricePerCar: priceText(load.pricePerCar),
   };
@@ -228,6 +243,7 @@ export function validateLoadForm(form: LoadForm, today: string): LoadFormErrors 
       const year = Number(car.year.trim());
       if (!Number.isInteger(year) || year < 1950 || year > lastYear) errors[carErrorKey(car.key, 'year')] = 'year';
     }
+    if (car.drivable === null) errors[carErrorKey(car.key, 'drivable')] = 'drivable';
   }
   const total = carTotal(form.cars);
   if (form.cars.length === 0 || total < 1 || total > MAX_CAR_COUNT) errors.cars = 'total';
@@ -250,6 +266,7 @@ export function toSaveLoadRequest(form: LoadForm): SaveLoadRequest {
       description: car.description.trim(),
       year: car.year.trim() ? Number(car.year.trim()) : null,
       count: car.count,
+      drivable: car.drivable,
     })),
     pricePerCar: parsePrice(form.pricePerCar),
   };

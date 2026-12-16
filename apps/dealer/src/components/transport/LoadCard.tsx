@@ -26,7 +26,7 @@ export function LoadPrice({ load, className }: { load: TransportLoad; className?
   );
 }
 
-/** The cars of a load: drawn, counted, and listed line by line. */
+/** The cars of a load: drawn, counted, and listed line by line, the ones that don't run marked. */
 function CarsPanel({ load }: { load: TransportLoad }) {
   const { t } = useTranslation();
   return (
@@ -46,7 +46,10 @@ function CarsPanel({ load }: { load: TransportLoad }) {
               {car.description}
               {car.year !== null && <span className="text-muted-foreground"> · {car.year}</span>}
             </span>
-            <span className="shrink-0 font-display font-semibold tabular-nums text-muted-foreground">× {car.count}</span>
+            <span className="flex shrink-0 items-baseline gap-2">
+              {car.drivable === false && <span className="tag tag-ink">{t('transport.notDrivable', { count: car.count })}</span>}
+              <span className="font-display font-semibold tabular-nums text-muted-foreground">× {car.count}</span>
+            </span>
           </li>
         ))}
       </ul>

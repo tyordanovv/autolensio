@@ -206,10 +206,11 @@ export function LoadEditor({
     setFocusKey({ key: carErrorKey(neighbour.key, 'description'), seq: Date.now() });
   };
 
-  const error = (key: string) => {
+  /** `count` picks "колата" or "колите" in a car line's errors. */
+  const error = (key: string, options?: { count: number }) => {
     const code = shown[key];
     if (!code) return undefined;
-    return code === 'total' ? t('transport.errors.total', { max: MAX_CAR_COUNT }) : t(`transport.errors.${code}`);
+    return code === 'total' ? t('transport.errors.total', { max: MAX_CAR_COUNT }) : t(`transport.errors.${code}`, options);
   };
 
   const windowChosen = isValidIsoDate(form.pickupFrom) && isValidIsoDate(form.pickupTo) && form.pickupTo >= form.pickupFrom;
@@ -453,8 +454,10 @@ export function LoadEditor({
                   const base = `${ids}-${car.key}`;
                   const descriptionKey = carErrorKey(car.key, 'description');
                   const yearKey = carErrorKey(car.key, 'year');
+                  const drivableKey = carErrorKey(car.key, 'drivable');
                   const descriptionError = error(descriptionKey);
                   const yearError = error(yearKey);
+                  const drivableError = error(drivableKey, { count: car.count });
                   const name = car.description.trim() || t('transport.lineLabel', { n: index + 1 });
                   return (
                     <li
@@ -508,6 +511,39 @@ export function LoadEditor({
                       {yearError && (
                         <p id={`${base}-year-error`} className="field-error">
                           {yearError}
+                        </p>
+                      )}
+                      {/* Nothing is chosen for the dealer: a car that doesn't run has to be winched on, and the carrier must know. */}
+                      <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2">
+                        <span aria-hidden="true" className="text-[0.9375rem] text-muted-foreground">
+                          {t('transport.drivableQuestion', { count: car.count })}
+                        </span>
+                        <div
+                          role="radiogroup"
+                          aria-label={t('transport.drivableOf', { car: name, count: car.count })}
+                          aria-invalid={drivableError ? true : undefined}
+                          aria-describedby={drivableError ? `${base}-drivable-error` : undefined}
+                          className="segmented"
+                        >
+                          {([true, false] as const).map((value) => (
+                            <label key={String(value)} className="min-w-[3.75rem]">
+                              <input
+                                ref={value ? register(drivableKey) : undefined}
+                                type="radio"
+                                name={`${base}-drivable`}
+                                value={value ? 'yes' : 'no'}
+                                className="sr-only"
+                                checked={car.drivable === value}
+                                onChange={() => patchCar(car.key, { drivable: value })}
+                              />
+                              {value ? t('common.yes') : t('common.no')}
+                            </label>
+                          ))}
+                        </div>
+                      </div>
+                      {drivableError && (
+                        <p id={`${base}-drivable-error`} className="field-error">
+                          {drivableError}
                         </p>
                       )}
                       <div className="mt-3 flex items-center justify-between gap-3">
