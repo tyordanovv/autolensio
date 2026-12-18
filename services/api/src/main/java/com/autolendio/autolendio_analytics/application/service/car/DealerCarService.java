@@ -10,7 +10,6 @@ import com.autolendio.autolendio_analytics.domain.port.out.car.DealerCarCommandP
 import com.autolendio.autolendio_analytics.domain.port.out.car.DealerCarQueryPort;
 import com.autolendio.autolendio_analytics.domain.port.out.auth.UserQueryPort;
 import com.autolendio.autolendio_analytics.infrastructure.exception.NotFoundException;
-import com.autolendio.autolendio_analytics.infrastructure.exception.UnauthorizedAccessException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -109,14 +108,13 @@ public class DealerCarService implements DealerCarUseCase {
         return commandPort.save(updated);
     }
 
+    /**
+     * Another dealer's car answers exactly like a missing one (404): ids are sequential, so a different
+     * answer would tell a caller which ids exist.
+     */
     private DealerCar loadOwned(Long id, String userId) {
-        DealerCar car = queryPort.findById(id)
+        return queryPort.findById(id)
+                .filter(car -> car.getUserId().equals(userId))
                 .orElseThrow(() -> new NotFoundException("Dealer car not found: " + id));
-
-        if (!car.getUserId().equals(userId)) {
-            throw new UnauthorizedAccessException("User not authorized for dealer car: " + id);
-        }
-
-        return car;
     }
 }

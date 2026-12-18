@@ -19,6 +19,7 @@ import com.autolendio.autolendio_analytics.adapter.in.web.dto.request.auth.Login
 import com.autolendio.autolendio_analytics.adapter.in.web.dto.request.auth.RefreshTokenRequest;
 import com.autolendio.autolendio_analytics.domain.exception.auth.InvalidRefreshTokenException;
 import com.autolendio.autolendio_analytics.domain.port.in.auth.AuthSessionUseCase;
+import com.autolendio.autolendio_analytics.infrastructure.security.ClientIp;
 import com.autolendio.autolendio_analytics.infrastructure.security.JwtAuthenticationFilter;
 import com.autolendio.autolendio_analytics.adapter.in.web.dto.request.auth.RegisterRequest;
 import com.autolendio.autolendio_analytics.adapter.in.web.dto.request.auth.ResetPasswordRequest;
@@ -71,7 +72,7 @@ public class AuthController {
 
     @PostMapping("/register")
     public ResponseEntity<?> register(@Valid @RequestBody RegisterRequest request, HttpServletRequest httpRequest) {
-        String ip = resolveClientIp(httpRequest);
+        String ip = ClientIp.of(httpRequest);
         log.info("Register attempt: email={}, ip={}", request.email(), ip);
         try {
             registerUserUseCase.register(new RegisterUserCommand(
@@ -108,7 +109,7 @@ public class AuthController {
 
     @GetMapping("/verify-email")
     public ResponseEntity<?> verifyEmail(@RequestParam("token") String token, HttpServletRequest httpRequest) {
-        String ip = resolveClientIp(httpRequest);
+        String ip = ClientIp.of(httpRequest);
         log.info("Email verification attempt: ip={}", ip);
         try {
             AuthResult result = verifyEmailUseCase.verifyEmail(new VerifyEmailCommand(token));
@@ -127,7 +128,7 @@ public class AuthController {
 
     @PostMapping("/login")
     public ResponseEntity<?> login(@Valid @RequestBody LoginRequest request, HttpServletRequest httpRequest) {
-        String ip = resolveClientIp(httpRequest);
+        String ip = ClientIp.of(httpRequest);
         log.info("Login attempt: email={}, ip={}", request.email(), ip);
         try {
             var command = new AuthenticateUserCommand(request.email(), request.password());
@@ -158,7 +159,7 @@ public class AuthController {
      */
     @PostMapping("/google")
     public ResponseEntity<?> googleSignIn(@Valid @RequestBody GoogleSignInRequest request, HttpServletRequest httpRequest) {
-        String ip = resolveClientIp(httpRequest);
+        String ip = ClientIp.of(httpRequest);
         try {
             GoogleSignInResult result = googleSignInUseCase.signIn(request.credential());
             return switch (result) {
@@ -192,7 +193,7 @@ public class AuthController {
 
     @PostMapping("/google/register")
     public ResponseEntity<?> googleRegister(@Valid @RequestBody GoogleRegisterRequest request, HttpServletRequest httpRequest) {
-        String ip = resolveClientIp(httpRequest);
+        String ip = ClientIp.of(httpRequest);
         try {
             AuthResult result = googleSignInUseCase.register(new GoogleRegisterCommand(
                     request.signupToken(),
@@ -234,7 +235,7 @@ public class AuthController {
      */
     @PostMapping("/refresh")
     public ResponseEntity<?> refresh(@Valid @RequestBody RefreshTokenRequest request, HttpServletRequest httpRequest) {
-        String ip = resolveClientIp(httpRequest);
+        String ip = ClientIp.of(httpRequest);
         try {
             AuthResult result = authSessionUseCase.refresh(request.refreshToken());
             log.info("Session refreshed: userId={}, ip={}", result.userId(), ip);
@@ -259,7 +260,7 @@ public class AuthController {
             @AuthenticationPrincipal CustomUserDetails principal,
             HttpServletRequest httpRequest
     ) {
-        String ip = resolveClientIp(httpRequest);
+        String ip = ClientIp.of(httpRequest);
         log.info("Change-password attempt: email={}, ip={}", principal.getEmail(), ip);
         try {
             changePasswordUseCase.changePassword(new ChangePasswordCommand(
@@ -282,7 +283,7 @@ public class AuthController {
             @Valid @RequestBody ForgotPasswordRequest request,
             HttpServletRequest httpRequest
     ) {
-        log.info("Forgot-password request: ip={}", resolveClientIp(httpRequest));
+        log.info("Forgot-password request: ip={}", ClientIp.of(httpRequest));
         forgotPasswordUseCase.forgotPassword(new ForgotPasswordCommand(request.email()));
         return ResponseEntity.ok().build();
     }
@@ -292,7 +293,7 @@ public class AuthController {
             @Valid @RequestBody ResetPasswordRequest request,
             HttpServletRequest httpRequest
     ) {
-        String ip = resolveClientIp(httpRequest);
+        String ip = ClientIp.of(httpRequest);
         log.info("Reset-password attempt: ip={}", ip);
         try {
             resetPasswordUseCase.resetPassword(new ResetPasswordCommand(request.token(), request.newPassword()));
@@ -303,13 +304,5 @@ public class AuthController {
             return ResponseEntity.status(HttpStatus.BAD_REQUEST)
                     .body(ErrorResponse.of("INVALID_OR_EXPIRED_TOKEN", e.getMessage()));
         }
-    }
-
-    private String resolveClientIp(HttpServletRequest request) {
-        String forwarded = request.getHeader("X-Forwarded-For");
-        if (forwarded != null && !forwarded.isBlank()) {
-            return forwarded.split(",")[0].trim();
-        }
-        return request.getRemoteAddr();
     }
 }

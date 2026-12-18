@@ -19,4 +19,5 @@ Still in their own repos, to be moved in later: `autolensio-scraper` (Python, â†
 - Contracts between apps (terms version, Google client id, email deep links, transport countries, storefront URL normalisation with the scraper) are listed in `services/api/CLAUDE.md`. Inside this repo, change both sides in the same commit. The terms version lives in three places (API, dealer app, carrier app); `apps/carrier/src/test/contracts.test.ts` fails when they differ.
 - Dealer and carrier accounts share one login API but not one app: each app refuses the other's accounts at sign-in and links to the right one (`.claude/rules/transport.md`).
 - Schema changes: deploy the API (Flyway) before anything that depends on the new columns.
+- nginx on the server is configured by hand (root), never by a workflow. `deploy/nginx/security-headers.conf` holds the security headers every site includes; its header says where. Cloudflare sits in front of nginx, which is why the API reads the client's address through `ClientIp` (`services/api/CLAUDE.md` â†’ Security).
 - `.claude/rules/*.md` are the API's subsystem rules, path-scoped to `services/api/**`.

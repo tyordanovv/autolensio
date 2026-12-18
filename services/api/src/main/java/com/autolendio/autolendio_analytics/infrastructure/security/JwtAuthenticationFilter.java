@@ -62,7 +62,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         }
 
         String token = authHeader.substring(7);
-        String ip = resolveClientIp(request);
+        String ip = ClientIp.of(request);
         String method = request.getMethod();
         String path = request.getRequestURI();
 
@@ -112,14 +112,6 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         // Outside the try: a failure further down the chain is not a token problem, and must not be
         // logged as one or answered with a 401.
         filterChain.doFilter(request, response);
-    }
-
-    private String resolveClientIp(HttpServletRequest request) {
-        String forwarded = request.getHeader("X-Forwarded-For");
-        if (forwarded != null && !forwarded.isBlank()) {
-            return forwarded.split(",")[0].trim();
-        }
-        return request.getRemoteAddr();
     }
 
     private void handleAuthenticationError(

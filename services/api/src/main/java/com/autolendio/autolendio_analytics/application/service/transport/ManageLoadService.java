@@ -96,8 +96,7 @@ public class ManageLoadService implements ManageLoadUseCase {
 
     /**
      * Another dealer's load answers exactly like a missing one (404): ids are sequential, so a
-     * different answer would tell a dealer which ids exist. Not UnauthorizedAccessException, which
-     * GlobalExceptionHandler does not map (it would surface as a 500).
+     * different answer would tell a dealer which ids exist.
      */
     private TransportLoad loadOwned(Long loadId, String dealerId) {
         return queryPort.findById(loadId)

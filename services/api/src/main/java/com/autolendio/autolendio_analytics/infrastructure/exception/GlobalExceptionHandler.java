@@ -9,7 +9,9 @@ import com.autolendio.autolendio_analytics.domain.exception.system.ScraperUnavai
 import jakarta.validation.ConstraintViolationException;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.authorization.AuthorizationDeniedException;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
@@ -104,6 +106,23 @@ public class GlobalExceptionHandler {
                 .body(ErrorResponse.of("VALIDATION_ERROR", ex.getMessage()));
     }
 
+    // Malformed JSON, a missing body or a value Jackson can't convert: the caller's mistake, not ours.
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    public ResponseEntity<ErrorResponse> handleUnreadableBody(HttpMessageNotReadableException ex) {
+        log.debug("Unreadable request body: message={}", ex.getMessage());
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                .body(ErrorResponse.of("MALFORMED_REQUEST", "The request body could not be read"));
+    }
+
+    // A name that must be unique already exists (a dealer's saved analytics configuration, an admin's
+    // car model, generation or scrape endpoint). The message names it, in the caller's own words.
+    @ExceptionHandler(DuplicateNameException.class)
+    public ResponseEntity<ErrorResponse> handleDuplicateName(DuplicateNameException ex) {
+        log.info("Duplicate name rejected: {}", ex.getMessage());
+        return ResponseEntity.status(HttpStatus.CONFLICT)
+                .body(ErrorResponse.of("DUPLICATE_NAME", ex.getMessage()));
+    }
+
     // Without this, @PreAuthorize denials fall into the generic handler and surface as 500s.
     @ExceptionHandler(AuthorizationDeniedException.class)
     public ResponseEntity<ErrorResponse> handleAuthorizationDenied(AuthorizationDeniedException ex) {
@@ -183,11 +202,32 @@ public class GlobalExceptionHandler {
                 .body(ErrorResponse.of("NOT_FOUND", "The requested resource was not found"));
     }
 
+    // Spring MVC's own exceptions (a missing query parameter or header, an unsupported content type,
+    // ResponseStatusException) carry the status they mean. This advice catches every exception before
+    // Spring's own resolver could apply it, so without this they all became 500s, and each 500 is
+    // posted to the team chat.
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ErrorResponse> handleGenericException(Exception ex) {
+        if (ex instanceof org.springframework.web.ErrorResponse framework
+                && !framework.getStatusCode().is5xxServerError()) {
+            return frameworkError(framework, ex);
+        }
         log.error("Unhandled exception: type={}, message={}", ex.getClass().getSimpleName(), ex.getMessage(), ex);
 
         return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
                 .body(ErrorResponse.of("INTERNAL_ERROR", "An unexpected error occurred"));
+    }
+
+    private ResponseEntity<ErrorResponse> frameworkError(org.springframework.web.ErrorResponse framework, Exception ex) {
+        HttpStatusCode status = framework.getStatusCode();
+        HttpStatus known = HttpStatus.resolve(status.value());
+        String detail = framework.getBody().getDetail();
+        log.debug("Request rejected by Spring MVC: status={}, type={}, detail={}",
+                status.value(), ex.getClass().getSimpleName(), detail);
+
+        return ResponseEntity.status(status)
+                .body(ErrorResponse.of(
+                        known != null ? known.name() : "REQUEST_REJECTED",
+                        detail != null ? detail : "The request could not be processed"));
     }
 }

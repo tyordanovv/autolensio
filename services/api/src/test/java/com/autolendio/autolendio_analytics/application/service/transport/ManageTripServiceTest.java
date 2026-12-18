@@ -9,7 +9,6 @@ import com.autolendio.autolendio_analytics.domain.port.out.transport.TransportCo
 import com.autolendio.autolendio_analytics.domain.port.out.transport.TransportTripCommandPort;
 import com.autolendio.autolendio_analytics.domain.port.out.transport.TransportTripQueryPort;
 import com.autolendio.autolendio_analytics.infrastructure.exception.NotFoundException;
-import com.autolendio.autolendio_analytics.infrastructure.exception.UnauthorizedAccessException;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
@@ -85,10 +84,16 @@ class ManageTripServiceTest {
     }
 
     @Test
-    void updateTripRejectsAnotherCarriersTrip() {
+    void updateTripAnswersAnotherCarriersTripLikeAMissingOne() {
         when(queryPort.findById(5L)).thenReturn(Optional.of(trip(5L, OTHER_CARRIER)));
+        when(queryPort.findById(6L)).thenReturn(Optional.empty());
 
-        assertThrows(UnauthorizedAccessException.class, () -> service.updateTrip(5L, command(CARRIER)));
+        NotFoundException foreign = assertThrows(NotFoundException.class,
+                () -> service.updateTrip(5L, command(CARRIER)));
+        NotFoundException missing = assertThrows(NotFoundException.class,
+                () -> service.updateTrip(6L, command(CARRIER)));
+
+        assertEquals(missing.getMessage().replace("6", "5"), foreign.getMessage());
         verify(commandPort, never()).save(org.mockito.ArgumentMatchers.any());
     }
 
@@ -96,7 +101,7 @@ class ManageTripServiceTest {
     void deleteTripRejectsAnotherCarriersTrip() {
         when(queryPort.findById(5L)).thenReturn(Optional.of(trip(5L, OTHER_CARRIER)));
 
-        assertThrows(UnauthorizedAccessException.class, () -> service.deleteTrip(5L, CARRIER));
+        assertThrows(NotFoundException.class, () -> service.deleteTrip(5L, CARRIER));
         verify(commandPort, never()).deleteById(anyLong());
     }
 
@@ -143,7 +148,7 @@ class ManageTripServiceTest {
     void setActiveRejectsAnotherCarriersTrip() {
         when(queryPort.findById(5L)).thenReturn(Optional.of(trip(5L, OTHER_CARRIER)));
 
-        assertThrows(UnauthorizedAccessException.class, () -> service.setActive(5L, CARRIER, false));
+        assertThrows(NotFoundException.class, () -> service.setActive(5L, CARRIER, false));
         verify(commandPort, never()).save(org.mockito.ArgumentMatchers.any());
     }
 

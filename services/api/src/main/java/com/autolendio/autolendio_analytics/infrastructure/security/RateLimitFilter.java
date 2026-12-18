@@ -74,7 +74,7 @@ public class RateLimitFilter extends OncePerRequestFilter {
             rateLimitKey = ((CustomUserDetails) auth.getPrincipal()).getEmail();
             bucket = userBuckets.computeIfAbsent(rateLimitKey, k -> buildUserBucket());
         } else {
-            rateLimitKey = resolveClientIp(request);
+            rateLimitKey = ClientIp.of(request);
             bucket = ipBuckets.computeIfAbsent(rateLimitKey, k -> buildIpBucket());
         }
 
@@ -122,13 +122,5 @@ public class RateLimitFilter extends OncePerRequestFilter {
                         .refillGreedy(userRefillPerMinute, Duration.ofMinutes(1))
                         .build())
                 .build();
-    }
-
-    private String resolveClientIp(HttpServletRequest request) {
-        String forwarded = request.getHeader("X-Forwarded-For");
-        if (forwarded != null && !forwarded.isBlank()) {
-            return forwarded.split(",")[0].trim();
-        }
-        return request.getRemoteAddr();
     }
 }

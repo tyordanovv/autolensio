@@ -7,7 +7,6 @@ import com.autolendio.autolendio_analytics.domain.port.out.analytics.AnalyticsCo
 import com.autolendio.autolendio_analytics.domain.port.out.analytics.AnalyticsConfigurationQueryPort;
 import com.autolendio.autolendio_analytics.infrastructure.exception.DuplicateNameException;
 import com.autolendio.autolendio_analytics.infrastructure.exception.NotFoundException;
-import com.autolendio.autolendio_analytics.infrastructure.exception.UnauthorizedAccessException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import lombok.RequiredArgsConstructor;
@@ -107,15 +106,13 @@ public class AnalyticsConfigurationService implements AnalyticsConfigurationUseC
         }
     }
 
+    /**
+     * Another user's configuration answers exactly like a missing one (404): ids are sequential, so a different
+     * answer would tell a caller which ids exist.
+     */
     private AnalyticsConfiguration loadOwned(Long id, String userId) {
-        AnalyticsConfiguration configuration = queryPort.findById(id)
+        return queryPort.findById(id)
+                .filter(configuration -> configuration.getUserId().equals(userId))
                 .orElseThrow(() -> new NotFoundException("Configuration not found: " + id));
-
-        if (!configuration.getUserId().equals(userId)) {
-            throw new UnauthorizedAccessException(
-                    "User not authorized for configuration: " + id);
-        }
-
-        return configuration;
     }
 }
