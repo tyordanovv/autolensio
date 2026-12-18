@@ -2,8 +2,9 @@
  * All UI copy. Bulgarian is the source of truth (it defines the shape); English must match it key
  * for key, which the type checker and src/test/messages.test.ts enforce. Carriers are addressed
  * with "ти", short and direct, like the carrier demo (voz-demo.autolensio.com). Nothing here may
- * claim a feature that is not live: dealers post loads ("Заявки"), but they cannot search trips
- * yet, so finding a carrier by route is said in the future tense.
+ * claim a feature that is not live: dealers post loads ("Заявки") and find a carrier's active trips
+ * with free spots in the dealer app (Курсове на превозвачи), so that is said in the present tense;
+ * there are still no alerts, bookings or ratings.
  */
 
 const one = (n: number, singular: string, plural: string) => (n === 1 ? singular : plural);
@@ -36,7 +37,7 @@ export const bg = {
     eyebrow: "Борса за автовози",
     headline: "Курсовете и свободните места на автовоза, на едно място",
     intro:
-      "Публикуваш маршрута, датата и колко коли можеш да вземеш. Автокъщите ще те намират по маршрут и ще се свързват директно с теб.",
+      "Публикуваш маршрута, датата и колко коли можеш да вземеш. Автокъщите те намират по маршрут и се свързват директно с теб.",
     mobileIntro: "Курсовете и свободните места на автовоза, на едно място.",
     steps: [
       { title: "Публикуваш курс", text: "Маршрут със спирките по пътя, дата и свободни места.", soon: false },
@@ -186,8 +187,8 @@ export const bg = {
     carsWaiting: (n: number) => one(n, "кола чака по маршрута", "коли чакат по маршрута"),
     active: "активен",
     paused: "На пауза",
-    pausedText: "На пауза: не получава заявки",
-    pausedToast: "Курсът е на пауза. Няма да получава заявки.",
+    pausedText: "На пауза: скрит от автокъщите, без заявки",
+    pausedToast: "Курсът е на пауза. Автокъщите не го виждат и няма да получава заявки.",
     resumedToast: "Курсът е активен отново.",
     activeFailed: "Курсът не се промени. Опитай пак.",
     delete: "Изтрий",
@@ -350,7 +351,7 @@ export const bg = {
     eyebrow: "Настройки",
     title: "Профил",
     companyTitle: "Фирмата",
-    companyText: "Това ще виждат автокъщите, когато поискат контакт за твой курс.",
+    companyText: "Това виждат автокъщите до курсовете ти и когато поискат контакта ти.",
     identityHint: "Ако смениш името или ЕИК, ще проверим фирмата отново.",
     save: "Запази",
     saving: "Запазване…",
@@ -417,7 +418,7 @@ export const en: Messages = {
     eyebrow: "Car transport board",
     headline: "Your trips and free spots on the transporter, in one place",
     intro:
-      "Post the route, the date and how many cars you can take. Dealers will find you by route and contact you directly.",
+      "Post the route, the date and how many cars you can take. Dealers find you by route and contact you directly.",
     mobileIntro: "Your trips and free spots on the transporter, in one place.",
     steps: [
       { title: "Post a trip", text: "The route with its stops along the way, the date and free spots.", soon: false },
@@ -567,8 +568,8 @@ export const en: Messages = {
     carsWaiting: (n: number) => one(n, "car waiting on the route", "cars waiting on the route"),
     active: "active",
     paused: "Paused",
-    pausedText: "Paused: gets no loads",
-    pausedToast: "Trip paused. It won't get loads.",
+    pausedText: "Paused: hidden from dealers, no loads",
+    pausedToast: "Trip paused. Dealers don't see it and it won't get loads.",
     resumedToast: "Trip active again.",
     activeFailed: "The trip didn't change. Please try again.",
     delete: "Delete",
@@ -728,7 +729,7 @@ export const en: Messages = {
     eyebrow: "Settings",
     title: "Profile",
     companyTitle: "Company",
-    companyText: "This is what dealers will see when they ask for your contact on a trip.",
+    companyText: "This is what dealers see next to your trips and when they ask for your contact.",
     identityHint: "If you change the name or company ID, we'll verify the company again.",
     save: "Save",
     saving: "Saving…",

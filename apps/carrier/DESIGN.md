@@ -205,6 +205,7 @@ The source of truth for how the carrier app looks and moves. `src/index.css` (to
 
 ## Changelog
 
+- 2026-12-18: dealers find trips in the dealer app (Курсове на превозвачи), drawn with this app's trip card, route rail and transporter, so copy that said they "will" find carriers is now in the present tense, and "На пауза" says dealers don't see a paused trip. Nothing in this app's layout changed.
 - 2026-12-16 (latest): dealers say whether each car line is drivable (V48). Rows carry the ink "Не е в движение" tag when some cars don't run; the load panel lists every line with its answer.
 - 2026-12-16 (later): a load can hold several models (V47). Заявки rows name every model with the total; the load panel lists the lines above its facts. The dealer app took over this design language (tokens, type, ink sidebar, cards, the side-panel editor) in its own "Вие" voice.
 - 2026-12-16: closer to the demo. Trip cards: the transporter draws the trip's capacity (new, set in the editor), cars drive on and off, free bays breathe, the large stepper with "от 8 на автовоза", and the demo's footer (cars waiting, the "активен" pause switch, "Заявки по курса →", "Изтрий"). Заявки: "По курсовете ми" / "Всички" (every open load, from the API's `?scope=all`), search, order and filters in the address, the table rows, the ink map panel with the directions chart, and the load panel with "Публикувай курс за тази заявка". Content width 52rem → 86rem. The demo's offers, private sellers and "проверена" stay out.

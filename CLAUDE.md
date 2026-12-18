@@ -1,11 +1,11 @@
 # CLAUDE.md
 
-Autolensio monorepo: software for used-car dealerships in the Balkans (market analytics, live) and a car-transport load board (carriers post trips in their own app and see the loads dealers post from the dealer app, those that fit their trips first; dealers cannot search trips yet). Each app and service has its own `CLAUDE.md` with commands and architecture; read it before working there.
+Autolensio monorepo: software for used-car dealerships in the Balkans (market analytics, live) and a car-transport load board (carriers post trips in their own app and see the loads dealers post from the dealer app, those that fit their trips first; dealers search carriers' trips in the dealer app, and each of their loads shows the trips that fit it). Each app and service has its own `CLAUDE.md` with commands and architecture; read it before working there.
 
 | Folder | What | Stack | Deploys via |
 |---|---|---|---|
 | `services/api/` | REST API for every app (auth, analytics, garage, transport, admin, emails) | Spring Boot 4, Java 25, PostgreSQL, Flyway | `.github/workflows/deploy-api.yml` → JAR in `/opt/autolensio-analytics`, systemd `javaapp` |
-| `apps/dealer/` | Dealer dashboard (was the `login-anchor` repo) | React 18, Vite, TanStack Query, i18next | `.github/workflows/deploy-dealer.yml` → `/opt/frontend` |
+| `apps/dealer/` | Dealer dashboard (was the `login-anchor` repo): market analytics, the garage, and Превоз на коли (the dealer's loads, carriers' trips) | React 18, Vite, TanStack Query, i18next | `.github/workflows/deploy-dealer.yml` → `/opt/frontend` |
 | `apps/carrier/` | Carriers' app at tovar.autolensio.com: post trips, keep free spots current, see dealers' loads, those on their routes first | React 18, Vite, TanStack Query, Tailwind, Motion | `.github/workflows/deploy-carrier.yml` → `/opt/tovar` (nginx vhost in `apps/carrier/deploy/`) |
 | `docs/` | Product-wide docs (`STRATEGY.md`) | | |
 

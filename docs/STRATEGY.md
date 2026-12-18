@@ -268,6 +268,17 @@ day) and reveal the dealer's contact. Still no booking or payments, and no alert
 still cannot search trips. The evidence now has two counters: `transport_contact_reveals`
 (dealers asking carriers) and `transport_load_contact_reveals` (carriers asking dealers).
 
+**Update, 2026-12-18:** dealers can search trips. The dealer app's Превоз на коли has a
+second tab, "Курсове на превозвачи" (`/transport/trips`): every trip still on the board
+(active, a free spot, not yet left), soonest first, narrowed by origin country, destination
+country and date, each with the carrier, whether the company is checked, the free spots and
+the price, and a "Покажи контакта" that writes a `transport_contact_reveals` row. Each load
+card says how many trips fit it and opens them, by the same rule that puts the load on those
+carriers' Заявки, so both sides agree on what fits. With both sides live, the landing page
+drops "Скоро" on transport and replaces its waitlist with sign-up links for each side. Still
+no booking, payments, alerts or ratings. Until now no dealer could reach a trip, so
+`transport_contact_reveals` counts from this release.
+
 ---
 
 ## 5. Phased build plan
