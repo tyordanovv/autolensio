@@ -9,6 +9,8 @@ export interface AuthResponse {
   created_at: string;
   /** Set only by email verification: where onboarding continues (e.g. "/garage?import=1"). */
   next_path?: string;
+  /** Renews the session through POST /auth/refresh (src/lib/session.ts). Each one works once. */
+  refresh_token?: string | null;
 }
 
 export interface AuthenticateUserRequest {

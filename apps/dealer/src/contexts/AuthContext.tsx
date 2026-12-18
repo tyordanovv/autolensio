@@ -6,7 +6,13 @@ import {
 } from '@/types/auth';
 import { toast } from 'sonner';
 import { API_ROOT } from '@/lib/config';
+import {
+  SessionExpiredError, RenewalUnavailableError, USER_KEY, clearStoredSession, endServerSession, expiresSoon,
+  readSession, renewSession, storeTokens, type StoredSession,
+} from '@/lib/session';
 import i18n from '@/i18n';
+
+export { SessionExpiredError, RenewalUnavailableError };
 
 const API_LOGIN_URL = `${API_ROOT}/auth/login`;
 const API_REGISTER_URL = `${API_ROOT}/auth/register`;
@@ -35,24 +41,10 @@ interface AuthContextType {
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
-const TOKEN_KEY = 'car_analytics_token';
-const USER_KEY = 'car_analytics_user';
-
-const clearStoredAuth = () => {
-  localStorage.removeItem(TOKEN_KEY);
-  localStorage.removeItem(USER_KEY);
-};
+const clearStoredAuth = clearStoredSession;
 
 // Global logout handler – set by AuthProvider so authFetch can trigger it
 let globalLogout: (() => void) | null = null;
-
-/** Thrown by authFetch when the session is no longer valid. Callers should not render this. */
-export class SessionExpiredError extends Error {
-  constructor() {
-    super('Session expired');
-    this.name = 'SessionExpiredError';
-  }
-}
 
 /** True when a rejection came from an expired session, which authFetch has already reported. */
 export const isSessionExpiredError = (error: unknown): boolean => error instanceof SessionExpiredError;
@@ -107,7 +99,7 @@ const handleAuthResponse = async (response: Response): Promise<AuthResponse> => 
 };
 
 const persistAuth = (authResponse: AuthResponse): { token: string; user: User } => {
-  localStorage.setItem(TOKEN_KEY, authResponse.access_token);
+  storeTokens(authResponse);
   const userData: User = {
     user_id: authResponse.user_id,
     email: authResponse.email,
@@ -124,7 +116,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const queryClient = useQueryClient();
 
   const logout = useCallback(() => {
+    // An explicit sign-out also ends the session on the server. After an expiry the tokens are already gone.
+    const refreshToken = readSession()?.refreshToken;
     clearStoredAuth();
+    if (refreshToken) endServerSession(refreshToken);
     setToken(null);
     setUser(null);
     // Drop data and error states of the previous session so nothing stale renders on next login
@@ -150,11 +145,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, [logout]);
 
   useEffect(() => {
-    const storedToken = localStorage.getItem(TOKEN_KEY);
+    const stored = readSession();
     const storedUser = localStorage.getItem(USER_KEY);
-    if (storedToken && storedUser) {
+    if (stored && storedUser) {
       sessionExpiryHandled = false;
-      setToken(storedToken);
+      setToken(stored.accessToken);
       setUser(JSON.parse(storedUser));
     }
     setIsLoading(false);
@@ -250,7 +245,7 @@ export const useAuth = () => {
 };
 
 export const getAuthHeaders = (): HeadersInit => {
-  const token = localStorage.getItem(TOKEN_KEY);
+  const token = readSession()?.accessToken;
   return {
     'Content-Type': 'application/json',
     'ngrok-skip-browser-warning': 'true',
@@ -258,12 +253,32 @@ export const getAuthHeaders = (): HeadersInit => {
   };
 };
 
-const isJwtExpiredBody = async (response: Response): Promise<boolean> => {
+/** JWT_EXPIRED, JWT_INVALID, ...: the API refused the token itself, not what the request asked for. */
+const isJwtErrorBody = async (response: Response): Promise<boolean> => {
   try {
     const body = await response.clone().json();
-    return body?.error === 'JWT_EXPIRED';
+    return typeof body?.error === 'string' && body.error.startsWith('JWT_');
   } catch {
     return false;
+  }
+};
+
+/** The caller's request with the session's current access token, which a renewal may have replaced. */
+const withToken = (init: RequestInit | undefined, session: StoredSession | null): RequestInit | undefined => {
+  if (!session) return init;
+  const headers = new Headers(init?.headers);
+  if (!headers.has('Authorization')) return init;
+  headers.set('Authorization', `Bearer ${session.accessToken}`);
+  return { ...init, headers };
+};
+
+/** Renews the session, or ends it (once, with the toast) when it cannot be renewed any more. */
+const renewOrEnd = async (session: StoredSession): Promise<StoredSession> => {
+  try {
+    return await renewSession(session);
+  } catch (error) {
+    if (error instanceof SessionExpiredError) handleSessionExpired();
+    throw error;
   }
 };
 
@@ -277,20 +292,40 @@ interface AuthFetchOptions {
 }
 
 /**
- * Wrapper around fetch for authenticated API calls. A 401/403 means the token is missing,
- * expired or rejected, so it clears the session, shows a single toast and throws
- * SessionExpiredError — ProtectedRoute then redirects to /login. Callers never receive a
+ * Wrapper around fetch for authenticated API calls (send `getAuthHeaders()`). It keeps the session
+ * alive: an access token about to run out is renewed first, and one the API refuses as expired is
+ * renewed and the request sent once more (the API refused it before the endpoint ran, so that is
+ * safe). A 401/403 after that means the session is over, so it clears it, shows a single toast and
+ * throws SessionExpiredError: ProtectedRoute then redirects to /login. Callers never receive a
  * response for those statuses, so no page can render an auth failure as inline content.
+ *
+ * When the API cannot renew just now (offline, 5xx), a token still valid is used as is, and a
+ * refused one throws RenewalUnavailableError without ending the session.
  */
 export const authFetch = async (
   input: RequestInfo | URL,
   init?: RequestInit,
   options?: AuthFetchOptions,
 ): Promise<Response> => {
-  const response = await fetch(input, init);
+  let session = readSession();
+  if (session && expiresSoon(session) && session.refreshToken) {
+    try {
+      session = await renewOrEnd(session);
+    } catch (error) {
+      if (!(error instanceof RenewalUnavailableError)) throw error;
+      // Not yet expired: try the token we have; the API decides.
+    }
+  }
+
+  let response = await fetch(input, withToken(init, session));
+
+  if (response.status === 401 && session?.refreshToken && (await isJwtErrorBody(response))) {
+    session = await renewOrEnd(session);
+    response = await fetch(input, withToken(init, session));
+  }
 
   if (response.status === 401 || response.status === 403) {
-    if (!options?.allowAuthError || (await isJwtExpiredBody(response))) {
+    if (!options?.allowAuthError || (await isJwtErrorBody(response))) {
       handleSessionExpired();
       throw new SessionExpiredError();
     }

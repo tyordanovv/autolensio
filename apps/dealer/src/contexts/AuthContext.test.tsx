@@ -191,3 +191,169 @@ describe('carrier accounts', () => {
     expect(localStorage.getItem(TOKEN_KEY)).toBe('dealer.jwt.token');
   });
 });
+
+describe('session renewal', () => {
+  const REFRESH_KEY = 'car_analytics_refresh_token';
+  const EXPIRES_KEY = 'car_analytics_token_expires_at';
+  const DASHBOARD = 'https://api.test/dashboard/overview';
+
+  beforeEach(async () => {
+    localStorage.clear();
+    vi.mocked(toast.error).mockClear();
+    vi.resetModules();
+    auth = await import('./AuthContext');
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  const seedRenewable = (expiresInMs: number) => {
+    localStorage.setItem(TOKEN_KEY, 'old.jwt');
+    localStorage.setItem(USER_KEY, JSON.stringify({ user_id: '1', email: 'a@b.c', created_at: '' }));
+    localStorage.setItem(REFRESH_KEY, 'refresh-1');
+    localStorage.setItem(EXPIRES_KEY, String(Date.now() + expiresInMs));
+  };
+
+  const renewed = (n: number) => jsonResponse(200, {
+    access_token: `new-${n}.jwt`, expires_in: 86400, token_type: 'Bearer', user_id: '1', email: 'a@b.c',
+    account_type: 'DEALER', created_at: '', refresh_token: `refresh-${n + 1}`,
+  });
+
+  /** Routes the stubbed fetch: /auth/refresh answers from `refresh`, anything else from `api`. */
+  const route = (
+    refresh: () => Promise<Response>,
+    api: (authorization: string | null) => Promise<Response>,
+  ) => {
+    const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+      if (String(input).endsWith('/auth/refresh')) return refresh();
+      return api(new Headers(init?.headers).get('Authorization'));
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    return fetchMock;
+  };
+
+  const call = () => auth.authFetch(DASHBOARD, { headers: auth.getAuthHeaders() });
+  const refreshCalls = (fetchMock: ReturnType<typeof vi.fn>) =>
+    fetchMock.mock.calls.filter(([input]) => String(input).endsWith('/auth/refresh'));
+
+  it('renews a token about to run out before sending, and sends the new one', async () => {
+    seedRenewable(30_000);
+    const seen: (string | null)[] = [];
+    const fetchMock = route(() => Promise.resolve(renewed(1)), authorization => {
+      seen.push(authorization);
+      return Promise.resolve(jsonResponse(200, {}));
+    });
+
+    const response = await call();
+
+    expect(response.status).toBe(200);
+    expect(seen).toEqual(['Bearer new-1.jwt']);
+    expect(JSON.parse(refreshCalls(fetchMock)[0][1].body)).toEqual({ refreshToken: 'refresh-1' });
+    expect(localStorage.getItem(TOKEN_KEY)).toBe('new-1.jwt');
+    expect(localStorage.getItem(REFRESH_KEY)).toBe('refresh-2');
+  });
+
+  it('renews and sends once more when the API refuses the token as expired', async () => {
+    seedRenewable(6 * 3600_000);
+    const seen: (string | null)[] = [];
+    route(() => Promise.resolve(renewed(1)), authorization => {
+      seen.push(authorization);
+      return Promise.resolve(authorization === 'Bearer old.jwt'
+        ? jsonResponse(401, { error: 'JWT_EXPIRED' })
+        : jsonResponse(200, {}));
+    });
+
+    const response = await call();
+
+    expect(response.status).toBe(200);
+    expect(seen).toEqual(['Bearer old.jwt', 'Bearer new-1.jwt']);
+    expect(toast.error).not.toHaveBeenCalled();
+  });
+
+  it('shares one renewal between requests made together', async () => {
+    seedRenewable(10_000);
+    const fetchMock = route(() => Promise.resolve(renewed(1)), () => Promise.resolve(jsonResponse(200, {})));
+
+    await Promise.all([call(), call(), call()]);
+
+    expect(refreshCalls(fetchMock)).toHaveLength(1);
+  });
+
+  it('ends the session once when the API refuses the refresh token', async () => {
+    seedRenewable(10_000);
+    route(() => Promise.resolve(jsonResponse(401, { error: 'INVALID_REFRESH_TOKEN' })),
+      () => Promise.resolve(jsonResponse(200, {})));
+
+    const results = await Promise.allSettled([call(), call()]);
+
+    results.forEach(result => {
+      expect(result.status).toBe('rejected');
+      expect(auth.isSessionExpiredError((result as PromiseRejectedResult).reason)).toBe(true);
+    });
+    expect(toast.error).toHaveBeenCalledTimes(1);
+    expect(localStorage.getItem(TOKEN_KEY)).toBeNull();
+    expect(localStorage.getItem(REFRESH_KEY)).toBeNull();
+  });
+
+  it('keeps the session when the API cannot be asked, and uses the token it still has', async () => {
+    seedRenewable(30_000);
+    const seen: (string | null)[] = [];
+    route(() => Promise.reject(new TypeError('Failed to fetch')), authorization => {
+      seen.push(authorization);
+      return Promise.resolve(jsonResponse(200, {}));
+    });
+
+    const response = await call();
+
+    expect(response.status).toBe(200);
+    expect(seen).toEqual(['Bearer old.jwt']);
+    expect(localStorage.getItem(TOKEN_KEY)).toBe('old.jwt');
+    expect(toast.error).not.toHaveBeenCalled();
+  });
+
+  it('ends a session stored before renewal existed the way it always did', async () => {
+    seedSession();
+    const fetchMock = route(() => Promise.resolve(renewed(1)),
+      () => Promise.resolve(jsonResponse(401, { error: 'JWT_EXPIRED' })));
+
+    await expect(call()).rejects.toBeInstanceOf(auth.SessionExpiredError);
+
+    expect(refreshCalls(fetchMock)).toHaveLength(0);
+    expect(toast.error).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the refresh token from sign-in and hands it back to the API on sign-out', async () => {
+    const fetchMock = vi.fn((input: RequestInfo | URL) => Promise.resolve(String(input).endsWith('/auth/login')
+      ? jsonResponse(200, {
+        access_token: 'dealer.jwt', expires_in: 86400, token_type: 'Bearer', user_id: '7',
+        email: 'a@b.c', account_type: 'DEALER', created_at: '', refresh_token: 'refresh-login',
+      })
+      : new Response(null, { status: 204 })));
+    vi.stubGlobal('fetch', fetchMock);
+    const Probe = () => {
+      const { login, logout } = auth.useAuth();
+      useEffect(() => {
+        login({ email: 'a@b.c', password: 'secret123' }).then(() => {
+          expect(localStorage.getItem(REFRESH_KEY)).toBe('refresh-login');
+          expect(Number(localStorage.getItem(EXPIRES_KEY))).toBeGreaterThan(Date.now());
+          logout();
+        });
+      }, [login, logout]);
+      return null;
+    };
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <auth.AuthProvider>
+          <Probe />
+        </auth.AuthProvider>
+      </QueryClientProvider>,
+    );
+
+    await waitFor(() => expect(fetchMock.mock.calls.some(([input]) => String(input).endsWith('/auth/logout'))).toBe(true));
+    const logoutCall = fetchMock.mock.calls.find(([input]) => String(input).endsWith('/auth/logout'))!;
+    const logoutInit = (logoutCall as unknown[])[1] as RequestInit;
+    expect(JSON.parse(logoutInit.body as string)).toEqual({ refreshToken: 'refresh-login' });
+    expect(localStorage.getItem(REFRESH_KEY)).toBeNull();
+  });
+});
