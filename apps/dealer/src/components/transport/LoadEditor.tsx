@@ -16,14 +16,11 @@ import {
 import {
   CITY_MAX_LENGTH,
   DESCRIPTION_MAX_LENGTH,
-  FREQUENT_TRANSPORT_COUNTRIES,
   MAX_CAR_COUNT,
   PICKUP_STRIP_DAYS,
-  TRANSPORT_COUNTRIES,
   carErrorKey,
   carTotal,
   citySuggestions,
-  countryName,
   emptyLoadForm,
   loadTitle,
   loadToForm,
@@ -34,8 +31,10 @@ import {
   type LoadForm,
   type TransportLoad,
 } from '@/lib/transportLoads';
+import type { LoadCountries } from '@/lib/transportTrips';
 import { cn } from '@/lib/utils';
 import { CarLot } from './CarLot';
+import { CountrySelect } from './CountrySelect';
 import { CountStepper } from './CountStepper';
 import { RailNode } from './RouteLine';
 import { Sheet, SheetBody, SheetFooter } from './Sheet';
@@ -51,41 +50,9 @@ import { usePickupTimingText } from './timing';
 /** new: an empty form. edit: an open load. renew: an expired open load, same load, new days. copy: a new load from an old one. */
 export type EditorMode = 'new' | 'edit' | 'renew' | 'copy';
 
-function initialForm(mode: EditorMode, load?: TransportLoad): LoadForm {
-  if (!load || mode === 'new') return emptyLoadForm();
+function initialForm(mode: EditorMode, load?: TransportLoad, countries?: LoadCountries): LoadForm {
+  if (!load || mode === 'new') return { ...emptyLoadForm(), ...countries };
   return loadToForm(load, mode === 'edit' ? 'edit' : 'copy');
-}
-
-function CountrySelect({ id, value, onChange }: { id: string; value: string; onChange: (code: string) => void }) {
-  const { t, i18n } = useTranslation();
-  const lang = i18n.language;
-  const { frequent, all } = useMemo(() => {
-    const option = (code: string) => ({ code, name: countryName(code, lang) });
-    return {
-      frequent: FREQUENT_TRANSPORT_COUNTRIES.map(option),
-      all: TRANSPORT_COUNTRIES.map(option).sort((a, b) => a.name.localeCompare(b.name, lang)),
-    };
-  }, [lang]);
-  return (
-    <span className="select-wrap">
-      <select id={id} value={value} onChange={(event) => onChange(event.target.value)} className="input">
-        <optgroup label={t('transport.frequent')}>
-          {frequent.map((c) => (
-            <option key={c.code} value={c.code}>
-              {c.name}
-            </option>
-          ))}
-        </optgroup>
-        <optgroup label={t('transport.allCountries')}>
-          {all.map((c) => (
-            <option key={c.code} value={c.code}>
-              {c.name}
-            </option>
-          ))}
-        </optgroup>
-      </select>
-    </span>
-  );
 }
 
 /**
@@ -148,6 +115,7 @@ function DayStrip({
 export function LoadEditor({
   mode,
   load,
+  countries,
   cities,
   today,
   onClose,
@@ -156,6 +124,8 @@ export function LoadEditor({
   mode: EditorMode;
   /** The load edited, renewed or copied. */
   load?: TransportLoad;
+  /** A new load's countries, when it comes from a trip search that found nothing ("?new=1&from=AT&to=BG"). */
+  countries?: LoadCountries;
   /** The dealer's earlier cities per country, offered first while typing. */
   cities: Map<string, string[]>;
   today: string;
@@ -170,7 +140,7 @@ export function LoadEditor({
   const saving = create.isPending || update.isPending;
   const updating = (mode === 'edit' || mode === 'renew') && load !== undefined;
 
-  const [form, setForm] = useState<LoadForm>(() => initialForm(mode, load));
+  const [form, setForm] = useState<LoadForm>(() => initialForm(mode, load, countries));
   const [submitted, setSubmitted] = useState(false);
   const [serverProblem, setServerProblem] = useState<string | null>(null);
   const fields = useRef(new Map<string, HTMLElement>());
@@ -330,7 +300,11 @@ export function LoadEditor({
                               onChange={(event) =>
                                 patch(end === 'from' ? { fromCity: event.target.value } : { toCity: event.target.value })
                               }
-                              placeholder={t(end === 'from' ? 'transport.cityPlaceholderFrom' : 'transport.cityPlaceholderTo')}
+                              placeholder={
+                                suggestions.length > 0
+                                  ? t('transport.cityExample', { city: suggestions[0] })
+                                  : t('transport.city')
+                              }
                               maxLength={CITY_MAX_LENGTH}
                               autoComplete="off"
                               autoCapitalize="words"

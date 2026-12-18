@@ -8,15 +8,16 @@ import { cn } from '@/lib/utils';
  * already there when it opened just sit.
  */
 
-const BODY =
+/** The car's outline and window, also drawn on the transporter (Transporter.tsx). */
+export const CAR_BODY =
   'M3 -6 Q3 -12 9 -13 L20 -14.5 Q27 -24 37 -25 L44 -25 Q53 -25 59 -16 L63 -15 Q67 -14 67.5 -10 L68 -6 Q68 -4 66 -4 L5 -4 Q3 -4 3 -6 Z';
-const WINDOW = 'M23.5 -15 Q29 -22.5 37 -23 L43 -23 Q50 -23 55 -16 Z';
+export const CAR_WINDOW = 'M23.5 -15 Q29 -22.5 37 -23 L43 -23 Q50 -23 55 -16 Z';
 
 export function CarShape({ className }: { className?: string }) {
   return (
     <svg viewBox="1 -27 69 29" className={cn('block h-auto', className)} aria-hidden="true" focusable="false">
-      <path className="fill-foreground/[0.86]" d={BODY} />
-      <path className="fill-card/75" d={WINDOW} />
+      <path className="fill-foreground/[0.86]" d={CAR_BODY} />
+      <path className="fill-card/75" d={CAR_WINDOW} />
       <circle className="fill-foreground/[0.86] stroke-card" strokeWidth="1.5" cx="17" cy="-4" r="5" />
       <circle className="fill-foreground/[0.86] stroke-card" strokeWidth="1.5" cx="54" cy="-4" r="5" />
     </svg>

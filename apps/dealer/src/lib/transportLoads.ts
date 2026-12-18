@@ -122,6 +122,11 @@ export interface TransportLoad {
   closedAt: string | null;
   /** How many carriers revealed the dealer's contact. */
   contactRevealCount: number | null;
+  /**
+   * Carriers' trips that fit this load (route, pickup days, a free spot), soonest first: what the
+   * card's "N курса минават оттам" counts. Empty once the load is closed or its pickup days are over.
+   */
+  matchingTripIds: number[];
   createdAt: string;
 }
 

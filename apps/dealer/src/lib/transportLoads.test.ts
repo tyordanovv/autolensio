@@ -55,6 +55,7 @@ const load = (patch: Partial<TransportLoad> = {}): TransportLoad => ({
   open: true,
   closedAt: null,
   contactRevealCount: 0,
+  matchingTripIds: [],
   createdAt: '2026-12-14T09:00:00Z',
   ...patch,
 });

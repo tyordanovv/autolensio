@@ -1,8 +1,9 @@
 import { useMemo } from 'react';
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, skipToken, useQuery, useMutation, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import type { DashboardOverviewItem } from '@/types/dashboard';
-import { fetchDashboardOverview, fetchCarGenerations, fetchCarDetail, fetchUserProfile, completeOnboardingTour, CarDetailFilters, fetchAnalyticsConfigurations, createAnalyticsConfiguration, updateAnalyticsConfiguration, deleteAnalyticsConfiguration, CreateAnalyticsConfigurationRequest, fetchDealerCars, createDealerCar, updateDealerCar, SaveDealerCarRequest, startDealerImport, fetchImportStatus, fetchDealerImports, updateImportedOfferPurchasePrice, refreshImportedOffer, updateEmailPreferences, EmailPreferencesUpdate, fetchGarageBenchmarks, fetchMarketSignals, fetchMarketDepth, fetchTransportLoads, createTransportLoad, updateTransportLoad, closeTransportLoad, deleteTransportLoad } from '@/services/dashboardApi';
+import { fetchDashboardOverview, fetchCarGenerations, fetchCarDetail, fetchUserProfile, completeOnboardingTour, CarDetailFilters, fetchAnalyticsConfigurations, createAnalyticsConfiguration, updateAnalyticsConfiguration, deleteAnalyticsConfiguration, CreateAnalyticsConfigurationRequest, fetchDealerCars, createDealerCar, updateDealerCar, SaveDealerCarRequest, startDealerImport, fetchImportStatus, fetchDealerImports, updateImportedOfferPurchasePrice, refreshImportedOffer, updateEmailPreferences, EmailPreferencesUpdate, fetchGarageBenchmarks, fetchMarketSignals, fetchMarketDepth, fetchTransportLoads, createTransportLoad, updateTransportLoad, closeTransportLoad, deleteTransportLoad, searchTransportTrips, fetchLoadTrips, revealTripContact, isNotFoundError } from '@/services/dashboardApi';
 import type { SaveLoadRequest } from '@/lib/transportLoads';
+import type { TripContact, TripSearch } from '@/lib/transportTrips';
 
 export const useDashboardOverview = () => {
   return useQuery({
@@ -236,11 +237,18 @@ export const useTransportLoads = () => {
   });
 };
 
+/** A load changed: its list, and the trips that fit it (other days or another way fit other trips). */
+const refreshLoads = (queryClient: QueryClient) =>
+  Promise.all([
+    queryClient.invalidateQueries({ queryKey: ['transportLoads'] }),
+    queryClient.invalidateQueries({ queryKey: ['transportTrips', 'load'] }),
+  ]);
+
 export const useCreateTransportLoad = () => {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (data: SaveLoadRequest) => createTransportLoad(data),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['transportLoads'] }),
+    onSuccess: () => refreshLoads(queryClient),
   });
 };
 
@@ -248,7 +256,7 @@ export const useUpdateTransportLoad = () => {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: ({ id, data }: { id: number; data: SaveLoadRequest }) => updateTransportLoad(id, data),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['transportLoads'] }),
+    onSuccess: () => refreshLoads(queryClient),
   });
 };
 
@@ -256,7 +264,7 @@ export const useCloseTransportLoad = () => {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (id: number) => closeTransportLoad(id),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['transportLoads'] }),
+    onSuccess: () => refreshLoads(queryClient),
   });
 };
 
@@ -264,6 +272,56 @@ export const useDeleteTransportLoad = () => {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (id: number) => deleteTransportLoad(id),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['transportLoads'] }),
+    onSuccess: () => refreshLoads(queryClient),
+  });
+};
+
+/**
+ * "Курсове на превозвачи": carriers' trips still on the board, filtered as the address says. Free
+ * spots move all day, so a short staleTime, and the last list stays up while another filter loads.
+ */
+export const useTripSearch = (search: TripSearch, enabled = true) => {
+  return useQuery({
+    queryKey: ['transportTrips', 'search', search.from, search.to, search.after],
+    queryFn: () => searchTransportTrips(search),
+    staleTime: 30 * 1000,
+    placeholderData: keepPreviousData,
+    enabled,
+  });
+};
+
+/** The trips that fit one of the dealer's loads; null asks for nothing. A 404 (not theirs, deleted) is not retried. */
+export const useLoadTrips = (loadId: number | null) => {
+  return useQuery({
+    queryKey: ['transportTrips', 'load', loadId],
+    queryFn: loadId == null ? skipToken : () => fetchLoadTrips(loadId),
+    staleTime: 30 * 1000,
+    retry: (failures, error) => !isNotFoundError(error) && failures < 2,
+  });
+};
+
+const tripContactKey = (tripId: number) => ['transportTripContact', tripId] as const;
+
+/**
+ * A carrier's contact once revealed. Never fetched on its own: every reveal is recorded as a dealer
+ * asking, so it only comes from useRevealTripContact. It stays while the card is on screen and for
+ * 30 minutes after, so a filter change or a refetch doesn't hide it again.
+ */
+export const useTripContact = (tripId: number) => {
+  return useQuery<TripContact>({ queryKey: tripContactKey(tripId), queryFn: skipToken, gcTime: 30 * 60 * 1000 });
+};
+
+export const useRevealTripContact = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (tripId: number) => revealTripContact(tripId),
+    onSuccess: (contact, tripId) => queryClient.setQueryData(tripContactKey(tripId), contact),
+    // A 404: the trip left the board meanwhile (paused, full, departed). Refresh so it goes.
+    onError: (error) => {
+      if (isNotFoundError(error)) {
+        void queryClient.invalidateQueries({ queryKey: ['transportTrips'] });
+        void queryClient.invalidateQueries({ queryKey: ['transportLoads'] });
+      }
+    },
   });
 };

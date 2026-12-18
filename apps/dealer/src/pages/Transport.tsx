@@ -17,9 +17,11 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { ClosedLoadRow, LoadCard } from '@/components/transport/LoadCard';
 import { LoadEditor, type EditorMode } from '@/components/transport/LoadEditor';
 import { RouteLine } from '@/components/transport/RouteLine';
+import { TransportHeader } from '@/components/transport/TransportHeader';
 import { isSessionExpiredError } from '@/contexts/AuthContext';
 import { useCloseTransportLoad, useDeleteTransportLoad, useTransportLoads } from '@/hooks/useDashboard';
 import { carsText, loadStatus, loadTitle, todayIso, usedCities, type TransportLoad } from '@/lib/transportLoads';
+import { newLoadCountries, type LoadCountries } from '@/lib/transportTrips';
 
 type View = 'active' | 'closed';
 
@@ -75,13 +77,16 @@ function ViewSwitch({ view, onChange, counts }: { view: View; onChange: (view: V
   );
 }
 
-/** Which panel the address asks for: ?new=1, ?edit=:id (an expired load gets new days), ?copy=:id. */
+/**
+ * Which panel the address asks for: ?new=1 (with &from=&to= when a trip search found nothing on
+ * that way), ?edit=:id (an expired load gets new days), ?copy=:id.
+ */
 function sheetFor(
   params: URLSearchParams,
   loads: readonly TransportLoad[],
   today: string,
-): { mode: EditorMode; load?: TransportLoad } | null {
-  if (params.get('new') !== null) return { mode: 'new' };
+): { mode: EditorMode; load?: TransportLoad; countries?: LoadCountries } | null {
+  if (params.get('new') !== null) return { mode: 'new', countries: newLoadCountries(params) };
   const find = (id: string | null) => (id === null ? undefined : loads.find((load) => String(load.id) === id));
   const edited = find(params.get('edit'));
   if (edited) {
@@ -169,16 +174,14 @@ export default function Transport() {
   return (
     <DashboardLayout>
       <div className="page-enter mx-auto max-w-7xl">
-        <header className="flex flex-wrap items-end justify-between gap-x-8 gap-y-5">
-          <div className="max-w-[36rem]">
-            <p className="text-sm text-muted-foreground">{t('transport.eyebrow')}</p>
-            <h1 className="page-title mt-1">{t('transport.title')}</h1>
-            <p className="mt-2 text-[0.9375rem] leading-relaxed text-muted-foreground">{t('transport.intro')}</p>
-          </div>
-          <Link {...NEW_LOAD} className="btn btn-primary w-full sm:w-auto">
-            <span aria-hidden="true">+</span> {t('transport.newLoad')}
-          </Link>
-        </header>
+        <TransportHeader
+          intro={t('transport.intro')}
+          action={
+            <Link {...NEW_LOAD} className="btn btn-primary w-full sm:w-auto">
+              <span aria-hidden="true">+</span> {t('transport.newLoad')}
+            </Link>
+          }
+        />
 
         {loads.isPending ? (
           <ListSkeleton />
@@ -234,6 +237,7 @@ export default function Transport() {
           key={`${sheet.mode}-${sheet.load?.id ?? 'new'}`}
           mode={sheet.mode}
           load={sheet.load}
+          countries={sheet.countries}
           cities={cities}
           today={today}
           onClose={closeSheet}

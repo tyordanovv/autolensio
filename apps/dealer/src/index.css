@@ -244,6 +244,10 @@
   .btn-quiet.is-danger {
     @apply text-destructive decoration-destructive/40;
   }
+  /* A card's one call to action ("Покажи контакта"): .btn-small's size, the primary's colour. */
+  .btn-small.is-primary {
+    @apply border-primary bg-primary text-primary-foreground;
+  }
   @media (hover: hover) {
     .btn-primary:not(:disabled):hover {
       @apply bg-primary/90;
@@ -256,6 +260,9 @@
     }
     .btn-small:not(:disabled):hover {
       @apply border-input bg-muted;
+    }
+    .btn-small.is-primary:not(:disabled):hover {
+      @apply border-primary bg-primary/90;
     }
     .btn-quiet:hover {
       @apply decoration-current;
@@ -348,6 +355,30 @@
   .segmented-count {
     @apply font-display text-[0.8125rem] opacity-70;
     font-variant-numeric: tabular-nums;
+  }
+
+  /*
+   * The pages of one section (Превоз на коли: Моите заявки, Курсове на превозвачи): words on a
+   * hairline, the current page ink over a signal-blue rule, as the sidebar marks it. Links that
+   * React Router marks with aria-current.
+   */
+  .page-tabs {
+    @apply flex gap-7 overflow-x-auto border-b border-border;
+    scrollbar-width: none;
+  }
+  .page-tabs > a {
+    @apply -mb-px inline-flex h-12 shrink-0 items-center whitespace-nowrap border-b-2 border-transparent font-display text-[1.125rem] font-semibold text-muted-foreground;
+    transition:
+      color var(--duration-fast) var(--ease-out),
+      border-color var(--duration-fast) var(--ease-out);
+  }
+  .page-tabs > a[aria-current="page"] {
+    @apply border-primary text-foreground;
+  }
+  @media (hover: hover) {
+    .page-tabs > a:not([aria-current="page"]):hover {
+      @apply text-foreground;
+    }
   }
 
   /* One day of a day strip: weekday, date, month. Weekends shaded; the chosen days ink. */
@@ -462,6 +493,7 @@
   .btn:focus-visible,
   .btn-small:focus-visible,
   .btn-quiet:focus-visible,
+  .page-tabs > a:focus-visible,
   .segmented > button:focus-visible,
   .segmented > label:has(> input:focus-visible),
   .day-chip:focus-visible,

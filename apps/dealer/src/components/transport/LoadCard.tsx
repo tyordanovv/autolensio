@@ -59,9 +59,10 @@ function CarsPanel({ load }: { load: TransportLoad }) {
 
 /**
  * An open load, laid out like the carrier app's trip card: the first pickup day, the way and the
- * price on the left, the cars on the right, and a footer with how many carriers asked for the
- * contact and what to do next. The title opens the editor. A load whose pickup days have passed
- * is dimmed: carriers no longer see it until it gets new days.
+ * price on the left, the cars on the right, and a footer with how many carriers' trips go its way
+ * on its days (a link to them), how many carriers asked for the contact, and what to do next. The
+ * title opens the editor. A load whose pickup days have passed is dimmed: carriers no longer see
+ * it until it gets new days.
  */
 export function LoadCard({
   load,
@@ -84,6 +85,7 @@ export function LoadCard({
   const expired = loadStatus(load, today) === 'expired';
   const relative = expired ? '' : timing(load.pickupFrom, load.pickupTo, today);
   const reveals = load.contactRevealCount ?? 0;
+  const trips = load.matchingTripIds.length;
 
   useEffect(() => {
     const card = ref.current;
@@ -134,16 +136,33 @@ export function LoadCard({
       </div>
 
       <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-t border-border px-4 py-2.5 sm:px-5">
-        <p className="text-sm text-muted-foreground">
+        <p className="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-sm text-muted-foreground">
           {expired ? (
             <span className="font-medium text-foreground">{t('transport.expiredText')}</span>
-          ) : reveals > 0 ? (
-            <span>
-              <span className="figure mr-1.5 text-[1.0625rem] text-primary">{reveals}</span>
-              {t('transport.revealsText', { count: reveals })}
-            </span>
           ) : (
-            t('transport.noReveals')
+            <>
+              {trips > 0 ? (
+                <Link
+                  to={`/transport/trips?load=${load.id}`}
+                  aria-label={t('transport.tripsFitLabel', { count: trips, title: loadTitle(load) })}
+                  className="rounded-[0.25rem] font-semibold text-primary underline decoration-primary/40 underline-offset-4 hover:decoration-current focus-ring"
+                >
+                  <span className="figure mr-1.5 text-[1.0625rem]">{trips}</span>
+                  {t('transport.tripsFitText', { count: trips })}
+                </Link>
+              ) : (
+                <span>{t('transport.noTripsFit')}</span>
+              )}
+              <span aria-hidden="true">·</span>
+              {reveals > 0 ? (
+                <span>
+                  <span className="figure mr-1.5 text-[1.0625rem] text-primary">{reveals}</span>
+                  {t('transport.revealsText', { count: reveals })}
+                </span>
+              ) : (
+                <span>{t('transport.noReveals')}</span>
+              )}
+            </>
           )}
         </p>
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">

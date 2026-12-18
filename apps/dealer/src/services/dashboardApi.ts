@@ -3,6 +3,7 @@ import type { MarketDepth, MarketSignals } from '@/types/market';
 import { getAuthHeaders, authFetch } from '@/contexts/AuthContext';
 import { API_ROOT } from '@/lib/config';
 import type { SaveLoadRequest, TransportLoad } from '@/lib/transportLoads';
+import { tripSearchParams, type CarrierTrip, type TripContact, type TripSearch } from '@/lib/transportTrips';
 
 const API_BASE = `${API_ROOT}/dashboard`;
 
@@ -535,7 +536,9 @@ export const fetchTransportLoads = async (): Promise<TransportLoad[]> => {
     headers: { ...getAuthHeaders(), 'ngrok-skip-browser-warning': 'true' },
   });
   if (!response.ok) throw new Error('Failed to fetch transport loads');
-  return response.json();
+  const loads: TransportLoad[] = await response.json();
+  // An API from before dealers could search trips sends null here.
+  return loads.map((load) => ({ ...load, matchingTripIds: load.matchingTripIds ?? [] }));
 };
 
 export const createTransportLoad = async (data: SaveLoadRequest): Promise<TransportLoad> => {
@@ -575,4 +578,52 @@ export const deleteTransportLoad = async (id: number): Promise<void> => {
     headers: { ...getAuthHeaders(), 'ngrok-skip-browser-warning': 'true' },
   });
   if (!response.ok) throw new Error(await extractApiError(response));
+};
+
+/** A failed transport call that keeps the status, so a 404 (gone meanwhile) can be told from an outage. */
+export class TransportApiError extends Error {
+  constructor(
+    readonly status: number,
+    message: string,
+  ) {
+    super(message);
+    this.name = 'TransportApiError';
+  }
+}
+
+export const isNotFoundError = (error: unknown): boolean => error instanceof TransportApiError && error.status === 404;
+
+/** The carriers' trips that fit one of the dealer's own loads, soonest first; another dealer's load is 404. */
+export const fetchLoadTrips = async (loadId: number): Promise<CarrierTrip[]> => {
+  const response = await authFetch(`${LOADS_BASE}/${loadId}/trips`, {
+    headers: { ...getAuthHeaders(), 'ngrok-skip-browser-warning': 'true' },
+  });
+  if (!response.ok) throw new TransportApiError(response.status, await extractApiError(response));
+  return response.json();
+};
+
+// Trips ("курсове"): carriers' trips still on the board (active, a free spot, not yet left), soonest first.
+const TRIPS_BASE = `${API_ROOT}/transport/trips`;
+
+export const searchTransportTrips = async (search: TripSearch): Promise<CarrierTrip[]> => {
+  const query = tripSearchParams(search).toString();
+  const response = await authFetch(query ? `${TRIPS_BASE}?${query}` : TRIPS_BASE, {
+    headers: { ...getAuthHeaders(), 'ngrok-skip-browser-warning': 'true' },
+  });
+  if (!response.ok) throw new TransportApiError(response.status, await extractApiError(response));
+  return response.json();
+};
+
+/**
+ * "Покажи контакта": the carrier's company, phone and email. The API records every reveal: it is
+ * how carriers (and we) see that dealers call. 404 when the trip left the board meanwhile (paused,
+ * full, departed or deleted).
+ */
+export const revealTripContact = async (tripId: number): Promise<TripContact> => {
+  const response = await authFetch(`${TRIPS_BASE}/${tripId}/contact`, {
+    method: 'POST',
+    headers: { ...getAuthHeaders(), 'ngrok-skip-browser-warning': 'true' },
+  });
+  if (!response.ok) throw new TransportApiError(response.status, await extractApiError(response));
+  return response.json();
 };
