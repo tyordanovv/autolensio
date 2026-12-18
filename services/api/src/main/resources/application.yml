@@ -143,13 +143,13 @@ app:
     new-registration-recipients: ${NEW_REGISTRATION_RECIPIENTS:t.yordanovv@gmail.com,dilqn45@gmail.com}
 
   telegram:
-    # The team's Telegram channel (TelegramBotAdapter). The bot is created with @BotFather and added to the
-    # channel as an administrator allowed to post; chat-id is the channel's id (-100...) or its @username.
+    # The team's Telegram group (TelegramBotAdapter). The bot is created with @BotFather and added to the
+    # group; chat-id is the group's id (-531..., or -100... for a supergroup) or a channel's @username.
     # Either one empty -> nothing is posted. Secrets: set them only in the server's environment, never here.
     bot-token: ${TELEGRAM_BOT_TOKEN:}
     chat-id: ${TELEGRAM_CHAT_ID:}
-    # How often the API asks Telegram for commands typed in the chat (/version). Only one process may poll a
-    # bot, so never run a second API instance with the production token.
+    # How often the API asks Telegram for commands typed in the chat (/version, /stats) and for presses of the
+    # digest's buttons. Only one process may poll a bot, so never run a second API with the production token.
     poll-interval-ms: ${TELEGRAM_POLL_INTERVAL_MS:5000}
     # /version links each commit here.
     repo-url: ${TELEGRAM_REPO_URL:https://github.com/tyordanovv/autolensio}
@@ -160,6 +160,23 @@ app:
     cron: ${TEAM_DIGEST_CRON:0 0 9 * * *}
     # How far back "new" reaches. An account older than this leaves the list even if nobody called.
     contact-window-days: ${TEAM_DIGEST_CONTACT_WINDOW_DAYS:14}
+
+  team-stats:
+    # Last week's numbers in the same chat every Monday (TeamStatsJob), after the digest. /stats gives the
+    # last seven days at any time.
+    cron: ${TEAM_STATS_CRON:0 5 9 * * MON}
+
+  team-alerts:
+    # Failure alerts in the same chat (TeamAlertService). A cron job that throws is posted at once, at most
+    # once per job per job-failure-cooldown.
+    job-failure-cooldown: ${TEAM_ALERTS_JOB_FAILURE_COOLDOWN:6h}
+    # 5xx responses are counted, and the count is posted every server-error-interval-ms, but at most once per
+    # server-error-cooldown; in between they keep adding up.
+    server-error-interval-ms: ${TEAM_ALERTS_SERVER_ERROR_INTERVAL_MS:300000}
+    server-error-cooldown: ${TEAM_ALERTS_SERVER_ERROR_COOLDOWN:30m}
+    # Each morning the scraper is checked: unreachable, last run failed, or no finished run for this long.
+    scraper-check-cron: ${TEAM_ALERTS_SCRAPER_CHECK_CRON:0 30 7 * * *}
+    scraper-stale-after: ${TEAM_ALERTS_SCRAPER_STALE_AFTER:30h}
 
   consumer-report:
     # Marketing site linked from the consumer report emails

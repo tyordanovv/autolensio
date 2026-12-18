@@ -2,6 +2,7 @@ package com.autolendio.autolendio_analytics.application.service.admin;
 
 import com.autolendio.autolendio_analytics.application.dto.crm.CrmContactSummary;
 import com.autolendio.autolendio_analytics.domain.model.auth.User;
+import com.autolendio.autolendio_analytics.domain.model.system.TeamChatButton;
 import com.autolendio.autolendio_analytics.domain.port.in.admin.SendTeamDigestUseCase;
 import com.autolendio.autolendio_analytics.domain.port.out.admin.CrmNoteQueryPort;
 import com.autolendio.autolendio_analytics.domain.port.out.auth.UserQueryPort;
@@ -21,6 +22,7 @@ import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
@@ -29,7 +31,8 @@ import java.util.stream.Collectors;
  *
  * <p>"To contact" means an account created in the last {@code app.team-digest.contact-window-days} whose CRM
  * notes carry no contact date ({@code crm.md}): logging the call in the admin panel is what takes someone off
- * the list. Days are Sofia calendar days and only finished ones count, so someone who registers at 08:00 shows
+ * the list, and so is the "✅ Потърсен" button under the digest, one per account ({@link TeamChatContactService}).
+ * Days are Sofia calendar days and only finished ones count, so someone who registers at 08:00 shows
  * up in tomorrow's digest, under "yesterday". Admin accounts are left out of both the count and the list.
  */
 @Service
@@ -37,6 +40,8 @@ import java.util.stream.Collectors;
 public class TeamDigestService implements SendTeamDigestUseCase {
 
     static final ZoneId SOFIA = ZoneId.of("Europe/Sofia");
+    /** Buttons under one digest; a longer list still names everyone, and the rest are marked in the admin panel. */
+    static final int MAX_BUTTONS = 40;
     private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("dd.MM.yyyy");
     private static final DateTimeFormatter DAY_MONTH = DateTimeFormatter.ofPattern("dd.MM");
 
@@ -101,7 +106,12 @@ public class TeamDigestService implements SendTeamDigestUseCase {
             log.info("Team digest skipped: no registrations yesterday and nobody to contact");
             return;
         }
-        teamChat.post(compose(today, yesterday, yesterdayStart, registeredYesterday, toContact, crm));
+        List<TeamChatButton> buttons = toContact.stream()
+                .limit(MAX_BUTTONS)
+                .map(TeamChatContactService::button)
+                .flatMap(Optional::stream)
+                .toList();
+        teamChat.post(compose(today, yesterday, yesterdayStart, registeredYesterday, toContact, crm), buttons);
         log.info("Team digest posted: registeredYesterday={} toContact={}", registeredYesterday.size(), toContact.size());
     }
 
@@ -120,7 +130,11 @@ public class TeamDigestService implements SendTeamDigestUseCase {
         }
         text.append("\n\n<b>За контакт: ").append(toContact.size()).append("</b>\n")
                 .append("Нови профили от последните ").append(contactWindowDays)
-                .append(" дни без отбелязан контакт в CRM. Запишете разговора в админ панела и профилът отпада от списъка.");
+                .append(" дни без отбелязан контакт в CRM. След разговора натиснете „✅ Потърсен“ под отчета")
+                .append(" (или го запишете в админ панела) и профилът отпада от списъка.");
+        if (toContact.size() > MAX_BUTTONS) {
+            text.append(" Бутони има за първите ").append(MAX_BUTTONS).append(".");
+        }
         for (User user : toContact) {
             boolean isNew = !user.getCreatedAt().isBefore(yesterdayStart);
             text.append("\n\n").append(describe(user, isNew, today, crm.get(user.getId().value())));
@@ -181,7 +195,7 @@ public class TeamDigestService implements SendTeamDigestUseCase {
         return String.join(" · ", who) + "\n" + contact + "\n" + String.join(" · ", state);
     }
 
-    private static String fullName(User user) {
+    static String fullName(User user) {
         String name = joinNonBlank(" ", user.getFirstName(), user.getLastName());
         return name.isEmpty() ? user.getEmail().value() : name;
     }

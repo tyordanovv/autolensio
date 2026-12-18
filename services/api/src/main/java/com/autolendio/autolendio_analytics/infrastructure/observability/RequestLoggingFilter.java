@@ -1,5 +1,6 @@
 package com.autolendio.autolendio_analytics.infrastructure.observability;
 
+import com.autolendio.autolendio_analytics.domain.port.in.admin.TeamAlertUseCase;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -7,6 +8,8 @@ import jakarta.servlet.http.HttpServletResponse;
 import lombok.extern.slf4j.Slf4j;
 import org.slf4j.MDC;
 import org.slf4j.event.Level;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
@@ -20,7 +23,7 @@ import java.util.concurrent.TimeUnit;
 
 /**
  * One log line per HTTP request, and the trace id on the response, so a failure someone reports can be
- * found in the logs.
+ * found in the logs. A 5xx is also counted for the team chat's error alert ({@link TeamAlertUseCase}).
  *
  * <p>Ordered just inside {@code ServerHttpObservationFilter} (HIGHEST_PRECEDENCE + 1), where the trace is
  * already open, and outside Spring Security, so requests the security chain rejects are logged too.
@@ -42,11 +45,20 @@ public class RequestLoggingFilter extends OncePerRequestFilter {
     private static final String TRACKING_PIXEL_PREFIX = "/api/public/email-tracking/";
 
     private final long slowRequestMillis;
+    /** Looked up per 5xx rather than injected: filters are built before most of the application. */
+    private final ObjectProvider<TeamAlertUseCase> alerts;
 
+    @Autowired
     public RequestLoggingFilter(
-            @Value("${app.observability.slow-request-threshold:3s}") Duration slowRequestThreshold
+            @Value("${app.observability.slow-request-threshold:3s}") Duration slowRequestThreshold,
+            ObjectProvider<TeamAlertUseCase> alerts
     ) {
         this.slowRequestMillis = slowRequestThreshold.toMillis();
+        this.alerts = alerts;
+    }
+
+    RequestLoggingFilter(Duration slowRequestThreshold) {
+        this(slowRequestThreshold, null);
     }
 
     @Override
@@ -74,6 +86,16 @@ public class RequestLoggingFilter extends OncePerRequestFilter {
             // An exception that got this far has no response yet; the container will answer it with a 500.
             int status = completed ? response.getStatus() : HttpServletResponse.SC_INTERNAL_SERVER_ERROR;
             logRequest(request, status, TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - startNanos));
+            if (status >= 500) {
+                reportServerError(request, status, traceId);
+            }
+        }
+    }
+
+    private void reportServerError(HttpServletRequest request, int status, String traceId) {
+        TeamAlertUseCase alertUseCase = alerts == null ? null : alerts.getIfAvailable();
+        if (alertUseCase != null) {
+            alertUseCase.serverError(request.getMethod(), loggablePath(request), status, traceId);
         }
     }
 

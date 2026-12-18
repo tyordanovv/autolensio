@@ -1,7 +1,10 @@
 package com.autolendio.autolendio_analytics.adapter.out.telegram;
 
+import com.autolendio.autolendio_analytics.domain.model.system.TeamChatButton;
+import com.autolendio.autolendio_analytics.domain.model.system.TeamChatButtonPress;
 import com.autolendio.autolendio_analytics.domain.model.system.TeamChatCommand;
-import com.autolendio.autolendio_analytics.domain.port.out.system.TeamChatCommandPort;
+import com.autolendio.autolendio_analytics.domain.model.system.TeamChatUpdate;
+import com.autolendio.autolendio_analytics.domain.port.out.system.TeamChatInboxPort;
 import com.autolendio.autolendio_analytics.domain.port.out.system.TeamChatPort;
 import com.autolendio.autolendio_analytics.infrastructure.observability.OutboundHttpClients;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -19,23 +22,23 @@ import java.net.http.HttpClient;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicLong;
 
 /**
- * Posts to the team's Telegram channel through the Bot API's {@code sendMessage}. The bot must be an
- * administrator of the channel with the right to post.
+ * Posts to the team's Telegram group through the Bot API's {@code sendMessage}.
  *
- * <p>Commands are read by polling {@code getUpdates}, so the bot needs no public webhook. Only one process may poll
- * a bot: a second API instance with the same token would steal the first one's commands.
+ * <p>Commands and button presses are read by polling {@code getUpdates}, so the bot needs no public webhook. Only
+ * one process may poll a bot: a second API instance with the same token would steal the first one's updates.
  *
  * <p>The token is part of the URL path ({@code /bot<token>/sendMessage}), so it is masked in the outbound call
  * log and cut out of every error message: an error that quoted the URL would put it in the job-failure log.
  */
 @Component
-public class TelegramBotAdapter implements TeamChatPort, TeamChatCommandPort {
+public class TelegramBotAdapter implements TeamChatPort, TeamChatInboxPort {
 
     private static final ObjectMapper MAPPER = new ObjectMapper();
 
@@ -83,36 +86,68 @@ public class TelegramBotAdapter implements TeamChatPort, TeamChatCommandPort {
     }
 
     @Override
-    public void post(String html) {
-        if (!isConfigured()) {
-            throw new IllegalStateException("Telegram is not configured (app.telegram.bot-token, app.telegram.chat-id)");
-        }
-        for (String part : split(html)) {
-            send(part);
+    public void post(String html, List<TeamChatButton> buttons) {
+        requireConfigured();
+        List<String> parts = split(html);
+        for (int i = 0; i < parts.size(); i++) {
+            Map<String, Object> body = new LinkedHashMap<>();
+            body.put("chat_id", chatId);
+            body.put("text", parts.get(i));
+            body.put("parse_mode", "HTML");
+            body.put("link_preview_options", Map.of("is_disabled", true));
+            if (i == parts.size() - 1 && !buttons.isEmpty()) {
+                body.put("reply_markup", keyboard(buttons));
+            }
+            call("sendMessage", body);
         }
     }
 
-    private void send(String text) {
+    @Override
+    public void answerButtonPress(String pressId, String notice) {
+        requireConfigured();
+        call("answerCallbackQuery", Map.of("callback_query_id", pressId, "text", notice));
+    }
+
+    @Override
+    public void replaceButtons(long messageId, List<TeamChatButton> buttons) {
+        requireConfigured();
+        call("editMessageReplyMarkup", Map.of(
+                "chat_id", chatId,
+                "message_id", messageId,
+                "reply_markup", keyboard(buttons)));
+    }
+
+    /** One button per row: a name is the whole label, so two side by side would both be cut short. */
+    private static Map<String, Object> keyboard(List<TeamChatButton> buttons) {
+        List<List<Map<String, String>>> rows = buttons.stream()
+                .map(button -> List.of(Map.of("text", button.label(), "callback_data", button.data())))
+                .toList();
+        return Map.of("inline_keyboard", rows);
+    }
+
+    private void requireConfigured() {
+        if (!isConfigured()) {
+            throw new IllegalStateException("Telegram is not configured (app.telegram.bot-token, app.telegram.chat-id)");
+        }
+    }
+
+    private void call(String method, Map<String, Object> body) {
         try {
             restClient.post()
-                    .uri("/sendMessage")
+                    .uri("/" + method)
                     .contentType(MediaType.APPLICATION_JSON)
-                    .body(Map.of(
-                            "chat_id", chatId,
-                            "text", text,
-                            "parse_mode", "HTML",
-                            "link_preview_options", Map.of("is_disabled", true)))
+                    .body(body)
                     .retrieve()
                     .toBodilessEntity();
         } catch (RestClientException e) {
             // No cause: its message ("I/O error on POST request for https://api.telegram.org/bot<token>/...")
             // would be logged with the stack trace.
-            throw new IllegalStateException("Telegram sendMessage failed: " + redact(e.getMessage()));
+            throw new IllegalStateException("Telegram " + method + " failed: " + redact(e.getMessage()));
         }
     }
 
     @Override
-    public List<TeamChatCommand> fetchNewCommands() {
+    public List<TeamChatUpdate> fetchNewUpdates() {
         if (!isConfigured()) {
             return List.of();
         }
@@ -129,10 +164,10 @@ public class TelegramBotAdapter implements TeamChatPort, TeamChatCommandPort {
         } catch (RestClientException e) {
             throw new IllegalStateException("Telegram getUpdates failed: " + redact(e.getMessage()));
         }
-        return readCommands(body);
+        return readUpdates(body);
     }
 
-    List<TeamChatCommand> readCommands(String body) {
+    List<TeamChatUpdate> readUpdates(String body) {
         JsonNode root;
         try {
             root = MAPPER.readTree(body == null ? "{}" : body);
@@ -142,19 +177,54 @@ public class TelegramBotAdapter implements TeamChatPort, TeamChatCommandPort {
         if (!root.path("ok").asBoolean(false)) {
             throw new IllegalStateException("Telegram getUpdates refused: " + root.path("description").asText("?"));
         }
-        List<TeamChatCommand> commands = new ArrayList<>();
+        List<TeamChatUpdate> updates = new ArrayList<>();
         for (JsonNode update : root.path("result")) {
             nextUpdateId.accumulateAndGet(update.path("update_id").asLong() + 1, Math::max);
+            if (update.has("callback_query")) {
+                TeamChatButtonPress press = buttonPress(update.get("callback_query"));
+                if (press != null) {
+                    updates.add(press);
+                }
+                continue;
+            }
             JsonNode message = update.has("message") ? update.get("message") : update.path("channel_post");
             if (message.isMissingNode() || !isTeamChat(message.path("chat"))) {
                 continue;
             }
             String name = commandName(message.path("text").asText(""));
             if (name != null) {
-                commands.add(new TeamChatCommand(name, Instant.ofEpochSecond(message.path("date").asLong())));
+                updates.add(new TeamChatCommand(name, Instant.ofEpochSecond(message.path("date").asLong())));
             }
         }
-        return commands;
+        return updates;
+    }
+
+    /** Null for a press under a message in another chat, or one too old for Telegram to say where it was. */
+    private TeamChatButtonPress buttonPress(JsonNode callback) {
+        JsonNode message = callback.path("message");
+        if (message.isMissingNode() || !isTeamChat(message.path("chat"))) {
+            return null;
+        }
+        List<TeamChatButton> buttons = new ArrayList<>();
+        for (JsonNode row : message.path("reply_markup").path("inline_keyboard")) {
+            for (JsonNode button : row) {
+                if (button.has("callback_data")) {
+                    buttons.add(new TeamChatButton(button.path("text").asText(""), button.path("callback_data").asText()));
+                }
+            }
+        }
+        return new TeamChatButtonPress(callback.path("id").asText(), callback.path("data").asText(""),
+                displayName(callback.path("from")), message.path("message_id").asLong(), buttons);
+    }
+
+    /** "Тихомир Йорданов", else "@username", else a stand-in: Telegram users need not have either. */
+    private static String displayName(JsonNode from) {
+        String name = (from.path("first_name").asText("") + " " + from.path("last_name").asText("")).strip();
+        if (!name.isEmpty()) {
+            return name;
+        }
+        String username = from.path("username").asText("");
+        return username.isEmpty() ? "член на екипа" : "@" + username;
     }
 
     /** The configured chat id is a number (-5312911839) or a channel's @username. */

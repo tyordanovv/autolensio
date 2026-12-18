@@ -2,6 +2,7 @@ package com.autolendio.autolendio_analytics.infrastructure.observability;
 
 import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.spi.ILoggingEvent;
+import com.autolendio.autolendio_analytics.domain.port.in.admin.TeamAlertUseCase;
 import com.autolendio.autolendio_analytics.support.LogCapture;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
@@ -10,6 +11,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.slf4j.MDC;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.mock.web.MockFilterChain;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
@@ -18,6 +20,12 @@ import org.springframework.web.servlet.HandlerMapping;
 import java.time.Duration;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 class RequestLoggingFilterTest {
 
@@ -50,6 +58,29 @@ class RequestLoggingFilterTest {
         assertTrue(event.getFormattedMessage()
                         .matches("method=GET path=/api/cars/Honda/Accord status=200 durationMs=\\d+ user=user-1"),
                 event.getFormattedMessage());
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void countsA5xxForTheTeamChatByItsLoggedPath() throws Exception {
+        TeamAlertUseCase alerts = mock(TeamAlertUseCase.class);
+        ObjectProvider<TeamAlertUseCase> provider = mock(ObjectProvider.class);
+        when(provider.getIfAvailable()).thenReturn(alerts);
+        RequestLoggingFilter alerting = new RequestLoggingFilter(Duration.ofMinutes(1), provider);
+        MDC.put("traceId", "trace-1");
+        try {
+            MockHttpServletRequest failing = new MockHttpServletRequest("POST", "/api/public/email-tracking/secret/click");
+            alerting.doFilter(failing, new MockHttpServletResponse(), (req, res) -> {
+                req.setAttribute(HandlerMapping.BEST_MATCHING_PATTERN_ATTRIBUTE, "/api/public/email-tracking/{token}/click");
+                ((HttpServletResponse) res).setStatus(503);
+            });
+            alerting.doFilter(new MockHttpServletRequest("GET", "/api/cars"), new MockHttpServletResponse(), OK);
+        } finally {
+            MDC.remove("traceId");
+        }
+
+        verify(alerts).serverError("POST", "/api/public/email-tracking/{token}/click", 503, "trace-1");
+        verify(alerts, never()).serverError(anyString(), org.mockito.ArgumentMatchers.eq("/api/cars"), anyInt(), anyString());
     }
 
     @Test

@@ -8,5 +8,5 @@ import java.time.Instant;
  * @param name   lower case, without the slash or a {@code @botname} suffix: {@code "version"}
  * @param sentAt when it was sent, so commands left over from before a restart can be ignored
  */
-public record TeamChatCommand(String name, Instant sentAt) {
+public record TeamChatCommand(String name, Instant sentAt) implements TeamChatUpdate {
 }

@@ -1,5 +1,7 @@
 package com.autolendio.autolendio_analytics.adapter.out.telegram;
 
+import com.autolendio.autolendio_analytics.domain.model.system.TeamChatButton;
+import com.autolendio.autolendio_analytics.domain.model.system.TeamChatButtonPress;
 import com.autolendio.autolendio_analytics.domain.model.system.TeamChatCommand;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpMethod;
@@ -16,6 +18,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.springframework.test.web.client.match.MockRestRequestMatchers.content;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.jsonPath;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.method;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
@@ -121,8 +124,8 @@ class TelegramBotAdapterTest {
         TelegramBotAdapter adapter = adapter(TOKEN, "-1001234");
 
         assertEquals(List.of(new TeamChatCommand("version", Instant.ofEpochSecond(1781000000))),
-                adapter.fetchNewCommands());
-        assertEquals(List.of(), adapter.fetchNewCommands());
+                adapter.fetchNewUpdates());
+        assertEquals(List.of(), adapter.fetchNewUpdates());
         server.verify();
     }
 
@@ -131,7 +134,76 @@ class TelegramBotAdapterTest {
         server.expect(requestTo(SEND.replace("sendMessage", "getUpdates?offset=0&timeout=0")))
                 .andRespond(withException(new IOException("timeout")));
 
-        IllegalStateException e = assertThrows(IllegalStateException.class, () -> adapter(TOKEN, "-1").fetchNewCommands());
+        IllegalStateException e = assertThrows(IllegalStateException.class, () -> adapter(TOKEN, "-1").fetchNewUpdates());
+
+        assertFalse(e.getMessage().contains("SECRET"), e.getMessage());
+    }
+
+    @Test
+    void putsTheButtonsUnderTheLastPartOnly() {
+        String block = "а".repeat(3000);
+        server.expect(requestTo(SEND))
+                .andExpect(jsonPath("$.reply_markup").doesNotExist())
+                .andRespond(withSuccess());
+        server.expect(requestTo(SEND))
+                .andExpect(jsonPath("$.reply_markup.inline_keyboard[0][0].text").value("✅ Потърсен · Иван"))
+                .andExpect(jsonPath("$.reply_markup.inline_keyboard[0][0].callback_data").value("contacted:u-1"))
+                .andExpect(jsonPath("$.reply_markup.inline_keyboard[1][0].callback_data").value("contacted:u-2"))
+                .andRespond(withSuccess());
+
+        adapter(TOKEN, "-1").post(block + "\n\n" + block, List.of(
+                new TeamChatButton("✅ Потърсен · Иван", "contacted:u-1"),
+                new TeamChatButton("✅ Потърсен · Мария", "contacted:u-2")));
+
+        server.verify();
+    }
+
+    @Test
+    void readsButtonPressesFromTheTeamChatOnly() {
+        String updates = """
+                {"ok":true,"result":[
+                  {"update_id":7,"callback_query":{"id":"cb-1","data":"contacted:u-2",
+                    "from":{"id":42,"first_name":"Тихомир","last_name":"Й."},
+                    "message":{"message_id":900,"chat":{"id":-1001234},"reply_markup":{"inline_keyboard":[
+                      [{"text":"✅ Потърсен · Иван","callback_data":"contacted:u-1"}],
+                      [{"text":"✅ Потърсен · Мария","callback_data":"contacted:u-2"}]]}}}},
+                  {"update_id":8,"callback_query":{"id":"cb-2","data":"contacted:u-9","from":{"id":43,"username":"ops"},
+                    "message":{"message_id":5,"chat":{"id":555}}}}
+                ]}""";
+        server.expect(requestTo(SEND.replace("sendMessage", "getUpdates?offset=0&timeout=0")))
+                .andRespond(withSuccess(updates, MediaType.APPLICATION_JSON));
+
+        assertEquals(List.of(new TeamChatButtonPress("cb-1", "contacted:u-2", "Тихомир Й.", 900, List.of(
+                        new TeamChatButton("✅ Потърсен · Иван", "contacted:u-1"),
+                        new TeamChatButton("✅ Потърсен · Мария", "contacted:u-2")))),
+                adapter(TOKEN, "-1001234").fetchNewUpdates());
+    }
+
+    @Test
+    void answersAPressAndReplacesTheButtons() {
+        server.expect(requestTo(SEND.replace("sendMessage", "answerCallbackQuery")))
+                .andExpect(content().json("{\"callback_query_id\":\"cb-1\",\"text\":\"Готово\"}"))
+                .andRespond(withSuccess());
+        server.expect(requestTo(SEND.replace("sendMessage", "editMessageReplyMarkup")))
+                .andExpect(content().json("""
+                        {"chat_id":"-1001234","message_id":900,"reply_markup":{"inline_keyboard":[
+                          [{"text":"✔ Иван · Тихомир","callback_data":"done:u-1"}]]}}"""))
+                .andRespond(withSuccess());
+        TelegramBotAdapter adapter = adapter(TOKEN, "-1001234");
+
+        adapter.answerButtonPress("cb-1", "Готово");
+        adapter.replaceButtons(900, List.of(new TeamChatButton("✔ Иван · Тихомир", "done:u-1")));
+
+        server.verify();
+    }
+
+    @Test
+    void aRefusedAnswerNeverQuotesTheToken() {
+        server.expect(requestTo(SEND.replace("sendMessage", "answerCallbackQuery")))
+                .andRespond(withException(new IOException("https://telegram.test/bot" + TOKEN + "/answerCallbackQuery")));
+
+        IllegalStateException e = assertThrows(IllegalStateException.class,
+                () -> adapter(TOKEN, "-1").answerButtonPress("cb", "x"));
 
         assertFalse(e.getMessage().contains("SECRET"), e.getMessage());
     }

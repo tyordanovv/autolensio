@@ -2,6 +2,7 @@ package com.autolendio.autolendio_analytics.application.service.admin;
 
 import com.autolendio.autolendio_analytics.application.dto.crm.CrmContactSummary;
 import com.autolendio.autolendio_analytics.domain.model.auth.User;
+import com.autolendio.autolendio_analytics.domain.model.system.TeamChatButton;
 import com.autolendio.autolendio_analytics.domain.port.out.admin.CrmNoteQueryPort;
 import com.autolendio.autolendio_analytics.domain.port.out.auth.UserQueryPort;
 import com.autolendio.autolendio_analytics.domain.port.out.system.TeamChatPort;
@@ -17,8 +18,10 @@ import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Set;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -52,7 +55,7 @@ class TeamDigestServiceTest {
         service.sendDailyDigest();
 
         verifyNoInteractions(userQueryPort, crmNoteQueryPort);
-        verify(teamChat, never()).post(anyString());
+        verify(teamChat, never()).post(anyString(), anyList());
     }
 
     @Test
@@ -61,7 +64,7 @@ class TeamDigestServiceTest {
 
         service.sendDailyDigest();
 
-        verify(teamChat, never()).post(anyString());
+        verify(teamChat, never()).post(anyString(), anyList());
     }
 
     @Test
@@ -96,6 +99,34 @@ class TeamDigestServiceTest {
         assertFalse(text.contains("Георги"), "a contacted account leaves the list");
         assertFalse(text.contains("Админ"), "admin accounts are not leads");
         assertTrue(text.indexOf("Петър") < text.indexOf("Иван"), "longest waiting first");
+        assertEquals(List.of(
+                new TeamChatButton("✅ Потърсен · Петър Тестов", "contacted:u-noted"),
+                new TeamChatButton("✅ Потърсен · Иван Тестов", "contacted:u-new"),
+                new TeamChatButton("✅ Потърсен · Мария Тестов", "contacted:u-carrier")), buttons.getValue(),
+                "one button per account still to contact, in the list's order");
+    }
+
+    @Test
+    void anIdTooLongForAButtonIsListedWithoutOne() {
+        when(userQueryPort.findCreatedBetween(WINDOW_START, TODAY_START))
+                .thenReturn(List.of(dealer("u-" + "x".repeat(60), "Петър", "2026-12-10T09:00:00Z")));
+
+        String text = posted();
+
+        assertTrue(text.contains("<b>Петър Тестов</b>"), text);
+        assertEquals(List.of(), buttons.getValue());
+    }
+
+    @Test
+    void reportsYesterdaysRegistrationsWithNoButtonsWhenEveryoneIsContacted() {
+        when(userQueryPort.findCreatedBetween(WINDOW_START, TODAY_START))
+                .thenReturn(List.of(dealer("u-1", "Иван", "2026-12-15T09:00:00Z")));
+        when(crmNoteQueryPort.summarizeAll()).thenReturn(List.of(
+                new CrmContactSummary("u-1", 1, LocalDate.parse("2026-12-15"), Instant.parse("2026-12-15T12:00:00Z"))));
+
+        posted();
+
+        assertEquals(List.of(), buttons.getValue());
     }
 
     @Test
@@ -134,10 +165,13 @@ class TeamDigestServiceTest {
         assertTrue(text.contains("регистриран на 14.12 (преди 2 дни)"), text);
     }
 
+    @SuppressWarnings("unchecked")
+    private final ArgumentCaptor<List<TeamChatButton>> buttons = ArgumentCaptor.forClass(List.class);
+
     private String posted() {
         service.sendDailyDigest();
         ArgumentCaptor<String> text = ArgumentCaptor.forClass(String.class);
-        verify(teamChat).post(text.capture());
+        verify(teamChat).post(text.capture(), buttons.capture());
         return text.getValue();
     }
 
