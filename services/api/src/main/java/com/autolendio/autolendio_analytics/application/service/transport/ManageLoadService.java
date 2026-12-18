@@ -4,11 +4,13 @@ import com.autolendio.autolendio_analytics.application.dto.transport.LoadView;
 import com.autolendio.autolendio_analytics.application.dto.transport.SaveLoadCommand;
 import com.autolendio.autolendio_analytics.domain.model.auth.User;
 import com.autolendio.autolendio_analytics.domain.model.transport.TransportLoad;
+import com.autolendio.autolendio_analytics.domain.model.transport.TransportTrip;
 import com.autolendio.autolendio_analytics.domain.port.in.transport.ManageLoadUseCase;
 import com.autolendio.autolendio_analytics.domain.port.out.auth.UserQueryPort;
 import com.autolendio.autolendio_analytics.domain.port.out.transport.TransportLoadCommandPort;
 import com.autolendio.autolendio_analytics.domain.port.out.transport.TransportLoadContactRevealPort;
 import com.autolendio.autolendio_analytics.domain.port.out.transport.TransportLoadQueryPort;
+import com.autolendio.autolendio_analytics.domain.port.out.transport.TransportTripQueryPort;
 import com.autolendio.autolendio_analytics.infrastructure.exception.NotFoundException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -16,6 +18,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
@@ -38,17 +41,25 @@ public class ManageLoadService implements ManageLoadUseCase {
     private final TransportLoadCommandPort commandPort;
     private final TransportLoadContactRevealPort contactRevealPort;
     private final UserQueryPort userQueryPort;
+    private final TransportTripQueryPort tripQueryPort;
 
+    /**
+     * Every load carries the ids of the carriers' trips that fit it now ({@link TransportLoad#fittingTrips}),
+     * so the card can say how many carriers pass by; the trips themselves come from
+     * {@code GET /api/transport/loads/{id}/trips}.
+     */
     @Override
     public List<LoadView> listMyLoads(String dealerId) {
         log.debug("Listing loads for dealer '{}'", dealerId);
 
+        LocalDate today = LocalDate.now();
         List<TransportLoad> loads = queryPort.findByDealerId(dealerId).stream().sorted(OPEN_FIRST).toList();
         Map<Long, Long> reveals = contactRevealPort.countByLoadIds(loads.stream().map(TransportLoad::getId).toList());
         User dealer = userQueryPort.findById(dealerId).orElse(null);
+        List<TransportTrip> upcoming = upcomingTripsFor(loads, today);
 
         return loads.stream()
-                .map(load -> toView(load, dealer, reveals.getOrDefault(load.getId(), 0L), null))
+                .map(load -> toView(load, dealer, reveals.getOrDefault(load.getId(), 0L), fittingTripIds(load, upcoming, today)))
                 .toList();
     }
 
@@ -61,7 +72,7 @@ public class ManageLoadService implements ManageLoadUseCase {
                 command.dealerId(), saved.getId(), saved.getFromCountry(), saved.getToCountry(),
                 saved.getCarCount(), saved.getPickupFrom(), saved.getPickupTo());
 
-        return toView(saved, userQueryPort.findById(command.dealerId()).orElse(null), 0L, null);
+        return toView(saved, userQueryPort.findById(command.dealerId()).orElse(null), 0L, fittingTripIds(saved));
     }
 
     @Transactional
@@ -72,7 +83,7 @@ public class ManageLoadService implements ManageLoadUseCase {
         log.info("Dealer '{}' updated load {}", command.dealerId(), loadId);
 
         return toView(saved, userQueryPort.findById(command.dealerId()).orElse(null),
-                contactRevealPort.countByLoadId(loadId), null);
+                contactRevealPort.countByLoadId(loadId), fittingTripIds(saved));
     }
 
     @Transactional
@@ -82,7 +93,8 @@ public class ManageLoadService implements ManageLoadUseCase {
 
         log.info("Dealer '{}' closed load {}", dealerId, loadId);
 
-        return toView(saved, userQueryPort.findById(dealerId).orElse(null), contactRevealPort.countByLoadId(loadId), null);
+        return toView(saved, userQueryPort.findById(dealerId).orElse(null), contactRevealPort.countByLoadId(loadId),
+                List.of());
     }
 
     @Transactional
@@ -102,6 +114,22 @@ public class ManageLoadService implements ManageLoadUseCase {
         return queryPort.findById(loadId)
                 .filter(load -> load.getDealerId().equals(dealerId))
                 .orElseThrow(() -> new NotFoundException("Load not found: " + loadId));
+    }
+
+    /** Every trip still to leave, in one query, and only when one of the loads can still be carried. */
+    private List<TransportTrip> upcomingTripsFor(List<TransportLoad> loads, LocalDate today) {
+        return loads.stream().anyMatch(load -> load.isAvailable(today))
+                ? tripQueryPort.findDepartingOnOrAfter(today)
+                : List.of();
+    }
+
+    private List<Long> fittingTripIds(TransportLoad load) {
+        LocalDate today = LocalDate.now();
+        return fittingTripIds(load, upcomingTripsFor(List.of(load), today), today);
+    }
+
+    private static List<Long> fittingTripIds(TransportLoad load, List<TransportTrip> upcoming, LocalDate today) {
+        return load.fittingTrips(upcoming, today).stream().map(TransportTrip::getId).toList();
     }
 
     private static TransportLoad.Details toDetails(SaveLoadCommand c) {

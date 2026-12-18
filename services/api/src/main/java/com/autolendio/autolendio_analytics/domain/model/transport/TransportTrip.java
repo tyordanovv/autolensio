@@ -6,6 +6,7 @@ import lombok.Value;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.Comparator;
 import java.util.List;
 
 /**
@@ -22,6 +23,10 @@ public class TransportTrip {
     public static final int DEFAULT_CAPACITY = 8;
     /** The largest rigs (a truck with a trailer) carry 10 to 12; this leaves room for a pair. */
     public static final int MAX_CAPACITY = 20;
+    /** How every list of trips is ordered: soonest departure first, then the one posted first. */
+    public static final Comparator<TransportTrip> SOONEST_FIRST = Comparator
+            .comparing(TransportTrip::getDepartureDate)
+            .thenComparing(TransportTrip::getId, Comparator.nullsLast(Comparator.naturalOrder()));
 
     Long id;
     /** The carrier (a CARRIER-account user id) who posted this trip. */
@@ -124,16 +129,18 @@ public class TransportTrip {
      * i.e. some stop at {@code fromCountry} is followed, later in the route, by a stop at
      * {@code toCountry}. This is the groupage rule: a carrier that picks up along the way
      * matches a search even when neither country is the trip's absolute origin/destination.
-     * Stop count per trip is tiny (a handful), so the naive O(n²) pair scan is simpler than it's
-     * worth optimizing.
+     * A null country means any: {@code (null, "BG")} is every trip that drops off in Bulgaria
+     * (a stop after the first), {@code ("DE", null)} every trip that picks up in Germany (a stop
+     * before the last), {@code (null, null)} every trip. Stop count per trip is tiny (a handful),
+     * so the naive O(n²) pair scan is simpler than it's worth optimizing.
      */
     public boolean matchesRoute(String fromCountry, String toCountry) {
-        for (int i = 0; i < stops.size(); i++) {
-            if (!stops.get(i).countryCode().equalsIgnoreCase(fromCountry)) {
+        for (int i = 0; i < stops.size() - 1; i++) {
+            if (fromCountry != null && !stops.get(i).countryCode().equalsIgnoreCase(fromCountry)) {
                 continue;
             }
             for (int j = i + 1; j < stops.size(); j++) {
-                if (stops.get(j).countryCode().equalsIgnoreCase(toCountry)) {
+                if (toCountry == null || stops.get(j).countryCode().equalsIgnoreCase(toCountry)) {
                     return true;
                 }
             }

@@ -202,4 +202,36 @@ class TransportLoadTest {
         assertTrue(load.isAvailable(PICKUP_TO));
         assertFalse(load.isAvailable(PICKUP_TO.plusDays(1)));
     }
+
+    @Test
+    void fittingTripsKeepsOnlyTheTripsThatFitSoonestFirst() {
+        TransportTrip later = trip(PICKUP_TO, 2).toBuilder().id(1L).build();
+        TransportTrip sooner = trip(PICKUP_FROM, 2).toBuilder().id(2L).build();
+        TransportTrip sameDayPostedLater = trip(PICKUP_FROM, 2).toBuilder().id(3L).build();
+        TransportTrip tooLate = trip(PICKUP_TO.plusDays(1), 2).toBuilder().id(4L).build();
+        TransportTrip full = trip(PICKUP_FROM, 0).toBuilder().id(5L).build();
+        TransportTrip paused = trip(PICKUP_FROM, 2).withActive(false).toBuilder().id(6L).build();
+
+        List<TransportTrip> fitting = load().fittingTrips(
+                List.of(later, tooLate, sameDayPostedLater, full, sooner, paused), LocalDate.now());
+
+        assertEquals(List.of(2L, 3L, 1L), fitting.stream().map(TransportTrip::getId).toList());
+    }
+
+    @Test
+    void fittingTripsLeavesOutATripThatHasAlreadyLeft() {
+        // Departs inside the lead days, but "today" is already past it: it is off the board.
+        TransportTrip leftYesterday = trip(PICKUP_FROM.minusDays(1), 2);
+
+        assertTrue(load().fitsTrip(leftYesterday));
+        assertEquals(List.of(), load().fittingTrips(List.of(leftYesterday), PICKUP_FROM));
+    }
+
+    @Test
+    void aClosedOrExpiredLoadHasNoFittingTrips() {
+        TransportTrip fits = trip(PICKUP_FROM, 2);
+
+        assertEquals(List.of(), load().close().fittingTrips(List.of(fits), LocalDate.now()));
+        assertEquals(List.of(), load().fittingTrips(List.of(fits), PICKUP_TO.plusDays(1)));
+    }
 }

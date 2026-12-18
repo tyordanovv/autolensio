@@ -58,6 +58,18 @@ class TransportTripTest {
     }
 
     @Test
+    void aMissingCountryMatchesAnyStopOnThatSideOfTheRoute() {
+        TransportTrip trip = munichViennaSofia();
+
+        assertTrue(trip.matchesRoute(null, null), "no route given: every trip");
+        assertTrue(trip.matchesRoute(null, "BG"), "drops off in Bulgaria");
+        assertTrue(trip.matchesRoute(null, "AT"), "drops off along the way");
+        assertFalse(trip.matchesRoute(null, "DE"), "Germany is only where it starts");
+        assertTrue(trip.matchesRoute("AT", null), "picks up along the way");
+        assertFalse(trip.matchesRoute("BG", null), "Bulgaria is only where it ends");
+    }
+
+    @Test
     void normalizesStopPositionsToListOrderRegardlessOfInput() {
         TransportTrip trip = munichViennaSofia();
 

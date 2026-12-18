@@ -18,7 +18,8 @@ import java.util.List;
 
 /**
  * The dealer-facing side of transport: searching carrier trips by route and revealing a
- * carrier's contact. Dealer-only, the mirror image of {@link CarrierTripController}.
+ * carrier's contact. Dealer-only, the mirror image of {@link CarrierTripController}. The trips
+ * that fit one of the dealer's loads are under {@link DealerLoadController}.
  */
 @RestController
 @RequestMapping("/api/transport/trips")
@@ -29,17 +30,27 @@ public class TransportSearchController {
 
     private final SearchTripUseCase searchTripUseCase;
 
+    /**
+     * Every trip on the board, or only those carrying a car from {@code from} to {@code to}
+     * (ISO country codes; either may be left out for any country), departing on {@code after} or
+     * later (today when left out or past), soonest first.
+     */
     @GetMapping
     public ResponseEntity<List<TripResponse>> search(
-            @RequestParam String from,
-            @RequestParam String to,
+            @RequestParam(required = false) String from,
+            @RequestParam(required = false) String to,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate after
     ) {
         log.info("Searching transport trips: from={}, to={}, after={}", from, to, after);
 
-        return ResponseEntity.ok(searchTripUseCase.searchTrips(new TripSearchQuery(from, to, after)).stream()
+        TripSearchQuery query = new TripSearchQuery(blankToNull(from), blankToNull(to), after);
+        return ResponseEntity.ok(searchTripUseCase.searchTrips(query).stream()
                 .map(TripResponse::from)
                 .toList());
+    }
+
+    private static String blankToNull(String value) {
+        return value == null || value.isBlank() ? null : value.trim();
     }
 
     @PostMapping("/{id}/contact")

@@ -9,7 +9,8 @@ import java.util.List;
  * A load with its dealer resolved for display (dealership name and city read live from
  * {@code users}). The two audiences fill different parts:
  * {@code contactRevealCount} only on the dealer's own list (how many carriers asked);
- * {@code matchingTripIds} only on a carrier's list (which of their trips it fits, soonest first).
+ * {@code matchingTripIds} the trips it fits, soonest first: on a carrier's list only that carrier's
+ * own, on the dealer's own list every carrier's (empty once closed or past its pickup days).
  * {@code carCount} is every line's count added up.
  */
 public record LoadView(

@@ -31,7 +31,10 @@ public record LoadResponse(
         Instant closedAt,
         /** How many carriers revealed the contact. Only on the dealer's own list. */
         Long contactRevealCount,
-        /** Which of the carrier's trips the load fits, soonest first. Only on a carrier's list. */
+        /**
+         * The trips the load fits, soonest first: on a carrier's list which of their own trips; on
+         * the dealer's own list every carrier's (empty once closed or past its pickup days).
+         */
         List<Long> matchingTripIds,
         @JsonFormat(pattern = "yyyy-MM-dd'T'HH:mm:ss'Z'", timezone = "UTC")
         Instant createdAt,

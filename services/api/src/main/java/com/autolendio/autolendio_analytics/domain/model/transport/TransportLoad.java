@@ -6,6 +6,7 @@ import lombok.Value;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.Collection;
 import java.util.List;
 
 /**
@@ -114,6 +115,22 @@ public class TransportLoad {
         }
         LocalDate departure = trip.getDepartureDate();
         return !departure.isBefore(pickupFrom.minusDays(PICKUP_LEAD_DAYS)) && !departure.isAfter(pickupTo);
+    }
+
+    /**
+     * The trips among {@code trips} that can carry this load now, soonest first: still on the board
+     * ({@link TransportTrip#isSearchable}) and fitting it ({@link #fitsTrip}, the rule carriers' lists
+     * use, so both sides agree on what fits). None once the load is closed or its pickup days are
+     * over. A dealer's load card counts these, and "Курсове на превозвачи" lists them for the load.
+     */
+    public List<TransportTrip> fittingTrips(Collection<TransportTrip> trips, LocalDate today) {
+        if (!isAvailable(today)) {
+            return List.of();
+        }
+        return trips.stream()
+                .filter(trip -> trip.isSearchable(today) && fitsTrip(trip))
+                .sorted(TransportTrip.SOONEST_FIRST)
+                .toList();
     }
 
     private static TransportLoadBuilder apply(TransportLoadBuilder builder, Details d) {

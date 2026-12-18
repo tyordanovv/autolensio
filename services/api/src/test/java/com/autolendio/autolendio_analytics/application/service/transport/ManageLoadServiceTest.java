@@ -4,10 +4,12 @@ import com.autolendio.autolendio_analytics.application.dto.transport.LoadView;
 import com.autolendio.autolendio_analytics.application.dto.transport.SaveLoadCommand;
 import com.autolendio.autolendio_analytics.domain.model.auth.User;
 import com.autolendio.autolendio_analytics.domain.model.transport.TransportLoad;
+import com.autolendio.autolendio_analytics.domain.model.transport.TransportTrip;
 import com.autolendio.autolendio_analytics.domain.port.out.auth.UserQueryPort;
 import com.autolendio.autolendio_analytics.domain.port.out.transport.TransportLoadCommandPort;
 import com.autolendio.autolendio_analytics.domain.port.out.transport.TransportLoadContactRevealPort;
 import com.autolendio.autolendio_analytics.domain.port.out.transport.TransportLoadQueryPort;
+import com.autolendio.autolendio_analytics.domain.port.out.transport.TransportTripQueryPort;
 import com.autolendio.autolendio_analytics.infrastructure.exception.NotFoundException;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -34,8 +36,16 @@ class ManageLoadServiceTest {
     @Mock private TransportLoadCommandPort commandPort;
     @Mock private TransportLoadContactRevealPort contactRevealPort;
     @Mock private UserQueryPort userQueryPort;
+    @Mock private TransportTripQueryPort tripQueryPort;
 
     @InjectMocks private ManageLoadService service;
+
+    private static TransportTrip trip(long id, LocalDate departure) {
+        return TransportTrip.create("carrier-1", List.of(
+                        new TransportTrip.TripStop(0, "DE", "Мюнхен"), new TransportTrip.TripStop(1, "BG", "София")),
+                        departure, 3, null)
+                .toBuilder().id(id).build();
+    }
 
     private static SaveLoadCommand command(String dealerId) {
         return new SaveLoadCommand(dealerId, "DE", "Мюнхен", "BG", "София", PICKUP, PICKUP.plusDays(2),
@@ -122,6 +132,29 @@ class ManageLoadServiceTest {
         assertEquals(4L, views.get(1).contactRevealCount());
         assertEquals(0L, views.get(0).contactRevealCount());
         assertEquals("Иван Петров", views.getFirst().dealerName(), "a dealer without a dealership name shows their own");
+    }
+
+    @Test
+    void listsTheCarriersTripsThatFitEachOpenLoad() {
+        TransportLoad open = load(1L, PICKUP);
+        TransportLoad closed = load(2L, PICKUP).close();
+        when(queryPort.findByDealerId(DEALER)).thenReturn(List.of(open, closed));
+        when(tripQueryPort.findDepartingOnOrAfter(LocalDate.now()))
+                .thenReturn(List.of(trip(8L, PICKUP.plusDays(1)), trip(7L, PICKUP), trip(9L, PICKUP.plusDays(9))));
+
+        List<LoadView> views = service.listMyLoads(DEALER);
+
+        assertEquals(List.of(7L, 8L), views.get(0).matchingTripIds(), "soonest first, the one leaving too late left out");
+        assertEquals(List.of(), views.get(1).matchingTripIds(), "a closed load needs no trip");
+    }
+
+    @Test
+    void looksForNoTripsWhenNoLoadCanStillBeCarried() {
+        when(queryPort.findByDealerId(DEALER)).thenReturn(List.of(load(1L, PICKUP).close()));
+
+        service.listMyLoads(DEALER);
+
+        verifyNoInteractions(tripQueryPort);
     }
 
     @Test

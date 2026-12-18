@@ -2,9 +2,11 @@ package com.autolendio.autolendio_analytics.adapter.in.web.controller;
 
 import com.autolendio.autolendio_analytics.adapter.in.web.dto.request.transport.SaveLoadRequest;
 import com.autolendio.autolendio_analytics.adapter.in.web.dto.response.transport.LoadResponse;
+import com.autolendio.autolendio_analytics.adapter.in.web.dto.response.transport.TripResponse;
 import com.autolendio.autolendio_analytics.adapter.in.web.security.CustomUserDetails;
 import com.autolendio.autolendio_analytics.application.dto.transport.SaveLoadCommand;
 import com.autolendio.autolendio_analytics.domain.port.in.transport.ManageLoadUseCase;
+import com.autolendio.autolendio_analytics.domain.port.in.transport.SearchTripUseCase;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -18,7 +20,7 @@ import java.util.List;
 
 /**
  * A dealer's own loads ("Товари"): cars to move, posted for every carrier, those whose trips pass
- * by first.
+ * by first, and the carriers' trips that fit each one.
  * Dealer-only, like the rest of {@code /api/transport}; carriers see loads through
  * {@link CarrierLoadController}.
  */
@@ -30,6 +32,7 @@ import java.util.List;
 public class DealerLoadController {
 
     private final ManageLoadUseCase manageLoadUseCase;
+    private final SearchTripUseCase searchTripUseCase;
 
     @GetMapping
     public ResponseEntity<List<LoadResponse>> listMyLoads(@AuthenticationPrincipal CustomUserDetails principal) {
@@ -61,6 +64,20 @@ public class DealerLoadController {
 
         return ResponseEntity.ok(LoadResponse.from(
                 manageLoadUseCase.updateLoad(id, toCommand(principal.getUserId(), request))));
+    }
+
+    /**
+     * The carriers' trips that can carry this load, soonest first: the same rule that puts the load
+     * on those carriers' Заявки ({@code TransportLoad.fittingTrips}). Empty once it is closed or its
+     * days are over; another dealer's load is a 404.
+     */
+    @GetMapping("/{id}/trips")
+    public ResponseEntity<List<TripResponse>> tripsForLoad(@PathVariable Long id, @AuthenticationPrincipal CustomUserDetails principal) {
+        log.info("Dealer '{}' listing the trips that fit load {}", principal.getUserId(), id);
+
+        return ResponseEntity.ok(searchTripUseCase.tripsForLoad(id, principal.getUserId()).stream()
+                .map(TripResponse::from)
+                .toList());
     }
 
     /** "Намерих превоз": hides the load from carriers and keeps it in the dealer's list. */
