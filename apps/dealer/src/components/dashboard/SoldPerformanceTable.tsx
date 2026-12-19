@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button';
 import { useTranslation } from 'react-i18next';
 import ConfidenceBars from './ConfidenceBars';
 import BrandLogo from './BrandLogo';
-import { formatEur, formatMake, formatNumber } from '@/lib/format';
+import { formatEur, formatMake } from '@/lib/format';
 import { MarketSort, analyticsPath } from './marketSort';
 import type { ModelSignal } from '@/types/market';
 import SupplyCoverChip from '@/components/market/SupplyCoverChip';
@@ -54,16 +54,15 @@ const SoldPerformanceTable = ({ items, sort, onSortChange, depth }: SoldPerforma
         <TableHeader>
           <TableRow className="bg-secondary/50 hover:bg-secondary/50">
             {/* Fixed shares: the free width used to pile up between the model name and its price. */}
-            {header(t('soldPerformance.vehicle'), sort === 'name', () => onSortChange('name'), sort === 'name' ? down : undefined, 'left', 'lg:w-[30%]')}
+            {header(t('soldPerformance.vehicle'), sort === 'name', () => onSortChange('name'), sort === 'name' ? down : undefined, 'left', 'lg:w-[36%]')}
             {header(
               t('marketOverview.colPrice'),
               sort === 'priceAsc' || sort === 'priceDesc',
               () => onSortChange(sort === 'priceAsc' ? 'priceDesc' : 'priceAsc'),
               sort === 'priceAsc' ? up : sort === 'priceDesc' ? down : undefined,
               'right',
-              'lg:w-[14%]',
+              'lg:w-[16%]',
             )}
-            {header(t('marketOverview.colTracked'), sort === 'activity', () => onSortChange('activity'), sort === 'activity' ? down : undefined, 'right', 'lg:w-[14%]')}
             {header(t('marketOverview.colDts'), sort === 'fastest', () => onSortChange('fastest'), sort === 'fastest' ? up : undefined, 'left', 'pl-8')}
             <TableHead className="w-8" />
           </TableRow>
@@ -105,9 +104,6 @@ const SoldPerformanceTable = ({ items, sort, onSortChange, depth }: SoldPerforma
                     <ConfidenceBars confidence={stats.priceConfidence} />
                   </div>
                 </TableCell>
-                {/* One sample-size figure rather than separate sold and active counts: the split is
-                    how the stats are derived, not something the dealer should read as a metric. */}
-                <TableCell className="text-right text-sm tabular-nums text-foreground">{formatNumber(stats.soldCount + stats.activeCount)}</TableCell>
                 <TableCell className="pl-8">
                   <div className="flex items-center gap-2">
                     <ConfidenceBars confidence={stats.dtsConfidence} />

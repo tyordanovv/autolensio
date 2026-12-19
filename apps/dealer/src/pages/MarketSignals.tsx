@@ -4,6 +4,7 @@ import { AlertTriangle, BadgeCheck, CalendarClock, ChevronRight, CircleDashed, G
 import { Bar, BarChart, CartesianGrid, Cell, ReferenceLine, ResponsiveContainer, Tooltip as ChartTooltip, XAxis, YAxis } from 'recharts';
 import DashboardLayout from '@/components/layout/DashboardLayout';
 import BrandLogo from '@/components/dashboard/BrandLogo';
+import MixTileCard from '@/components/market/MixTileCard';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { useDashboardOverview, useMarketSignals } from '@/hooks/useDashboard';
@@ -11,7 +12,7 @@ import { TIER_STYLE, formatCover, importsChangeText, importsPerMonth, modelAnaly
 import { formatMake, formatMonthLong, formatNumber } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import type { DashboardOverviewItem } from '@/types/dashboard';
-import type { MarketSignals as MarketSignalsData, MixTile, ModelSignal, SignalConfidence } from '@/types/market';
+import type { MarketSignals as MarketSignalsData, ModelSignal, SignalConfidence } from '@/types/market';
 
 const AXIS_TICK = { fill: 'hsl(var(--muted-foreground))', fontSize: 12 };
 const UP_COLOR = 'hsl(142 71% 45%)';
@@ -324,34 +325,6 @@ const SeasonCalendar = ({ data }: { data: MarketSignalsData }) => {
           </Bar>
         </BarChart>
       </ResponsiveContainer>
-    </div>
-  );
-};
-
-const MixTileCard = ({ tile }: { tile: MixTile }) => {
-  const { t, i18n } = useTranslation();
-  const num = (v: number) => v.toLocaleString(i18n.language === 'en' ? 'en-GB' : 'bg-BG', { maximumFractionDigits: 1 });
-  const delta = tile.baselinePct == null ? null : Math.round((tile.latestPct - tile.baselinePct) * 10) / 10;
-  return (
-    <div className="card-glass p-4">
-      <div className="flex items-center gap-1.5">
-        <p className="text-sm text-muted-foreground">{t(`marketSignals.mix${tile.key}`)}</p>
-        {tile.key === 'HYBRID' && <Info text={t('marketSignals.mixHYBRIDInfo')} />}
-      </div>
-      <p className="text-2xl font-bold text-foreground tabular-nums mt-1">
-        {num(tile.latestPct)}%
-        {delta != null && delta !== 0 && (
-          <span className="ml-2 text-sm font-medium text-muted-foreground">
-            {delta > 0 ? '↑' : '↓'} {num(Math.abs(delta))} {t('marketSignals.pp')}
-          </span>
-        )}
-      </p>
-      <p className="text-xs text-muted-foreground mt-1">
-        {t('marketSignals.mixShare')}
-        {tile.baselinePct != null && tile.baselineYear != null && (
-          <> · {t('marketSignals.mixBaseline', { year: tile.baselineYear, pct: num(tile.baselinePct) })}</>
-        )}
-      </p>
     </div>
   );
 };
