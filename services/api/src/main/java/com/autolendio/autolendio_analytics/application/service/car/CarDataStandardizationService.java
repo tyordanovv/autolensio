@@ -16,15 +16,15 @@ public class CarDataStandardizationService implements StandardizeCarDataUseCase 
     private final CarOfferStandardizationPort standardizationPort;
 
     @Override
-    public void standardizeAllWheelDrive() {
-        log.info("Starting all_wheel_drive standardization");
+    public void extractListingFlags() {
+        log.info("Starting listing flag extraction");
         int totalUpdated = 0;
         int updatedInBatch;
         do {
-            updatedInBatch = standardizationPort.standardizeAllWheelDrive(BATCH_SIZE);
+            updatedInBatch = standardizationPort.extractListingFlags(BATCH_SIZE);
             totalUpdated += updatedInBatch;
         } while (updatedInBatch == BATCH_SIZE);
-        log.info("Finished all_wheel_drive standardization, {} car offers updated", totalUpdated);
+        log.info("Finished listing flag extraction, {} car offers updated", totalUpdated);
     }
 
     @Override

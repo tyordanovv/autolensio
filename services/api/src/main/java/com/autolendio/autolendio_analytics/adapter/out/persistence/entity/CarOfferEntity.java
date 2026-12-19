@@ -1,6 +1,5 @@
 package com.autolendio.autolendio_analytics.adapter.out.persistence.entity;
 
-import com.autolendio.autolendio_analytics.adapter.out.persistence.converter.JsonMapConverter;
 import com.autolendio.autolendio_analytics.adapter.out.persistence.converter.PriceHistoryJsonConverter;
 import com.autolendio.autolendio_analytics.adapter.out.persistence.entity.json.PriceHistoryJson;
 import jakarta.persistence.*;
@@ -11,9 +10,7 @@ import org.hibernate.annotations.UpdateTimestamp;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 
 @Entity
 @Table(name = "car_offers",
@@ -43,27 +40,13 @@ public class CarOfferEntity {
 
     private String name;
 
-    private String produced; // Year as string ("2020-01")
-
     private Integer ps;
 
     private String engine;
 
-    @Column(name = "engine_size")
-    private String engineSize;
-
     private String gearbox;
 
-    private String category;
-
-    private String vin;
-
     private Integer km;
-
-    private String color;
-
-    @Column(name = "euro_standard")
-    private String euroStandard;
 
     @Column(name = "listing_created_at")
     private LocalDate listingCreatedAt;
@@ -82,14 +65,15 @@ public class CarOfferEntity {
     @Column(name = "delisted_at")
     private LocalDate delistedAt;
 
-    @Builder.Default
-    @Convert(converter = JsonMapConverter.class)
-    @Column(name = "car_extras", columnDefinition = "jsonb")
-    @ColumnTransformer(write = "?::jsonb")
-    private Map<String, Object> carExtras = new HashMap<>();
-
+    // The three flags kept from the listing's equipment lists (V49), set by the scraper. Damaged
+    // cars are left out of every price and days-to-sell statistic.
     @Column(name = "all_wheel_drive")
     private Boolean allWheelDrive;
+
+    @Column(name = "new_import")
+    private Boolean newImport;
+
+    private Boolean damaged;
 
     // Dealer identity from the detail page's div.dealer block, written by the scraper
     // (all three) or stamped by a dealer storefront import (dealer_url only). NULL for
@@ -105,9 +89,6 @@ public class CarOfferEntity {
 
     @Column(name = "computed_generation")
     private String computedGeneration; // TODO this should be reference to CarGenerationEntity in the future
-
-    @Column(name = "power_range")
-    private String powerRange;
 
     @Column(name = "computed_year")
     private Integer computedYear;

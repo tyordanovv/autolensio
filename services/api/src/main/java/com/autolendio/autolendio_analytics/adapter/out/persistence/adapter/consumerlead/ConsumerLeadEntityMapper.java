@@ -11,7 +11,6 @@ final class ConsumerLeadEntityMapper {
         ConsumerLeadEntity entity = new ConsumerLeadEntity();
         entity.setEmail(lead.getEmail());
         entity.setIntent(lead.getIntent());
-        entity.setPhone(lead.getPhone());
         entity.setMake(lead.getMake());
         entity.setModel(lead.getModel());
         entity.setGeneration(lead.getGeneration());
@@ -30,7 +29,6 @@ final class ConsumerLeadEntityMapper {
         return ConsumerLead.builder()
                 .email(entity.getEmail())
                 .intent(entity.getIntent())
-                .phone(entity.getPhone())
                 .make(entity.getMake())
                 .model(entity.getModel())
                 .generation(entity.getGeneration())

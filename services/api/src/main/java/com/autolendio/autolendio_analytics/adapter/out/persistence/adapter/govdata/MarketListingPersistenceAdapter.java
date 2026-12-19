@@ -48,6 +48,7 @@ public class MarketListingPersistenceAdapter implements MarketListingQueryPort {
                     FROM car_offers co
                     JOIN canon c ON lower(co.make) = c.mk AND lower(co.model) = c.mdl
                     WHERE co.listing_created_at IS NOT NULL
+                      AND co.damaged IS NOT TRUE
                       AND (co.km IS NULL OR co.km < 1000000)
                       AND (co.computed_year IS NULL OR co.computed_year >= 1990)
                       AND COALESCE(NULLIF(co.prices->-1->>'price', '')::numeric, 1000) BETWEEN 500 AND 300000

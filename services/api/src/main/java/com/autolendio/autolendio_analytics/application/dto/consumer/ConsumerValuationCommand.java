@@ -8,7 +8,6 @@ package com.autolendio.autolendio_analytics.application.dto.consumer;
  */
 public record ConsumerValuationCommand(
         String email,
-        String phone,
         String make,
         String model,
         String generation,

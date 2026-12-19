@@ -25,7 +25,7 @@ class ConsumerReportEmailTemplatesTest {
     private final ConsumerReportEmailTemplates templates = new ConsumerReportEmailTemplates(EmailTestContext.ctx());
 
     private static final ConsumerValuationCommand CAR = new ConsumerValuationCommand(
-            "client@example.com", null,
+            "client@example.com",
             "BMW", "3 Series", "F30", "diesel", true, 2016, 180_000, null);
 
     private static final CarOfferFilterQuery SLICE_FILTER = CarOfferFilterQuery.builder()
@@ -157,7 +157,7 @@ class ConsumerReportEmailTemplatesTest {
     @Test
     void scopeNotesLiveInsideTheMethodBlock() {
         ConsumerValuationCommand withPs = new ConsumerValuationCommand(
-                "client@example.com", null, "BMW", "3 Series", "F30", "diesel", true, 2016, 180_000, 190);
+                "client@example.com", "BMW", "3 Series", "F30", "diesel", true, 2016, 180_000, 190);
         ConfigStatsView slice = stats(20, 10, "11000", "12500", "14000", 25, Confidence.GREEN);
         ConfigStatsView model = stats(80, 40, "9000", "12000", "15000", 30, Confidence.GREEN);
         MarketPriceBand sold = band("11000", "12500", "14000", MarketPriceBand.Source.SOLD);
@@ -194,7 +194,7 @@ class ConsumerReportEmailTemplatesTest {
     @Test
     void showsEnteredDetailsInCarSummary() {
         ConsumerValuationCommand withPs = new ConsumerValuationCommand(
-                "client@example.com", null, "BMW", "3 Series", "F30", "diesel", true, 2016, 180_000, 190);
+                "client@example.com", "BMW", "3 Series", "F30", "diesel", true, 2016, 180_000, 190);
 
         String body = templates.sellValuationReport(withPs, solidReport()).htmlBody();
 
@@ -204,7 +204,7 @@ class ConsumerReportEmailTemplatesTest {
     @Test
     void escapesUserProvidedStringsInHtml() {
         ConsumerValuationCommand hostile = new ConsumerValuationCommand(
-                "client@example.com", null,
+                "client@example.com",
                 "<script>alert(1)</script>", "3\"Series", "F30", "diesel", null, 2016, null, null);
 
         String body = templates.sellValuationReport(hostile,

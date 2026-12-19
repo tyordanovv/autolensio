@@ -3,6 +3,7 @@ package com.autolendio.autolendio_analytics.adapter.out.persistence.adapter.emai
 import com.autolendio.autolendio_analytics.adapter.out.persistence.entity.EmailVerificationTokenEntity;
 import com.autolendio.autolendio_analytics.domain.model.auth.EmailVerificationToken;
 
+/** The {@code token} column holds the token's hash (V50); the token itself is never stored. */
 final class EmailVerificationTokenEntityMapper {
 
     private EmailVerificationTokenEntityMapper() {}
@@ -11,7 +12,7 @@ final class EmailVerificationTokenEntityMapper {
         return EmailVerificationToken.builder()
                 .id(new EmailVerificationToken.TokenId(entity.getId()))
                 .userId(entity.getUserId())
-                .token(entity.getToken())
+                .tokenHash(entity.getToken())
                 .expiresAt(entity.getExpiresAt())
                 .used(entity.isUsed())
                 .createdAt(entity.getCreatedAt())
@@ -22,7 +23,7 @@ final class EmailVerificationTokenEntityMapper {
         EmailVerificationTokenEntity entity = new EmailVerificationTokenEntity();
         entity.setId(domain.getId().value());
         entity.setUserId(domain.getUserId());
-        entity.setToken(domain.getToken());
+        entity.setToken(domain.getTokenHash());
         entity.setExpiresAt(domain.getExpiresAt());
         entity.setUsed(domain.isUsed());
         return entity;

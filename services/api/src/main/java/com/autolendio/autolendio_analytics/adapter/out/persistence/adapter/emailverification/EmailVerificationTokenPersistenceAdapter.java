@@ -2,6 +2,7 @@ package com.autolendio.autolendio_analytics.adapter.out.persistence.adapter.emai
 
 import com.autolendio.autolendio_analytics.adapter.out.persistence.repository.EmailVerificationTokenJpaRepository;
 import com.autolendio.autolendio_analytics.domain.model.auth.EmailVerificationToken;
+import com.autolendio.autolendio_analytics.domain.model.auth.TokenHash;
 import com.autolendio.autolendio_analytics.domain.port.out.auth.EmailVerificationTokenCommandPort;
 import com.autolendio.autolendio_analytics.domain.port.out.auth.EmailVerificationTokenQueryPort;
 import lombok.RequiredArgsConstructor;
@@ -22,9 +23,13 @@ public class EmailVerificationTokenPersistenceAdapter
         return EmailVerificationTokenEntityMapper.toDomain(repository.save(entity));
     }
 
+    /** {@code token} is the value from the email's link; the table holds its hash. */
     @Override
     public Optional<EmailVerificationToken> findByToken(String token) {
-        return repository.findByToken(token)
+        if (token == null || token.isBlank()) {
+            return Optional.empty();
+        }
+        return repository.findByToken(TokenHash.of(token))
                 .map(EmailVerificationTokenEntityMapper::toDomain);
     }
 

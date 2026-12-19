@@ -18,7 +18,7 @@ public class DataStandardizationJob {
 
     @Scheduled(cron = "0 0 3 * * *")
     public void run() {
-        standardizeCarDataUseCase.standardizeAllWheelDrive();
+        standardizeCarDataUseCase.extractListingFlags();
         standardizeCarDataUseCase.standardizeMakeCasing();
         standardizeCarDataUseCase.standardizeModelCasing();
         evictRawOfferCaches();

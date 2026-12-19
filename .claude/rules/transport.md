@@ -57,6 +57,10 @@ The load board between dealers and car-transport carriers. Carriers use their ow
 - Email-preference and unsubscribe links go to the dealer app's token page for everyone; it needs no sign-in, so it works for carriers too.
 - Campaigns: `dealersOnly` (the monthly market movers) leaves carriers out of a broadcast. There are no carrier lifecycle emails yet.
 
+## Retention
+
+`DataRetentionJob` deletes trips 24 months after their departure date and loads 24 months after their pickup window ends, with their stops, cars and contact reveals (all `ON DELETE CASCADE`). A new table that refers to trips or loads needs a cascade too, or that delete fails.
+
 ## Not built
 
 Alerts when a matching trip or load appears (a carrier sees new loads only by opening Заявки, a dealer new trips only by opening Превоз на коли); city-level matching (both sides match countries only); carrier lifecycle emails. Booking, payments, tracking and ratings are out of scope on purpose (see `docs/STRATEGY.md` §4.6).

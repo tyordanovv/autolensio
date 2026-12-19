@@ -3,13 +3,9 @@ package com.autolendio.autolendio_analytics.domain.model.auth;
 import lombok.Builder;
 import lombok.Getter;
 
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
 import java.security.SecureRandom;
 import java.time.Instant;
 import java.util.Base64;
-import java.util.HexFormat;
 
 /**
  * One refresh token: what keeps an app signed in for weeks while its access token (the JWT) lasts
@@ -44,14 +40,9 @@ public class RefreshToken {
         return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
     }
 
-    /** What is stored and looked up: the hex SHA-256 of a token value. */
+    /** What is stored and looked up: the hex SHA-256 of a token value ({@link TokenHash}). */
     public static String hash(String tokenValue) {
-        try {
-            byte[] digest = MessageDigest.getInstance("SHA-256").digest(tokenValue.getBytes(StandardCharsets.UTF_8));
-            return HexFormat.of().formatHex(digest);
-        } catch (NoSuchAlgorithmException e) {
-            throw new IllegalStateException("SHA-256 is not available", e);
-        }
+        return TokenHash.of(tokenValue);
     }
 
     public boolean isExpired(Instant now) {

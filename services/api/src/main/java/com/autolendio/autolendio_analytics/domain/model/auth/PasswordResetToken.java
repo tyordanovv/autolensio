@@ -13,16 +13,23 @@ public class PasswordResetToken {
 
     private final TokenId id;
     private final String userId;
+    /**
+     * The value for the email's link. Only a token just {@linkplain #create created} has it: the
+     * database keeps {@link #tokenHash}, so a token read back from it has none.
+     */
     private final String token;
+    private final String tokenHash;
     private final Instant expiresAt;
     private final boolean used;
     private final Instant createdAt;
 
     public static PasswordResetToken create(String userId) {
+        String token = UUID.randomUUID().toString();
         return PasswordResetToken.builder()
                 .id(TokenId.generate())
                 .userId(userId)
-                .token(UUID.randomUUID().toString())
+                .token(token)
+                .tokenHash(TokenHash.of(token))
                 .expiresAt(Instant.now().plus(1, ChronoUnit.HOURS))
                 .used(false)
                 .createdAt(Instant.now())

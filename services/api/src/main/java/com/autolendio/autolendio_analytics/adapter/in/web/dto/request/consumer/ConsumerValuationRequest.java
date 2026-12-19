@@ -1,6 +1,7 @@
 package com.autolendio.autolendio_analytics.adapter.in.web.dto.request.consumer;
 
 import com.autolendio.autolendio_analytics.application.dto.consumer.ConsumerValuationCommand;
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
@@ -8,14 +9,16 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
+/**
+ * The landing page's valuation form. Unknown fields are ignored on purpose: forms deployed before
+ * V51 still send a {@code phone}, which is no longer kept.
+ */
+@JsonIgnoreProperties(ignoreUnknown = true)
 public record ConsumerValuationRequest(
         @NotBlank(message = "Email is required")
         @Email(message = "Email must be valid")
         @Size(max = 255)
         String email,
-
-        @Size(max = 50)
-        String phone,
 
         @NotBlank(message = "Make is required")
         @Size(max = 100)
@@ -47,7 +50,6 @@ public record ConsumerValuationRequest(
     public ConsumerValuationCommand toCommand() {
         return new ConsumerValuationCommand(
                 email.trim().toLowerCase(),
-                phone,
                 make.trim(),
                 model.trim(),
                 generation.trim(),

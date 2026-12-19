@@ -17,16 +17,14 @@ import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
 import java.time.LocalDateTime;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.*;
 
 /**
- * Standardization runs as a native bulk UPDATE. Besides the keyword matching, the
- * critical invariant is that it never bumps updated_at: sold rows' updated_at was the
- * source of the delisted_at backfill and must not be moved by maintenance jobs.
+ * Standardization runs as native bulk UPDATEs. Besides the label matching, the critical
+ * invariant is that it never bumps updated_at: sold rows' updated_at was the source of the
+ * delisted_at backfill and must not be moved by maintenance jobs.
  */
 @Testcontainers
 @DataJpaTest
@@ -61,24 +59,33 @@ class CarOfferStandardizationIT {
         em.createQuery("DELETE FROM CarGenerationEntity").executeUpdate();
     }
 
-    private CarOfferEntity saveOffer(String platformId, Map<String, Object> carExtras) {
-        return saveOffer(platformId, "BMW", carExtras);
-    }
-
-    private CarOfferEntity saveOffer(String platformId, String make, Map<String, Object> carExtras) {
-        return saveOffer(platformId, make, "X5", carExtras);
-    }
-
-    private CarOfferEntity saveOffer(String platformId, String make, String model, Map<String, Object> carExtras) {
+    private CarOfferEntity saveOffer(String platformId, String make, String model) {
         CarOfferEntity entity = CarOfferEntity.builder()
                 .platformId(platformId)
                 .make(make)
                 .model(model)
-                .carExtras(carExtras)
                 .prices(List.of())
                 .isForSale(false)
                 .build();
         return repository.saveAndFlush(entity);
+    }
+
+    /**
+     * A row as a scraper deployed before V49 writes it: no flags, but the equipment lists, a VIN
+     * and a colour. {@code extrasJson} null leaves car_extras NULL.
+     */
+    private CarOfferEntity saveLegacyOffer(String platformId, String extrasJson) {
+        CarOfferEntity saved = saveOffer(platformId, "BMW", "X5");
+        em.createNativeQuery("UPDATE car_offers SET vin = 'WBA00000000000000', color = 'Черен' WHERE id = :id")
+                .setParameter("id", saved.getId())
+                .executeUpdate();
+        if (extrasJson != null) {
+            em.createNativeQuery("UPDATE car_offers SET car_extras = CAST(:extras AS jsonb) WHERE id = :id")
+                    .setParameter("extras", extrasJson)
+                    .setParameter("id", saved.getId())
+                    .executeUpdate();
+        }
+        return saved;
     }
 
     private void saveGeneration(String make) {
@@ -101,78 +108,123 @@ class CarOfferStandardizationIT {
         return repository.findById(id).orElseThrow();
     }
 
-    @Test
-    void setsTrueWhenExtrasContain4x4() {
-        Map<String, Object> extras = new HashMap<>();
-        extras.put("drivetrain", List.of("4x4", "other value"));
-        Long id = saveOffer("P1", extras).getId();
+    private boolean emptiedColumns(Long id) {
+        return (Boolean) em.createNativeQuery("""
+                        SELECT car_extras IS NULL AND vin IS NULL AND color IS NULL
+                        FROM car_offers WHERE id = :id
+                        """)
+                .setParameter("id", id)
+                .getSingleResult();
+    }
 
-        int updated = adapter.standardizeAllWheelDrive(500);
+    // ── listing flags ────────────────────────────────────────────────────────
+
+    @Test
+    void setsAllWheelDriveWhenAListHolds4x4() {
+        Long id = saveLegacyOffer("P1", "{\"Други\": [\"4x4\", \"Сервизна книжка\"]}").getId();
+
+        int updated = adapter.extractListingFlags(500);
 
         assertEquals(1, updated);
-        assertTrue(reload(id).getAllWheelDrive());
+        CarOfferEntity offer = reload(id);
+        assertTrue(offer.getAllWheelDrive());
+        assertFalse(offer.getNewImport());
+        assertFalse(offer.getDamaged());
     }
 
     @Test
     void matches4x4CaseInsensitively() {
-        Map<String, Object> extras = new HashMap<>();
-        extras.put("drivetrain", List.of("4X4"));
-        Long id = saveOffer("P1", extras).getId();
+        Long id = saveLegacyOffer("P1", "{\"Други\": [\"4X4\"]}").getId();
 
-        adapter.standardizeAllWheelDrive(500);
+        adapter.extractListingFlags(500);
 
         assertTrue(reload(id).getAllWheelDrive());
     }
 
     @Test
-    void setsFalseWhenExtrasDoNotContain4x4() {
-        Map<String, Object> extras = new HashMap<>();
-        extras.put("drivetrain", List.of("front wheel drive"));
-        Long id = saveOffer("P1", extras).getId();
+    void setsNewImportAndDamagedFromTheirLabels() {
+        Long imported = saveLegacyOffer("P1", "{\"Други\": [\"Нов внос\"]}").getId();
+        Long crashed = saveLegacyOffer("P2", "{\"Други\": [\"Катастрофирал\"]}").getId();
+        Long forParts = saveLegacyOffer("P3", "{\"Специализирани\": [\"TAXI\"], \"Други\": [\"На части\"]}").getId();
 
-        adapter.standardizeAllWheelDrive(500);
+        adapter.extractListingFlags(500);
+
+        assertTrue(reload(imported).getNewImport());
+        assertFalse(reload(imported).getDamaged());
+        assertTrue(reload(crashed).getDamaged());
+        assertTrue(reload(forParts).getDamaged());
+        assertFalse(reload(forParts).getNewImport());
+    }
+
+    @Test
+    void setsEveryFlagFalseWhenNoListHoldsIt() {
+        Long id = saveLegacyOffer("P1", "{\"Комфорт\": [\"Климатик\"]}").getId();
+
+        adapter.extractListingFlags(500);
+
+        CarOfferEntity offer = reload(id);
+        assertFalse(offer.getAllWheelDrive());
+        assertFalse(offer.getNewImport());
+        assertFalse(offer.getDamaged());
+    }
+
+    @Test
+    void setsFlagsFalseWhenExtrasAreEmptyOrMissing() {
+        Long empty = saveLegacyOffer("P1", "{}").getId();
+        Long missing = saveLegacyOffer("P2", null).getId();
+
+        adapter.extractListingFlags(500);
+
+        assertFalse(reload(empty).getAllWheelDrive());
+        assertFalse(reload(missing).getAllWheelDrive());
+        assertFalse(reload(missing).getDamaged());
+    }
+
+    @Test
+    void ignoresValuesThatAreNotLists() {
+        Long id = saveLegacyOffer("P1", "{\"note\": \"4x4\", \"other\": {\"nested\": [\"4x4\"]}}").getId();
+
+        adapter.extractListingFlags(500);
 
         assertFalse(reload(id).getAllWheelDrive());
     }
 
     @Test
-    void setsFalseWhenExtrasAreEmpty() {
-        Long id = saveOffer("P1", new HashMap<>()).getId();
+    void toleratesExtrasThatAreNotAnObject() {
+        Long id = saveLegacyOffer("P1", "[\"4x4\"]").getId();
 
-        adapter.standardizeAllWheelDrive(500);
-
-        assertFalse(reload(id).getAllWheelDrive());
-    }
-
-    @Test
-    void setsFalseWhenExtrasAreNull() {
-        Long id = saveOffer("P1", null).getId();
-
-        adapter.standardizeAllWheelDrive(500);
+        adapter.extractListingFlags(500);
 
         assertFalse(reload(id).getAllWheelDrive());
     }
 
     @Test
-    void ignoresNonListExtraValues() {
-        Map<String, Object> extras = new HashMap<>();
-        extras.put("note", "contains 4x4 as plain text, not in a list");
-        Long id = saveOffer("P1", extras).getId();
+    void emptiesTheEquipmentListsAndTheVin() {
+        Long id = saveLegacyOffer("P1", "{\"Други\": [\"4x4\"]}").getId();
 
-        adapter.standardizeAllWheelDrive(500);
+        adapter.extractListingFlags(500);
 
+        assertTrue(emptiedColumns(id));
+    }
+
+    @Test
+    void leavesRowsThatAlreadyHaveTheirFlagsAlone() {
+        Long id = saveLegacyOffer("P1", "{\"Други\": [\"4x4\"]}").getId();
+        em.createNativeQuery("UPDATE car_offers SET all_wheel_drive = false, new_import = false, damaged = false WHERE id = :id")
+                .setParameter("id", id)
+                .executeUpdate();
+
+        assertEquals(0, adapter.extractListingFlags(500));
         assertFalse(reload(id).getAllWheelDrive());
     }
 
     @Test
     void doesNotBumpUpdatedAtOnProcessedRows() {
-        Map<String, Object> extras = new HashMap<>();
-        extras.put("drivetrain", List.of("4x4"));
-        CarOfferEntity saved = saveOffer("P1", extras);
+        CarOfferEntity saved = saveLegacyOffer("P1", "{\"Други\": [\"4x4\"]}");
         LocalDateTime updatedAtBefore = saved.getUpdatedAt();
         assertNotNull(updatedAtBefore);
 
-        adapter.standardizeAllWheelDrive(500);
+        adapter.extractListingFlags(500);
 
         CarOfferEntity after = reload(saved.getId());
         assertTrue(after.getAllWheelDrive());
@@ -181,30 +233,30 @@ class CarOfferStandardizationIT {
 
     @Test
     void skipsAlreadyProcessedRowsAndReturnsZeroWhenDone() {
-        Map<String, Object> extras = new HashMap<>();
-        extras.put("drivetrain", List.of("4x4"));
-        saveOffer("P1", extras);
+        saveLegacyOffer("P1", "{\"Други\": [\"4x4\"]}");
 
-        assertEquals(1, adapter.standardizeAllWheelDrive(500));
+        assertEquals(1, adapter.extractListingFlags(500));
         em.clear();
-        assertEquals(0, adapter.standardizeAllWheelDrive(500));
+        assertEquals(0, adapter.extractListingFlags(500));
     }
 
     @Test
     void respectsBatchSize() {
-        saveOffer("P1", new HashMap<>());
-        saveOffer("P2", new HashMap<>());
-        saveOffer("P3", new HashMap<>());
+        saveLegacyOffer("P1", "{}");
+        saveLegacyOffer("P2", "{}");
+        saveLegacyOffer("P3", "{}");
 
-        assertEquals(2, adapter.standardizeAllWheelDrive(2));
+        assertEquals(2, adapter.extractListingFlags(2));
         em.clear();
-        assertEquals(1, adapter.standardizeAllWheelDrive(2));
+        assertEquals(1, adapter.extractListingFlags(2));
     }
+
+    // ── make and model casing ────────────────────────────────────────────────
 
     @Test
     void rewritesMakeToMatchCanonicalCasing() {
         saveGeneration("Honda");
-        Long id = saveOffer("P1", "honda", new HashMap<>()).getId();
+        Long id = saveOffer("P1", "honda", "X5").getId();
 
         int updated = adapter.standardizeMakeCasing(500);
 
@@ -215,7 +267,7 @@ class CarOfferStandardizationIT {
     @Test
     void leavesAlreadyCanonicalMakeUntouched() {
         saveGeneration("Honda");
-        Long id = saveOffer("P1", "Honda", new HashMap<>()).getId();
+        Long id = saveOffer("P1", "Honda", "X5").getId();
 
         int updated = adapter.standardizeMakeCasing(500);
 
@@ -225,7 +277,7 @@ class CarOfferStandardizationIT {
 
     @Test
     void leavesMakeUntouchedWhenNoCanonicalGenerationExists() {
-        Long id = saveOffer("P1", "honda", new HashMap<>()).getId();
+        Long id = saveOffer("P1", "honda", "X5").getId();
 
         int updated = adapter.standardizeMakeCasing(500);
 
@@ -236,7 +288,7 @@ class CarOfferStandardizationIT {
     @Test
     void skipsAlreadyStandardizedMakesAndReturnsZeroWhenDone() {
         saveGeneration("Honda");
-        saveOffer("P1", "honda", new HashMap<>());
+        saveOffer("P1", "honda", "X5");
 
         assertEquals(1, adapter.standardizeMakeCasing(500));
         em.clear();
@@ -246,9 +298,9 @@ class CarOfferStandardizationIT {
     @Test
     void respectsBatchSizeForMakeCasing() {
         saveGeneration("Honda");
-        saveOffer("P1", "honda", new HashMap<>());
-        saveOffer("P2", "honda", new HashMap<>());
-        saveOffer("P3", "honda", new HashMap<>());
+        saveOffer("P1", "honda", "X5");
+        saveOffer("P2", "honda", "X5");
+        saveOffer("P3", "honda", "X5");
 
         assertEquals(2, adapter.standardizeMakeCasing(2));
         em.clear();
@@ -258,7 +310,7 @@ class CarOfferStandardizationIT {
     @Test
     void rewritesModelToMatchCanonicalCasingForSameMake() {
         saveGeneration("Honda", "Civic");
-        Long id = saveOffer("P1", "Honda", "civic", new HashMap<>()).getId();
+        Long id = saveOffer("P1", "Honda", "civic").getId();
 
         int updated = adapter.standardizeModelCasing(500);
 
@@ -269,7 +321,7 @@ class CarOfferStandardizationIT {
     @Test
     void leavesAlreadyCanonicalModelUntouched() {
         saveGeneration("Honda", "Civic");
-        Long id = saveOffer("P1", "Honda", "Civic", new HashMap<>()).getId();
+        Long id = saveOffer("P1", "Honda", "Civic").getId();
 
         int updated = adapter.standardizeModelCasing(500);
 
@@ -281,7 +333,7 @@ class CarOfferStandardizationIT {
     void doesNotCrossMakesWhenMatchingCanonicalModel() {
         // same model text under a different make must not borrow that make's casing
         saveGeneration("Honda", "Civic");
-        Long id = saveOffer("P1", "Toyota", "civic", new HashMap<>()).getId();
+        Long id = saveOffer("P1", "Toyota", "civic").getId();
 
         int updated = adapter.standardizeModelCasing(500);
 
@@ -292,7 +344,7 @@ class CarOfferStandardizationIT {
     @Test
     void skipsAlreadyStandardizedModelsAndReturnsZeroWhenDone() {
         saveGeneration("Honda", "Civic");
-        saveOffer("P1", "Honda", "civic", new HashMap<>());
+        saveOffer("P1", "Honda", "civic");
 
         assertEquals(1, adapter.standardizeModelCasing(500));
         em.clear();
@@ -302,9 +354,9 @@ class CarOfferStandardizationIT {
     @Test
     void respectsBatchSizeForModelCasing() {
         saveGeneration("Honda", "Civic");
-        saveOffer("P1", "Honda", "civic", new HashMap<>());
-        saveOffer("P2", "Honda", "civic", new HashMap<>());
-        saveOffer("P3", "Honda", "civic", new HashMap<>());
+        saveOffer("P1", "Honda", "civic");
+        saveOffer("P2", "Honda", "civic");
+        saveOffer("P3", "Honda", "civic");
 
         assertEquals(2, adapter.standardizeModelCasing(2));
         em.clear();

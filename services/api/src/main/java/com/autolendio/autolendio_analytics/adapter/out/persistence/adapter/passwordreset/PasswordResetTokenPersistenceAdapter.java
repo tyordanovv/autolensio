@@ -3,6 +3,7 @@ package com.autolendio.autolendio_analytics.adapter.out.persistence.adapter.pass
 import com.autolendio.autolendio_analytics.adapter.out.persistence.entity.PasswordResetTokenEntity;
 import com.autolendio.autolendio_analytics.adapter.out.persistence.repository.PasswordResetTokenJpaRepository;
 import com.autolendio.autolendio_analytics.domain.model.auth.PasswordResetToken;
+import com.autolendio.autolendio_analytics.domain.model.auth.TokenHash;
 import com.autolendio.autolendio_analytics.domain.port.out.auth.PasswordResetTokenCommandPort;
 import com.autolendio.autolendio_analytics.domain.port.out.auth.PasswordResetTokenQueryPort;
 import lombok.RequiredArgsConstructor;
@@ -23,9 +24,13 @@ public class PasswordResetTokenPersistenceAdapter
         return PasswordResetTokenEntityMapper.toDomain(repository.save(entity));
     }
 
+    /** {@code token} is the value from the email's link; the table holds its hash. */
     @Override
     public Optional<PasswordResetToken> findByToken(String token) {
-        return repository.findByToken(token)
+        if (token == null || token.isBlank()) {
+            return Optional.empty();
+        }
+        return repository.findByToken(TokenHash.of(token))
                 .map(PasswordResetTokenEntityMapper::toDomain);
     }
 }

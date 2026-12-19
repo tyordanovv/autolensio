@@ -34,9 +34,6 @@ public class ConsumerLeadEntity {
     @Column(name = "intent", nullable = false, length = 10)
     private ConsumerLead.Intent intent;
 
-    @Column(name = "phone")
-    private String phone;
-
     @Column(name = "make", nullable = false)
     private String make;
 

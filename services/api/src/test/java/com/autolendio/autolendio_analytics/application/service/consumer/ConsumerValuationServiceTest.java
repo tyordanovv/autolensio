@@ -51,7 +51,7 @@ class ConsumerValuationServiceTest {
     private ConsumerValuationService service;
 
     private final ConsumerValuationCommand command = new ConsumerValuationCommand(
-            "client@example.com", "+359881234567",
+            "client@example.com",
             "BMW", "3 Series", "F30", "diesel", false, 2016, 180_000, null);
 
     @BeforeEach
@@ -145,23 +145,6 @@ class ConsumerValuationServiceTest {
         verify(emailPort).send(any(EmailMessage.class));
     }
 
-    @Test
-    void repeatWithoutPhoneKeepsPreviouslyCapturedPhone() {
-        when(leadQueryPort.find("client@example.com", ConsumerLead.Intent.SELL))
-                .thenReturn(Optional.of(existingLead(Instant.now().minus(2, ChronoUnit.HOURS), 1)));
-        when(analyticsQueryPort.findSoldOffers(any())).thenReturn(List.of());
-        when(analyticsQueryPort.findActiveOffers(any())).thenReturn(List.of());
-
-        ConsumerValuationCommand withoutPhone = new ConsumerValuationCommand(
-                "client@example.com", null,
-                "BMW", "3 Series", "F30", "diesel", false, 2016, 180_000, null);
-        service.requestSellValuation(withoutPhone);
-
-        ArgumentCaptor<ConsumerLead> leadCaptor = ArgumentCaptor.forClass(ConsumerLead.class);
-        verify(leadCommandPort).save(leadCaptor.capture());
-        assertEquals("+359000000000", leadCaptor.getValue().getPhone());
-    }
-
     // ── ladder / filter construction ─────────────────────────────────
 
     @Test
@@ -192,7 +175,7 @@ class ConsumerValuationServiceTest {
         stubEmptyOffers();
 
         ConsumerValuationCommand lowKm = new ConsumerValuationCommand(
-                "client@example.com", null,
+                "client@example.com",
                 "BMW", "3 Series", "F30", "diesel", false, 2023, 10_000, null);
         service.requestSellValuation(lowKm);
 
@@ -204,7 +187,7 @@ class ConsumerValuationServiceTest {
         stubEmptyOffers();
 
         ConsumerValuationCommand highKm = new ConsumerValuationCommand(
-                "client@example.com", null,
+                "client@example.com",
                 "Audi", "A8", "D4", "diesel", true, 2015, 320_000, null);
         service.requestSellValuation(highKm);
 
@@ -218,7 +201,7 @@ class ConsumerValuationServiceTest {
         stubEmptyOffers();
 
         ConsumerValuationCommand midHighKm = new ConsumerValuationCommand(
-                "client@example.com", null,
+                "client@example.com",
                 "BMW", "3 Series", "F30", "diesel", false, 2016, 260_000, null);
         service.requestSellValuation(midHighKm);
 
@@ -394,7 +377,7 @@ class ConsumerValuationServiceTest {
 
     private static ConsumerValuationCommand withPs(int ps) {
         return new ConsumerValuationCommand(
-                "client@example.com", "+359881234567",
+                "client@example.com",
                 "BMW", "3 Series", "F30", "diesel", false, 2016, 180_000, ps);
     }
 
@@ -417,7 +400,6 @@ class ConsumerValuationServiceTest {
         return ConsumerLead.builder()
                 .email("client@example.com")
                 .intent(ConsumerLead.Intent.SELL)
-                .phone("+359000000000")
                 .make("BMW")
                 .model("3 Series")
                 .generation("F30")

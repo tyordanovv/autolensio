@@ -35,34 +35,62 @@ import java.util.List;
  *       (asking median) and are never staleness-filtered on updated_at — the scraper's
  *       NOOP path leaves updated_at untouched for stable-priced actives, while
  *       is_for_sale itself is refreshed on every successful daily scrape</li>
+ *   <li>damaged cars ({@code damaged}: Катастрофирал or На части on the listing, V49) are left
+ *       out of every price and days-to-sell statistic with {@code damaged IS NOT TRUE}. The
+ *       dealer census and the repost check count them: they count listings, they don't price
+ *       them</li>
  * </ul>
  */
 @Repository
 public interface CarOfferAnalyticsRepository extends JpaRepository<CarOfferEntity, Long> {
 
     /**
-     * Backfills all_wheel_drive from car_extras ("4x4" in any top-level array value,
-     * case-insensitive) for one batch of unprocessed rows.
+     * Sets the three listing flags from {@code car_extras}, the equipment lists, for one batch of
+     * rows that don't have them yet, then empties {@code car_extras} and the other columns V49
+     * emptied. Same labels as V49: "4x4" in any list, case-insensitive; "Нов внос"; "Катастрофирал"
+     * or "На части". A flag is false when no list holds it, also when there are no lists because
+     * the detail page could not be read.
+     * <p>
+     * Only a scraper deployed before V49 still writes rows without the flags (and with the
+     * equipment lists and VINs this keeps out of the table). Once the scraper writes the flags
+     * itself this finds nothing, and the migration that drops those columns removes it.
      * <p>
      * Deliberately a native bulk UPDATE and not an entity save: this job also touches
-     * sold rows, and a JPA save would bump {@code updated_at} via {@code @UpdateTimestamp},
-     * silently moving the historical delist approximation used by the delisted_at backfill.
+     * sold rows, and a JPA save would bump {@code updated_at} via {@code @UpdateTimestamp}.
      */
     @Modifying
     @Query(value = """
         UPDATE car_offers
         SET all_wheel_drive = EXISTS (
-            SELECT 1
-            FROM jsonb_each(car_offers.car_extras) e
-            CROSS JOIN LATERAL jsonb_array_elements_text(e.value) v(val)
-            WHERE jsonb_typeof(e.value) = 'array'
-              AND LOWER(v.val) = '4x4'
-        )
+                SELECT 1
+                FROM jsonb_each(CASE WHEN jsonb_typeof(car_offers.car_extras) = 'object' THEN car_offers.car_extras END) e,
+                     jsonb_array_elements_text(CASE WHEN jsonb_typeof(e.value) = 'array' THEN e.value END) v(val)
+                WHERE LOWER(v.val) = '4x4'),
+            new_import = EXISTS (
+                SELECT 1
+                FROM jsonb_each(CASE WHEN jsonb_typeof(car_offers.car_extras) = 'object' THEN car_offers.car_extras END) e,
+                     jsonb_array_elements_text(CASE WHEN jsonb_typeof(e.value) = 'array' THEN e.value END) v(val)
+                WHERE v.val = 'Нов внос'),
+            damaged = EXISTS (
+                SELECT 1
+                FROM jsonb_each(CASE WHEN jsonb_typeof(car_offers.car_extras) = 'object' THEN car_offers.car_extras END) e,
+                     jsonb_array_elements_text(CASE WHEN jsonb_typeof(e.value) = 'array' THEN e.value END) v(val)
+                WHERE v.val IN ('Катастрофирал', 'На части')),
+            car_extras = NULL,
+            vin = NULL,
+            color = NULL,
+            euro_standard = NULL,
+            engine_size = NULL,
+            category = NULL,
+            produced = NULL,
+            power_range = NULL
         WHERE id IN (
-            SELECT id FROM car_offers WHERE all_wheel_drive IS NULL LIMIT :batchSize
+            SELECT id FROM car_offers
+            WHERE all_wheel_drive IS NULL OR new_import IS NULL OR damaged IS NULL
+            LIMIT :batchSize
         )
         """, nativeQuery = true)
-    int standardizeAllWheelDriveBatch(@Param("batchSize") int batchSize);
+    int extractListingFlagsBatch(@Param("batchSize") int batchSize);
 
     /**
      * Rewrites car_offers.make to match car_generations' canonical casing (e.g. scraper
@@ -165,6 +193,7 @@ public interface CarOfferAnalyticsRepository extends JpaRepository<CarOfferEntit
           FROM car_offers co
           WHERE computed_generation IS NOT NULL
             AND listing_created_at IS NOT NULL
+            AND co.damaged IS NOT TRUE
             AND EXISTS (
               SELECT 1 FROM car_generations cg
               WHERE cg.is_active
@@ -202,6 +231,7 @@ public interface CarOfferAnalyticsRepository extends JpaRepository<CarOfferEntit
           FROM car_offers co
           WHERE computed_generation IS NOT NULL
             AND listing_created_at IS NOT NULL
+            AND co.damaged IS NOT TRUE
             AND EXISTS (
               SELECT 1 FROM car_generations cg
               WHERE cg.is_active
@@ -281,6 +311,7 @@ public interface CarOfferAnalyticsRepository extends JpaRepository<CarOfferEntit
           WHERE is_for_sale = true
             AND computed_generation IS NOT NULL
             AND listing_created_at IS NOT NULL
+            AND co.damaged IS NOT TRUE
             AND EXISTS (
               SELECT 1 FROM car_generations cg
               WHERE cg.is_active
@@ -346,6 +377,7 @@ public interface CarOfferAnalyticsRepository extends JpaRepository<CarOfferEntit
           AND (CAST(:#{#filter.allWheelDrive} AS BOOLEAN) IS NULL OR co.all_wheel_drive = :#{#filter.allWheelDrive})
           AND co.is_for_sale = false
           AND co.listing_created_at IS NOT NULL
+          AND co.damaged IS NOT TRUE
           AND co.delisted_at >= CURRENT_DATE - INTERVAL '90 days'
           AND (co.delisted_at - co.listing_created_at) >= 2
         """, nativeQuery = true)
@@ -386,6 +418,7 @@ public interface CarOfferAnalyticsRepository extends JpaRepository<CarOfferEntit
           AND (CAST(:#{#filter.allWheelDrive} AS BOOLEAN) IS NULL OR co.all_wheel_drive = :#{#filter.allWheelDrive})
           AND co.is_for_sale = true
           AND co.listing_created_at IS NOT NULL
+          AND co.damaged IS NOT TRUE
         """, nativeQuery = true)
     List<ActiveCarRawProjection> findActiveOffers(@Param("filter") CarOfferFilterQuery filter);
 
@@ -396,7 +429,7 @@ public interface CarOfferAnalyticsRepository extends JpaRepository<CarOfferEntit
      * Attributes offers seen on a dealer's storefront scan to that storefront. Overwrite
      * (not COALESCE) is intentional — appearing on this storefront now beats any older
      * value — and {@code IS DISTINCT FROM} skips dead writes. Native rather than an entity
-     * save for the same reason as {@link #standardizeAllWheelDriveBatch}: a JPA save would
+     * save for the same reason as {@link #extractListingFlagsBatch}: a JPA save would
      * bump {@code updated_at} via {@code @UpdateTimestamp} on rows whose data didn't change.
      */
     @Modifying

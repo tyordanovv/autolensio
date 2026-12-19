@@ -114,10 +114,6 @@ public class ConsumerValuationService implements ConsumerValuationUseCase {
         return ConsumerLead.builder()
                 .email(c.email())
                 .intent(intent)
-                // a repeat submission without phone must not erase one we already have
-                .phone(c.phone() != null && !c.phone().isBlank()
-                        ? c.phone()
-                        : existing != null ? existing.getPhone() : null)
                 .make(c.make())
                 .model(c.model())
                 .generation(c.generation())

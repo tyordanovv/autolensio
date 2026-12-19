@@ -24,3 +24,5 @@ All three live outside `application.service.*` on purpose — they are shared by
 ## Consumer valuation flow (`/sell` and `/buy`)
 
 `ConsumerValuationService` stores the lead in `consumer_leads` (PK `email` + `intent`, 15-min per-email-per-intent resend cooldown) and emails a report via `ConsumerReportEmailTemplates` — same numbers, intent-specific copy (logo from `app.mail.logo-url`, text header when unset). The report's slice comes from the shared `ComparableSliceResolver` and its band from `MarketPriceBandResolver` (both in `application/comparables/`, above) — the same two components the dealer garage benchmark uses (`.claude/rules/dealer-garage.md`), so the two surfaces cannot quote different numbers for the same car. At most one scope note + one caution note per email.
+
+No phone number is asked for or kept (dropped in V51; `ConsumerValuationRequest` ignores unknown fields because older landing pages still send one), and `DataRetentionJob` deletes a lead 12 months after its last request.

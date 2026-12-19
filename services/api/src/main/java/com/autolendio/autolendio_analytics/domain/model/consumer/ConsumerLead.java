@@ -18,7 +18,6 @@ public class ConsumerLead {
 
     private final String email;
     private final Intent intent;
-    private final String phone;
     private final String make;
     private final String model;
     private final String generation;

@@ -32,10 +32,10 @@ class DataStandardizationJobTest {
     private DataStandardizationJob job;
 
     @Test
-    void shouldTriggerAllWheelDriveStandardizationOnRun() {
+    void shouldTriggerListingFlagExtractionOnRun() {
         job.run();
 
-        verify(standardizeCarDataUseCase).standardizeAllWheelDrive();
+        verify(standardizeCarDataUseCase).extractListingFlags();
     }
 
     @Test

@@ -22,34 +22,34 @@ class CarDataStandardizationServiceTest {
 
     @Test
     void shouldStopAfterFirstBatchWhenFewerRowsThanBatchSizeAreProcessed() {
-        when(standardizationPort.standardizeAllWheelDrive(CarDataStandardizationService.BATCH_SIZE))
+        when(standardizationPort.extractListingFlags(CarDataStandardizationService.BATCH_SIZE))
                 .thenReturn(3);
 
-        service.standardizeAllWheelDrive();
+        service.extractListingFlags();
 
-        verify(standardizationPort, times(1)).standardizeAllWheelDrive(CarDataStandardizationService.BATCH_SIZE);
+        verify(standardizationPort, times(1)).extractListingFlags(CarDataStandardizationService.BATCH_SIZE);
     }
 
     @Test
     void shouldKeepFetchingBatchesUntilLastBatchIsPartial() {
-        when(standardizationPort.standardizeAllWheelDrive(CarDataStandardizationService.BATCH_SIZE))
+        when(standardizationPort.extractListingFlags(CarDataStandardizationService.BATCH_SIZE))
                 .thenReturn(CarDataStandardizationService.BATCH_SIZE)
                 .thenReturn(CarDataStandardizationService.BATCH_SIZE)
                 .thenReturn(120);
 
-        service.standardizeAllWheelDrive();
+        service.extractListingFlags();
 
-        verify(standardizationPort, times(3)).standardizeAllWheelDrive(CarDataStandardizationService.BATCH_SIZE);
+        verify(standardizationPort, times(3)).extractListingFlags(CarDataStandardizationService.BATCH_SIZE);
     }
 
     @Test
     void shouldStopImmediatelyWhenNothingToProcess() {
-        when(standardizationPort.standardizeAllWheelDrive(CarDataStandardizationService.BATCH_SIZE))
+        when(standardizationPort.extractListingFlags(CarDataStandardizationService.BATCH_SIZE))
                 .thenReturn(0);
 
-        service.standardizeAllWheelDrive();
+        service.extractListingFlags();
 
-        verify(standardizationPort, times(1)).standardizeAllWheelDrive(CarDataStandardizationService.BATCH_SIZE);
+        verify(standardizationPort, times(1)).extractListingFlags(CarDataStandardizationService.BATCH_SIZE);
     }
 
     @Test

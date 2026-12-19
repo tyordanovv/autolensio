@@ -21,7 +21,6 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
-import java.util.HashMap;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -77,7 +76,6 @@ class CarOfferRepositoryIT {
                 .make(make)
                 .model(model)
                 .computedGeneration("G01")
-                .carExtras(new HashMap<>())
                 .prices(List.of());
     }
 
@@ -244,7 +242,39 @@ class CarOfferRepositoryIT {
         assertEquals(3, repository.findSoldOffers(noAwdPreference).size());
     }
 
+    /** Катастрофирал / На части listings say nothing about an intact car's price or selling time. */
+    @Test
+    void findSoldOffers_leavesOutDamagedCars() {
+        CarOfferEntity intact = soldOffer("BMW", "320d", 10, 30, "18000");
+        intact.setDamaged(false);
+        CarOfferEntity damaged = soldOffer("BMW", "320d", 10, 30, "4000");
+        damaged.setDamaged(true);
+        repository.save(intact);
+        repository.save(damaged);
+        repository.save(soldOffer("BMW", "320d", 10, 30, "17000")); // flag not set yet: counted
+
+        List<BigDecimal> prices = repository.findSoldOffers(filter("BMW", "320d")).stream()
+                .map(SoldCarRawProjection::getLastPrice)
+                .sorted()
+                .toList();
+
+        assertEquals(List.of(new BigDecimal("17000"), new BigDecimal("18000")), prices);
+    }
+
     // ── findActiveOffers ─────────────────────────────────────────────────────
+
+    @Test
+    void findActiveOffers_leavesOutDamagedCars() {
+        CarOfferEntity damaged = activeOffer("BMW", "320d", "4000");
+        damaged.setDamaged(true);
+        repository.save(damaged);
+        repository.save(activeOffer("BMW", "320d", "19000"));
+
+        List<ActiveCarRawProjection> result = repository.findActiveOffers(filter("BMW", "320d"));
+
+        assertEquals(1, result.size());
+        assertEquals(new BigDecimal("19000"), result.getFirst().getLastPrice());
+    }
 
     @Test
     void findActiveOffers_returnsOnlyActiveMatchingFilter() {
@@ -327,6 +357,24 @@ class CarOfferRepositoryIT {
         assertEquals(25.0, row.getDtsP75());
         assertEquals(0, new BigDecimal("16000").compareTo(row.getPriceMedian()));
         assertEquals(0, new BigDecimal("21000").compareTo(row.getAskingMedian()));
+    }
+
+    @Test
+    void dashboardOverview_leavesOutDamagedCars() {
+        repository.save(activeOffer("BMW", "320d", "20000"));
+        repository.save(soldOffer("BMW", "320d", 10, 20, "16000"));
+        CarOfferEntity damagedActive = activeOffer("BMW", "320d", "3000");
+        damagedActive.setDamaged(true);
+        CarOfferEntity damagedSold = soldOffer("BMW", "320d", 10, 5, "2500");
+        damagedSold.setDamaged(true);
+        repository.save(damagedActive);
+        repository.save(damagedSold);
+
+        DashboardOverviewProjection row = repository.findDashboardOverview(90).getFirst();
+
+        assertEquals(1L, row.getActiveCount());
+        assertEquals(1L, row.getSoldCount());
+        assertEquals(0, new BigDecimal("16000").compareTo(row.getPriceMedian()));
     }
 
     /**
